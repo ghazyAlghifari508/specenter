@@ -947,16 +947,23 @@ function DiscoveryWorkspaceSession({
       const applicableQuestions = phaseQuestions.filter(
         (question) => !shouldPreserveExistingAnswer(question, snapshot.answers[question.id]),
       )
+      // Recommendation stays scoped to the active session: it always ends on
+      // that session's final question and waits for the explicit Next action.
+      const finalSessionIndex =
+        phase === 'basic'
+          ? Math.max(0, baselineQuestions.length - 1)
+          : Math.max(0, snapshot.questions.length - 1)
+      const finalSessionViewMode =
+        phase === 'basic' || snapshot.questions.length > 0 ? 'questions' : 'review'
 
       if (applicableQuestions.length === 0) {
-        if (phase === 'basic') {
-          await ensureFollowUpBatch(snapshot)
-          return
-        }
         const nextDraft: DiscoveryDraft = {
           ...snapshot,
           sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-          viewMode: 'review',
+          phase,
+          currentSection: phase === 'basic' ? 'basics' : 'details',
+          currentQuestionIndex: finalSessionIndex,
+          viewMode: finalSessionViewMode,
           updatedAt: new Date().toISOString(),
         }
         const saved = await persistDraft(nextDraft)
@@ -1006,27 +1013,16 @@ function DiscoveryWorkspaceSession({
         mergedAnswers[question.id] = recommended
       }
 
-      const nextDraft: DiscoveryDraft =
-        phase === 'basic'
-          ? {
-              ...current,
-              sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-              phase: 'basic',
-              currentSection: 'basics',
-              currentQuestionIndex: baselineQuestions.length - 1,
-              viewMode: 'questions',
-              answers: mergedAnswers,
-              updatedAt: new Date().toISOString(),
-            }
-          : {
-              ...current,
-              sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-              phase: 'follow-up',
-              currentSection: 'details',
-              viewMode: 'review',
-              answers: mergedAnswers,
-              updatedAt: new Date().toISOString(),
-            }
+      const nextDraft: DiscoveryDraft = {
+        ...current,
+        sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+        phase,
+        currentSection: phase === 'basic' ? 'basics' : 'details',
+        currentQuestionIndex: finalSessionIndex,
+        viewMode: finalSessionViewMode,
+        answers: mergedAnswers,
+        updatedAt: new Date().toISOString(),
+      }
 
       const saved = await persistDraft(nextDraft)
       if (
@@ -1040,10 +1036,9 @@ function DiscoveryWorkspaceSession({
         }
         return
       }
+      // Session 1 stops at its final basic question and waits for the user's
+      // explicit Next; follow-up generation must never start from Recommend All.
       commitDraftState(nextDraft)
-      if (phase === 'basic') {
-        await ensureFollowUpBatch(nextDraft)
-      }
     } catch (error) {
       if (
         recommendationRequestRef.current === token &&

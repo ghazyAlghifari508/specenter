@@ -709,13 +709,14 @@ describe('R01 Discovery two-phase lifecycle', () => {
     ).toBe(selectedLabel)
   })
 
-  it('recommends all unanswered basic answers in one batch, preserves manual answers and then generates follow-ups', async () => {
+  it('recommends all unanswered basic answers in one batch, preserves manual answers, stops at question six, and generates follow-ups only after Next', async () => {
     const projectService = createMockProjectService()
     const created = await seedProject(projectService, baseDraft())
     const followUps = [makeFollowUpQuestion('FQ-after-batch', 'Follow-up after batch?')]
+    const generateFollowUps = vi.fn(async () => followUps)
     const discoveryService: DiscoveryService = {
       ...createMockDiscoveryService({ defaultDelayMs: 0 }),
-      generateFollowUpQuestions: vi.fn(async () => followUps),
+      generateFollowUpQuestions: generateFollowUps,
     }
     const recommendAll = vi.spyOn(discoveryService, 'recommendAllAnswers')
     const { container } = await mountDiscovery({
@@ -731,18 +732,33 @@ describe('R01 Discovery two-phase lifecycle', () => {
 
     expect(recommendAll).toHaveBeenCalledTimes(1)
     expect(recommendAll.mock.calls[0]?.[0].phase).toBe('basic')
-    expect(container.textContent).toContain('Follow-up questions')
-    expect(container.textContent).toContain('Question 1 of 1')
+    // Session 1 must stop at its final question without starting Session 2.
+    expect(generateFollowUps).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain('Follow-up questions')
+    expect(container.textContent).toContain('Question 6 of 6')
+    expect(container.textContent).toContain('Basic questions')
+    expect(container.textContent).not.toContain('Preparing all answers...')
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
     const saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: created.id,
     })
+    expect(saved?.discoveryDraft?.phase).toBe('basic')
+    expect(saved?.discoveryDraft?.currentQuestionIndex).toBe(5)
     expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('manual')
     expect(saved?.discoveryDraft?.answers.BL01?.selectedIds.length).toBe(1)
     expect(saved?.discoveryDraft?.answers.BL02?.provenance).toBe('recommended')
+    expect(saved?.discoveryDraft?.answers.BL06?.provenance).toBe('recommended')
+
+    // Only the explicit Next on the final basic question starts follow-ups.
+    await clickButtonContaining(container, 'Next')
+    await flushUi(10)
+    expect(generateFollowUps).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('Follow-up questions')
+    expect(container.textContent).toContain('Question 1 of 1')
   })
 
-  it('recommends all unanswered follow-up answers in one batch and opens review', async () => {
+  it('recommends all unanswered follow-up answers in one batch and stops at the final follow-up question', async () => {
     const projectService = createMockProjectService()
     const questions = [
       makeFollowUpQuestion('FQ-one', 'First follow-up?'),
@@ -770,13 +786,24 @@ describe('R01 Discovery two-phase lifecycle', () => {
 
     expect(recommendAll).toHaveBeenCalledTimes(1)
     expect(recommendAll.mock.calls[0]?.[0].phase).toBe('follow-up')
-    expect(container.textContent).toContain('Discovery answers')
+    // Session 2 applies answers and stops on its final question, waiting for Next.
+    expect(container.textContent).toContain('Follow-up questions')
+    expect(container.textContent).toContain('Question 2 of 2')
+    expect(container.textContent).not.toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Preparing all answers...')
     const saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: created.id,
     })
+    expect(saved?.discoveryDraft?.phase).toBe('follow-up')
+    expect(saved?.discoveryDraft?.currentQuestionIndex).toBe(1)
+    expect(saved?.discoveryDraft?.viewMode).toBe('questions')
     expect(saved?.discoveryDraft?.answers['FQ-one']?.provenance).toBe('recommended')
     expect(saved?.discoveryDraft?.answers['FQ-two']?.provenance).toBe('recommended')
+
+    await clickButtonContaining(container, 'Review answers')
+    await flushUi()
+    expect(container.textContent).toContain('Discovery answers')
   })
 
   it('ignores a stale recommend-all response after a newer manual edit', async () => {
