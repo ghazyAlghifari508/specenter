@@ -526,7 +526,8 @@ async function prepareExecution(
         ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
         onProvisional: writeProgress,
       })
-      await prepareAcGeneration(operation)
+      // No post-execution source re-check: canonical acceptance re-verifies the
+      // captured source, so a validated result is never discarded here.
       return { operationType: 'ac.generate-criteria', result }
     }
   }
