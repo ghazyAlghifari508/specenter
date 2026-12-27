@@ -101,7 +101,23 @@ Rules:
 - Keep prompts concise. Prefer single-choice or multiple-choice with clear, distinct options; use allowOther where a custom answer is plausible. Set allowNotSureYet=true only where uncertainty is reasonable. For optional questions (required=false) set allowNothingElse=true only when appropriate.
 - Do not generate more than six questions and do not include duplicate questions.
 
-Return only the JSON object matching the required schema.`,
+Return exactly one JSON object with key "questions": an array of question objects. Every question object must include this exact shape:
+{
+  "id": "FQ-...",
+  "code": "short_snake_case_code",
+  "sectionTitle": "Short section title",
+  "prompt": "Question text",
+  "helperText": "",
+  "type": "single-choice | multiple-choice | free-text | short-text | long-text | editable-list",
+  "presentation": "rows | checklist | chips",
+  "required": true,
+  "allowOther": false,
+  "allowAddFeature": false,
+  "allowNotSureYet": false,
+  "allowNothingElse": false,
+  "options": [{ "id": "lowercase-kebab-id", "label": "Option label" }]
+}
+Do not use the "illustrated" presentation. Text questions must use "options": []; editable-list questions use "options": []. Choice questions need 1-8 options. helperText may be an empty string, but every field shown above is required.`,
   }
 }
 
@@ -145,17 +161,14 @@ export function buildRecommendAnswerPrompt(input: {
       relevantConfirmedAnswers: answerContext,
     })}
 
-Recommend the most appropriate answer for targetQuestion based only on the project idea and existing answers. The answer object uses these fields:
-{ "selectedIds": string[], "otherSelected": boolean, "otherText": string, "customItems": string[], "freeText": string, "uncertain": boolean, "optionalDeclined": boolean }
-Do not include questionId, provenance, or recommendationConfirmed; the server assigns those fields after validation.
+Recommend the most appropriate answer for targetQuestion based only on the project idea and existing answers. Return one JSON object and include ONLY the fields needed for that answer; omitted fields default to empty arrays/strings and false. Never include questionId, provenance, or recommendationConfirmed.
 
 Rules by question type:
-- single-choice: select exactly ONE option id from targetQuestion.options in selectedIds. Only if no option fits and allowOther is true, set otherSelected=true, otherText=<concise answer>, and leave selectedIds empty.
-- multiple-choice: select the relevant option ids (respect exclusiveOptionIds — an exclusive option must be alone). If allowOther, add otherSelected/otherText only when no option fits. customItems may be used only when allowAddFeature is true.
-- text types (free-text, short-text, long-text): put a concise, project-specific answer in freeText (and leave selectedIds/otherSelected/customItems empty). If the question is optional and nothing meaningful applies, optionalDeclined=true is allowed. Never put options in freeText.
-- editable-list: provide concrete items in customItems (one short item per entry). Leave selectedIds/otherSelected/freeText empty.
-- uncertain=true is allowed only when allowNotSureYet is true AND the provided context truly cannot support a recommendation; when uncertain, all other fields must be empty/default and selectedIds must be empty.
-- optionalDeclined=true is allowed only when required=false and no other content is provided.
+- single-choice: {"selectedIds":["<one option id>"]}. Only if no option fits and allowOther is true, use {"otherSelected":true,"otherText":"<concise answer>"} with selectedIds omitted.
+- multiple-choice: {"selectedIds":["<option id>", ...]} (respect exclusiveOptionIds — an exclusive option must be alone). If allowOther and no option fits, add otherSelected/otherText. Add "customItems" only when allowAddFeature is true and the user needs an item not listed.
+- text types (free-text, short-text, long-text): {"freeText":"<concise project-specific answer>"}. If required=false and nothing meaningful applies, {"optionalDeclined":true} is allowed.
+- editable-list: {"customItems":["<short item>", ...]}.
+- uncertain: {"uncertain":true} is allowed only when allowNotSureYet is true AND the provided context truly cannot support a recommendation; it must not include other fields.
 - NEVER invent option ids. Every selected id must exist in targetQuestion.options.
 - Keep generated text concise, specific to this project, and free of technical implementation choices.
 
@@ -195,14 +208,17 @@ export function buildRecommendAllPrompt(input: {
     system: DISCOVERY_SYSTEM_PROMPT,
     prompt: `${serializeProjectData({ ideaText: input.ideaText, questions: questionContext })}
 
-For every question marked "needsRecommendation": true, return one recommendation in "recommendations" as { "questionId": "...", "answer": { ... } }.
-The answer object fields are: { "selectedIds": string[], "otherSelected": boolean, "otherText": string, "customItems": string[], "freeText": string, "uncertain": boolean, "optionalDeclined": boolean }.
-Do not include questionId, provenance, or recommendationConfirmed inside the answer object; the server assigns them after validation.
+Return exactly one JSON object with key "recommendations": an array of { "questionId": "<question id>", "answer": { ... } }.
+Return exactly one recommendation for every question marked "needsRecommendation": true, and never return ids not marked needsRecommendation.
+
+The answer object must include ONLY the fields needed for that answer; omitted fields default to empty arrays/strings and false:
+- single-choice: {"selectedIds":["<one option id>"]}; if allowOther and no option fits, use {"otherSelected":true,"otherText":"<concise answer>"} with selectedIds omitted.
+- multiple-choice: {"selectedIds":["<option id>", ...]} (respect exclusiveOptionIds — an exclusive option must be alone). Add "customItems" only when allowAddFeature is true; add otherSelected/otherText when allowed and no option fits.
+- text types: {"freeText":"<concise answer>"}; editable-list: {"customItems":["<item>", ...]}; optional decline: {"optionalDeclined":true}; uncertain: {"uncertain":true} only when allowNotSureYet and context is insufficient.
+Do not include questionId, provenance, or recommendationConfirmed inside the answer object; the server assigns those after validation.
 
 Rules:
-- Return at most one recommendation per question marked needsRecommendation, and never include ids not marked needsRecommendation.
-- Manually authored or confirmed answers (marked currentAnswer) are already fixed context — stay consistent with them and never contradict them.
-- Follow the same per-type answer rules as single-answer recommendations: single-choice exactly one existing option id (or other when allowOther and no option fits); multiple-choice 1+ existing option ids (respect exclusiveOptionIds; customItems only if allowAddFeature); text types use freeText; editable-list uses customItems; uncertain only when allowNotSureYet and context is insufficient, with all other fields empty; optionalDeclined only when required=false and everything else is empty.
+- Manually authored or confirmed answers (marked currentAnswer) are fixed context — stay consistent with them and never contradict them.
 - NEVER invent option ids. Every selected id must exist in that question's options.
 - Keep answers concise and project-specific.
 

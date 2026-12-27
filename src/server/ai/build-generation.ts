@@ -74,7 +74,7 @@ export const BUILD_GENERATION_SYSTEM_PROMPT = [
   'Distinguish frontend, backend, integration, data, security and operational responsibilities when they are relevant. Do not generate authentication, payment, AI, admin, deployment or database tasks merely because they are common SaaS features.',
   'Do not invent repository paths, existing functions, database tables, API endpoints or claims that implementation already exists. Specenter plans greenfield projects: describe intended implementation.',
   'Every phase key and task key must be unique. Every task must belong to exactly one phase key. Every task needs a meaningful title, objective, at least one implementation scope item and at least one verification requirement.',
-  'Return only the requested structured plan (summary, phases and tasks).',
+  'Return exactly one JSON object with keys "summary" (string), "phases" (array of {"key": string, "title": string, "description": string}) and "tasks" (array of {"key": string, "phaseKey": string, "title": string, "objective": string, "implementationScope": [string], "verificationRequirements": [string], "priority": "high"|"medium"|"low", "featureIds": [string], "subfeatureIds": [string], "requirementIds": [string], "criterionIds": [string], "designScreenIds": [string], "dependsOn": [string]}). Every task key and phase key must be unique; phaseKey and dependsOn must reference keys defined in this same response. Use [] for empty lists and omit optional priority when unclear. Do not use any other field names or nest tasks inside phases.',
 ].join(' ')
 
 export interface BuildGenerationSource {
