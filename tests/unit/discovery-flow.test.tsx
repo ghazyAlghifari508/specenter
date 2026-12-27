@@ -806,6 +806,86 @@ describe('R01 Discovery two-phase lifecycle', () => {
     expect(container.textContent).toContain('Discovery answers')
   })
 
+  it('ignores repeated Recommend all clicks while a batch is in flight', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedProject(projectService, baseDraft())
+    const baseService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const original = baseService.recommendAllAnswers!.bind(baseService)
+    const release = deferred<RecommendAllDiscoveryAnswersResult>()
+    const started = deferred<void>()
+    const recommendAll = vi.spyOn(baseService, 'recommendAllAnswers').mockImplementation(() => {
+      started.resolve()
+      return release.promise
+    })
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService: baseService,
+    })
+
+    const button = Array.from(container.querySelectorAll('button')).find((item) =>
+      item.textContent?.includes('Recommend all answers'),
+    )
+    if (!button) throw new Error('Recommend all answers button not found')
+    await act(async () => {
+      button.click()
+      button.click()
+    })
+    await act(async () => {
+      await started.promise
+    })
+    expect(recommendAll).toHaveBeenCalledTimes(1)
+    expect(recommendAll.mock.calls[0]?.[0].phase).toBe('basic')
+
+    const result = await original({
+      projectId: created.id,
+      ideaText: IDEA_TEXT,
+      phase: 'basic',
+      questions: buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} }),
+      answers: {},
+    })
+    await act(async () => {
+      release.resolve(result)
+    })
+    await flushUi(14)
+    expect(recommendAll).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('Question 6 of 6')
+    expect(container.textContent).not.toContain('Preparing all answers...')
+  })
+
+  it('preserves every manual basic answer and still ends on the final basic question', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedProject(
+      projectService,
+      baseDraft({ answers: completedBasicAnswers() }),
+    )
+    const generateFollowUps = vi.fn(async () => [])
+    const discoveryService: DiscoveryService = {
+      ...createMockDiscoveryService({ defaultDelayMs: 0 }),
+      generateFollowUpQuestions: generateFollowUps,
+    }
+    const recommendAll = vi.spyOn(discoveryService, 'recommendAllAnswers')
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    await flushUi(10)
+
+    expect(recommendAll).not.toHaveBeenCalled()
+    expect(generateFollowUps).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Question 6 of 6')
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('manual')
+    expect(saved?.discoveryDraft?.phase).toBe('basic')
+    expect(saved?.discoveryDraft?.currentQuestionIndex).toBe(5)
+  })
+
   it('ignores a stale recommend-all response after a newer manual edit', async () => {
     const projectService = createMockProjectService()
     const created = await seedProject(projectService, baseDraft())
