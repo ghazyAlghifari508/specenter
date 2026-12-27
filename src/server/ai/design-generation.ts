@@ -73,8 +73,7 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   `Keep the plan small enough to build well: prefer 3-7 screens and never exceed ${DESIGN_MAX_GENERATED_SCREENS} screens.`,
   'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
   'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, device and interactions. Use [] for empty lists.',
-  'Assign each screen a layoutGroup from the provided design contract layout groups. Screens that render inside the same application shell must share one group; do not invent group ids.',
-  'Echo the provided designContractRevision as the manifest designContractRevision, unchanged.',
+  'Do not include a layoutGroup, navigation structure or designContractRevision in the manifest; the server assigns layout groups and resolves the shared design contract from your accepted manifest.',
   'Return only the requested structured manifest.',
 ].join(' ')
 
@@ -87,10 +86,10 @@ export const DESIGN_SCREEN_SYSTEM_PROMPT = [
   'Always close every element you open. Standard HTML optional end tags (p, li, td, th, tr, option) are tolerated, but a complete document is preferred.',
   'Use only ordinary inert HTML attributes (class, id, style, aria-*, role, href="#", placeholder, type, value, disabled, alt, title, width, height, viewBox, fill, stroke and similar). Never use an attribute starting with "on".',
   'Design for the actual product and this screen purpose: clear information hierarchy, intentional typography, consistent spacing, coherent navigation labels shared across screens, appropriate density, realistic product-specific copy and relevant empty/error/interaction states.',
-  'Avoid generic AI slop: repetitive card grids, unrequested dashboard statistics, decorative gradients, glassmorphism, meaningless pills/badges, sparkle icons, placeholder illustrations, lorem ipsum, empty filler panels, oversized headings and generic marketing copy inside an operational application.',
+  'Avoid generic AI slop: nested or repetitive card grids, unrequested dashboard statistics, decorative gradients, glassmorphism, meaningless pills/badges, glitter/sparkle icons, placeholder illustrations, lorem ipsum, empty filler panels, excessive rounded containers, oversized headings and generic marketing copy inside an operational application.',
   'Follow the provided Design Direction for typography, palette, radius and spacing. Never load remote fonts.',
-  'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is provided as fixed shell markup and shell CSS. Render that shell exactly as given: never replace it, never rename navigation items, never invent a second navigation, and never restyle the shell geometry. Produce only the content region of this specific screen.',
-  'Reuse the contract navigation labels and sample identity verbatim. A screen may not introduce a different brand name, mark, user identity or reporting period.',
+  'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is composed by the server from the provided shell CSS around your document body. Your <body> must contain ONLY this screen-specific content region: do not include the shell, brand block, sidebar, top bar, <nav>, <aside>, navigation links, or any element whose class starts with sp-shell. The shell CSS in project_data is shared styling context, not markup to copy.',
+  'Use the contract brand name, navigation labels and sample identity verbatim wherever they appear in your content (for example the signed-in user name and reporting period). A screen may not introduce a different brand name, mark, user identity or reporting period, and must never invent a second navigation inside the content.',
   'Navigation must use fragment links only (href="#") and must never navigate away from the preview.',
   'Do not claim that a static preview implements a real backend: no real authentication, payment or data submission.',
   'Return exactly ONE JSON object with a single field "html" whose value is the complete document string. Never return an array, never return multiple screens, and never add other fields.',
@@ -440,11 +439,6 @@ function screenPrompt(
   const relevantCriteria = promptContext.criteria.filter((criterion) =>
     screen.acceptanceCriterionIds.includes(criterion.id),
   )
-  const shell = layoutShellMarkup({
-    contract,
-    group,
-    activeScreenKey: screen.key,
-  })
   const data = {
     project: promptContext.project,
     designDirection: promptContext.designDirection,
@@ -468,8 +462,7 @@ function screenPrompt(
     siblingScreens: manifest.screens.map((item) => ({ name: item.name, device: item.device })),
     sharedVisualDirection: manifest.sharedVisualDirection ?? null,
     shell: {
-      before: shell.before,
-      after: shell.after,
+      composition: 'server-composed; never include shell markup in the document',
       css: layoutShellCss(contract, group),
     },
     capabilities:
@@ -514,9 +507,10 @@ export function validateScreenCompleteness(
   if (!content.ok) {
     return { ok: false, errors: ['The screen content region is malformed.'] }
   }
-  const tags = new Set(content.structure.elements.map((element) => element.tag))
-  const hasContentElement = CONTENT_REGION_TAGS.some((tag) => tags.has(tag))
-  if (content.structure.meaningfulTextLength < SCREEN_MIN_CONTENT_CHARS && !hasContentElement) {
+  // The content region must carry real readable text. An empty <main> or a
+  // document containing only shell chrome is not a screen; a deliberate
+  // empty-state screen still has its heading, guidance and action labels.
+  if (content.structure.meaningfulTextLength < SCREEN_MIN_CONTENT_CHARS) {
     return {
       ok: false,
       errors: [
@@ -524,12 +518,21 @@ export function validateScreenCompleteness(
       ],
     }
   }
-  // The shared navigation belongs to the shell. A screen that invents a second
-  // application navigation is the exact cross-screen drift this pipeline removes.
-  if (group.kind === 'application' && (generatedHtml.match(/<nav\b/gi) ?? []).length > 0) {
-    return {
-      ok: false,
-      errors: ['Do not render navigation inside the screen content; the shell owns it.'],
+  // The shared shell belongs to the contract. A screen that re-invents the
+  // application navigation/sidebar is the exact cross-screen drift this pipeline
+  // removes (and would otherwise duplicate the composed shell).
+  if (group.kind === 'application') {
+    if (
+      /<nav\b/i.test(generatedHtml) ||
+      /<aside\b/i.test(generatedHtml) ||
+      /class\s*=\s*["'][^"']*\bsp-shell\b/i.test(generatedHtml)
+    ) {
+      return {
+        ok: false,
+        errors: [
+          'Do not render the application shell or navigation inside the screen content; the server composes the shell. Return only the content region inside <body>.',
+        ],
+      }
     }
   }
   return { ok: true }
@@ -544,25 +547,6 @@ function stripShellRegions(html: string): string {
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
 }
-
-/**
- * Elements that evidence a real content region. A document made only of a
- * sidebar/brand/nav is a shell, not a screen.
- */
-const CONTENT_REGION_TAGS = [
-  'main',
-  'section',
-  'article',
-  'table',
-  'form',
-  'ul',
-  'ol',
-  'dl',
-  'h1',
-  'h2',
-  'h3',
-  'p',
-] as const
 
 /**
  * Composes a generated content region into its group's deterministic shell.

@@ -265,6 +265,21 @@ describe('layered screen completeness', () => {
     expect(result.ok).toBe(false)
   })
 
+  it('rejects empty content containers without readable content even when no navigation is present', () => {
+    // A <main> or <section> element alone is not content: an accidental blank
+    // screen must fail regardless of the layout group's navigation rule.
+    const emptyContainers = documentWith(
+      `<div class="sp-shell"><aside><div class="sp-shell-brand">StudentPocket</div></aside><main><section></section><article></article></main></div>`,
+    )
+    const result = validateScreenCompleteness(emptyContainers, {
+      ...application,
+      kind: 'public',
+      hasSidebar: false,
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]).toMatch(/no content region/i)
+  })
+
   it('accepts a screen with a real content region', () => {
     // The screen owns only its content; the shell (brand, sidebar, navigation)
     // is composed afterwards by the contract, never by the model.

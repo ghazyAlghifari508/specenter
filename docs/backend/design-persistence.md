@@ -181,14 +181,16 @@ in addition to the existing structural/safety validation:
 1. Output completeness and provider finish reason (`executeStructured`).
 2. HTML structure and safety (`validateDesignScreenHtml`).
 3. Required content region: the shell regions (nav/aside/header) are stripped and
-   the remaining content must carry meaningful text or a real content element.
-   A syntactically valid document containing only a sidebar and an empty content
-   region fails acceptance; a deliberate empty-state screen (real guidance and an
-   action) passes.
-4. Shared layout compatibility: an application screen must not render its own
-   `<nav>`; the shell owns navigation.
+   the remaining content must carry readable text. A syntactically valid document
+   containing only a sidebar and an empty `<main>` fails acceptance; a deliberate
+   empty-state screen (real guidance and an action) passes.
+4. Shared layout compatibility: an application screen must not render the
+   application shell or its navigation inside the content — `<nav>`, `<aside>`
+   and `sp-shell*` classes are rejected; the server composes the shell from the
+   contract.
 5. Consistency with the accepted design contract: the shell is composed from the
-   contract, never from model output.
+   contract, never from model output. The model returns a complete document whose
+   `<body>` contains only the screen-specific content region.
 
 Completeness uses structural and rendered evidence, never an arbitrary
 whole-document length threshold.
