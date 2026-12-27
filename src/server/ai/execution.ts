@@ -60,9 +60,51 @@ export type StructuredGenerator = (
 ) => Promise<StructuredGenerationResponse>
 
 /**
+ * Closes missing trailing JSON containers when a provider response stops
+ * immediately after a complete value but omits its final `}` / `]` characters.
+ * Only structural delimiters are appended, never fields or values; an
+ * unterminated string or mismatched delimiter returns null.
+ */
+function closeIncompleteJsonDelimiters(text: string): string | null {
+  const stack: string[] = []
+  let inString = false
+  let escaped = false
+  for (const character of text) {
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (character === '\\') {
+        escaped = true
+      } else if (character === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (character === '"') {
+      inString = true
+      continue
+    }
+    if (character === '{') {
+      stack.push('}')
+      continue
+    }
+    if (character === '[') {
+      stack.push(']')
+      continue
+    }
+    if (character === '}' || character === ']') {
+      if (stack.pop() !== character) return null
+    }
+  }
+  if (inString || stack.length === 0 || stack.length > 8) return null
+  return `${text}${stack.reverse().join('')}`
+}
+
+/**
  * Deterministic bounded JSON extraction used as AI SDK `repairText`: strips a
  * markdown code fence and extracts the outer JSON object when the model wraps
- * valid JSON in whitespace/prose. It never invents fields or values.
+ * valid JSON in whitespace/prose. It also closes missing trailing containers
+ * when a response ends at a complete value. It never invents fields or values.
  */
 export async function repairStructuredJsonText(options: {
   text: string
@@ -91,6 +133,24 @@ export async function repairStructuredJsonText(options: {
       try {
         JSON.parse(sliced)
         return sliced
+      } catch {
+        const closed = closeIncompleteJsonDelimiters(sliced)
+        if (closed !== null) {
+          try {
+            JSON.parse(closed)
+            return closed
+          } catch {
+            return null
+          }
+        }
+        return null
+      }
+    }
+    const closed = closeIncompleteJsonDelimiters(candidate)
+    if (closed !== null) {
+      try {
+        JSON.parse(closed)
+        return closed
       } catch {
         return null
       }

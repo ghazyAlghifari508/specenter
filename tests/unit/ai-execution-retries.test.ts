@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { APICallError } from 'ai'
 import { z } from 'zod'
-import { executeStructured } from '@/server/ai/execution'
+import { executeStructured, repairStructuredJsonText } from '@/server/ai/execution'
 
 const outputSchema = z.object({ value: z.string() })
 const limits = { timeoutMs: 1_000, maxAttempts: 3, backoffBaseMs: 0, maxOutputTokens: 100 }
@@ -61,5 +61,22 @@ describe('bounded structured execution attempts', () => {
     expect(result.value).toEqual({ value: 'valid' })
     expect(result.attempts).toBe(2)
     expect(generate).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes only missing trailing JSON containers without inventing fields', async () => {
+    const repaired = await repairStructuredJsonText({
+      text: '{"proposal":{"kind":"ac","ac":{"criteria":[{"title":"Complete"}]}}',
+      error: undefined,
+    })
+    expect(repaired).toBe('{"proposal":{"kind":"ac","ac":{"criteria":[{"title":"Complete"}]}}}')
+    expect(JSON.parse(repaired ?? '')).toEqual({
+      proposal: { kind: 'ac', ac: { criteria: [{ title: 'Complete' }] } },
+    })
+
+    const unterminated = await repairStructuredJsonText({
+      text: '{"proposal":{"kind":"ac","ac":{"criteria":[{"title":"Incompl',
+      error: undefined,
+    })
+    expect(unterminated).toBeNull()
   })
 })
