@@ -1062,9 +1062,8 @@ describe('F15 AC workspace UI', () => {
     })
     await flushUi(10)
 
-    expect(document.body.textContent).toContain(
-      'Copy this prompt into your preferred AI coding agent.',
-    )
+    expect(document.body.textContent).toContain('Connect your coding agent to this project.')
+    expect(document.body.textContent).toContain('CLI setup')
     expect(
       document.body.querySelector('[aria-label="Implementation prompt"]')?.textContent,
     ).toContain('Fintrack')
