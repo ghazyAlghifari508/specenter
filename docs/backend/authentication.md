@@ -127,7 +127,7 @@ node scripts/verify-db.mjs   # database boundary, requires DATABASE_URL
 External consent cannot be automated in this phase. To verify Google or GitHub sign-in manually:
 
 1. Set real `GOOGLE_*` / `GITHUB_*` credentials and `BETTER_AUTH_SECRET` in `.env.local`.
-2. Run `pnpm dev` and open `http://localhost:3000/login`.
+2. Run `pnpm dev` and open `http://localhost:3002/login`.
 3. Complete the provider consent screen.
 4. Confirm you return to `/login?redirect=…`, land in the app, and the session survives a refresh.
 5. Confirm sign-out returns to `/login` and the session no longer resolves.

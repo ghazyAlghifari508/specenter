@@ -272,7 +272,7 @@ Inspect `package.json` before relying on a command. The current scripts are:
 
 | Command             | Purpose                                                                       |
 | ------------------- | ----------------------------------------------------------------------------- |
-| `pnpm dev`          | Start the Vite/TanStack Start dev server on port 3000.                        |
+| `pnpm dev`          | Start the Vite/TanStack Start dev server on port 3002.                        |
 | `pnpm typecheck`    | `tsc --noEmit`.                                                               |
 | `pnpm lint`         | Oxlint.                                                                       |
 | `pnpm format:check` | Oxfmt check.                                                                  |

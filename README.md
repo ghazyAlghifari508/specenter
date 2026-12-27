@@ -20,7 +20,7 @@ payments.
 pnpm install
 cp .env.example .env.local   # fill in DATABASE_URL, BETTER_AUTH_*, OAuth, 9Router, ...
 pnpm db:migrate             # apply the committed migration chain
-pnpm dev                    # web on http://localhost:3000
+pnpm dev                    # web on http://localhost:3002
 pnpm worker                 # separate process for durable AI execution (second terminal)
 ```
 

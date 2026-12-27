@@ -19,7 +19,7 @@ const SESSION_KEY = 'specenter.mock-session.v1'
 const PROJECTS_KEY = 'specenter.mock-projects.v2'
 const BILLING_KEY = 'specenter.mock-account-subscriptions.v1'
 const PROJECT_ID = 'proj_campus_equipment_1'
-const BASE = 'http://localhost:3000'
+const BASE = 'http://localhost:3002'
 
 const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'))
 

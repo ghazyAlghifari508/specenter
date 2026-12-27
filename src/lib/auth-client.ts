@@ -19,7 +19,7 @@ function resolveBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return `${window.location.origin}/api/auth`
   }
-  return 'http://localhost:3000/api/auth'
+  return 'http://localhost:3002/api/auth'
 }
 
 export const authClient = createAuthClient({

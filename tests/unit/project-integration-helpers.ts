@@ -16,7 +16,7 @@ export interface ProjectIntegrationActor {
 
 function createIntegrationAuth() {
   const secret = process.env.BETTER_AUTH_SECRET
-  const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
+  const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3002'
   if (!secret) {
     throw new Error('BETTER_AUTH_SECRET is required for project integration tests')
   }

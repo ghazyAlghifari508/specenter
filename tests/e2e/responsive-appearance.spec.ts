@@ -100,7 +100,7 @@ test.describe('Responsive and appearance', () => {
     })
     const systemPage = await systemContext.newPage()
     await systemPage.emulateMedia({ colorScheme: 'dark' })
-    await systemPage.goto('http://localhost:3000/', { waitUntil: 'load' })
+    await systemPage.goto('http://localhost:3002/', { waitUntil: 'load' })
     await expect(systemPage.locator('html')).toHaveClass(/dark/)
     await systemContext.close()
 
