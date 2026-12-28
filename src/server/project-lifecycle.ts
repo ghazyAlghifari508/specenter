@@ -139,6 +139,7 @@ export async function createDraftProject(
       ownerId: account.accountId,
       name: nameCheck.trimmed,
       description: parsed.data.description,
+      platform: parsed.data.platform,
       discoveryDraft: parsed.data.discoveryDraft,
     }
 

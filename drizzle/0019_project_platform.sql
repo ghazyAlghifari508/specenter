@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "platform" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_platform_valid" CHECK ("projects"."platform" is null or "projects"."platform" in ('web', 'mobile'));

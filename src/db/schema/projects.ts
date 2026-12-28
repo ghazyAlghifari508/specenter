@@ -15,6 +15,7 @@ import type {
   AssistantWorkspaceState,
   PlanningStage,
   ProjectLifecycle,
+  ProjectPlatform,
 } from '../../schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '../../schemas/tech-stack'
 import type {
@@ -46,6 +47,11 @@ export const projects = pgTable(
       .references(() => accounts.id, { onDelete: 'restrict' }),
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
+    /**
+     * First-class Web/Mobile platform. Nullable so legacy rows are resolved by
+     * their stored project context instead of being silently relabeled Web.
+     */
+    platform: text('platform').$type<ProjectPlatform | null>(),
     lifecycle: text('lifecycle').$type<ProjectLifecycle>().notNull().default('active'),
     planningStage: text('planning_stage').$type<PlanningStage>().notNull().default('idea'),
     isDraft: boolean('is_draft').notNull().default(false),
@@ -78,6 +84,10 @@ export const projects = pgTable(
   },
   (table) => [
     check('projects_lifecycle_valid', sql`${table.lifecycle} in ('active', 'archived')`),
+    check(
+      'projects_platform_valid',
+      sql`${table.platform} is null or ${table.platform} in ('web', 'mobile')`,
+    ),
     check(
       'projects_planning_stage_valid',
       sql`${table.planningStage} in ('idea', 'discovery', 'tech-stack', 'features', 'workspace')`,

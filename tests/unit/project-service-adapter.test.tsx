@@ -160,6 +160,7 @@ function makeHandoff(
 
 function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): CanonicalProjectRecord {
   return {
+    platform: 'web',
     id: PROJECT_ID,
     ownerId: OWNER_A,
     name: 'Atlas Planner',
@@ -398,6 +399,7 @@ describe('P05 server project service adapter', () => {
         projectId: 'proj_created',
         name: 'Created',
         description: 'Created description',
+        platform: 'web',
         discoveryDraft: makeDiscoveryDraft(),
       },
     })

@@ -4,7 +4,7 @@ import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { stableJson } from '@/lib/stable-json'
 import type { DiscoveryDraft } from '@/schemas/discovery'
-import type { ProjectWorkspaceTransition } from '@/schemas/project'
+import type { ProjectPlatform, ProjectWorkspaceTransition } from '@/schemas/project'
 import {
   PROJECT_COUNTING_POLICY,
   assertProjectCreationWithinLimit,
@@ -18,6 +18,7 @@ export interface CreateProjectRowInput {
   ownerId: string
   name: string
   description: string
+  platform: ProjectPlatform
   discoveryDraft: DiscoveryDraft
 }
 
@@ -49,6 +50,7 @@ function matchesIdempotentCreation(row: ProjectRow, input: CreateProjectRowInput
   return (
     row.name === input.name &&
     row.description === input.description &&
+    row.platform === input.platform &&
     row.lifecycle === 'active' &&
     row.planningStage === 'discovery' &&
     row.isDraft === true &&
@@ -102,6 +104,7 @@ export async function createProjectRow(
         ownerId: input.ownerId,
         name: input.name,
         description: input.description,
+        platform: input.platform,
         lifecycle: 'active',
         planningStage: 'discovery',
         isDraft: true,

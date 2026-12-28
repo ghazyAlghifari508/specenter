@@ -2,6 +2,7 @@ import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-
 import { specDriftMessage } from '@/features/prd/domain/generation/spec-drift'
 import { applyCompletePrdAndGenerateAc } from '@/features/projects/domain/workspace-mutations'
 import {
+  DEFAULT_PROJECT_PLATFORM,
   EMPTY_NAME_ERROR,
   validateProjectName,
   type ProjectRecord,
@@ -258,6 +259,7 @@ export const serverProjectService: ProjectService = {
       ...(request.projectId ? { projectId: request.projectId } : {}),
       name: request.name,
       description: request.description,
+      platform: request.platform ?? DEFAULT_PROJECT_PLATFORM,
       discoveryDraft: request.discoveryDraft,
     }
     const result = await createDraftProjectFn({ data: input })

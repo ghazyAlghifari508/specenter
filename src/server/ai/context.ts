@@ -5,6 +5,8 @@ import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { stableJson } from '@/lib/stable-json'
 import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
+import { resolveLegacyProjectPlatform } from '@/features/projects/domain/project-platform'
 import {
   computeDiscoveryRevision,
   computeStackRevision,
@@ -28,6 +30,26 @@ export interface AuthorizedAiProjectContext {
   discoveryDraft: DiscoveryDraft | null
   confirmedDiscovery: ConfirmedDiscoveryContext | null
   techStackDraft: ProjectTechStackDraft | null
+}
+
+/**
+ * Canonical project platform for AI planning context. Uses the stored
+ * first-class value; legacy rows without one resolve from their stored
+ * project context instead of being silently treated as Web.
+ */
+export function resolveContextProjectPlatform(
+  context: AuthorizedAiProjectContext,
+): ProjectPlatform {
+  if (context.row.platform === 'web' || context.row.platform === 'mobile') {
+    return context.row.platform
+  }
+  return resolveLegacyProjectPlatform({
+    name: context.row.name,
+    description: context.row.description,
+    confirmedDiscovery: context.confirmedDiscovery,
+    discoveryDraft: context.discoveryDraft,
+    techStackDraft: context.techStackDraft,
+  })
 }
 
 export function sha256Fingerprint(value: unknown): string {

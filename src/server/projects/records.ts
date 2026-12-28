@@ -12,7 +12,9 @@ import {
   type AssistantWorkspaceState,
   type CanonicalProjectRecord,
   type ProjectMainPreview,
+  type ProjectPlatform,
 } from '@/schemas/project'
+import { resolveLegacyProjectPlatform } from '@/features/projects/domain/project-platform'
 import {
   FeatureGenerationHandoffSchema,
   ProjectTechStackDraftSchema,
@@ -184,6 +186,24 @@ function deriveMainPreview(
  * PostgreSQL state; deferred P07-P10 workspace artifacts stay in the
  * transitional browser overlay.
  */
+function resolveStoredProjectPlatform(
+  row: ProjectRow,
+  confirmedDiscovery: ConfirmedDiscoveryContext | null,
+  discoveryDraft: DiscoveryDraft | null,
+  techStackDraft: ProjectTechStackDraft | null,
+): ProjectPlatform {
+  if (row.platform === 'web' || row.platform === 'mobile') {
+    return row.platform
+  }
+  return resolveLegacyProjectPlatform({
+    name: row.name,
+    description: row.description,
+    confirmedDiscovery,
+    discoveryDraft,
+    techStackDraft,
+  })
+}
+
 export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
   const discoveryDraft = parseStoredDiscoveryDraft(row)
   const confirmedDiscovery = parseStoredConfirmedDiscovery(row)
@@ -195,6 +215,7 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
     ownerId: row.ownerId,
     name: row.name,
     description: row.description,
+    platform: resolveStoredProjectPlatform(row, confirmedDiscovery, discoveryDraft, techStackDraft),
     lifecycle: row.lifecycle,
     planningStage: row.planningStage,
     isDraft: row.isDraft,

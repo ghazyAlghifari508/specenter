@@ -4,11 +4,14 @@ import type {
   DiscoveryPhase,
   DiscoveryQuestion,
 } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 
 export type AnalysisOutcome = 'success' | 'failed' | 'network-interrupted' | 'insufficient-usage'
 
 export interface AnalyzeIdeaRequest {
   ideaText: string
+  /** Confirmed Web/Mobile platform selected in the composer. */
+  platform?: ProjectPlatform
   signal?: AbortSignal
   delayMs?: number
   outcome?: AnalysisOutcome
@@ -20,6 +23,8 @@ export interface AnalyzeIdeaResult {
   analysisSummary: string
 }
 
+export type FollowUpQuestionProgressStage = 'preparing' | 'generating' | 'reviewing'
+
 export interface GenerateFollowUpQuestionsRequest {
   projectId: string
   ideaText: string
@@ -29,6 +34,10 @@ export interface GenerateFollowUpQuestionsRequest {
   expectedWriteRevision?: number
   signal?: AbortSignal
   delayMs?: number
+  /** Called for each complete, validated question received from the provider stream. */
+  onQuestion?: (question: DiscoveryQuestion) => void
+  /** Called when the operation enters a real generation or review stage. */
+  onStage?: (stage: FollowUpQuestionProgressStage) => void
 }
 
 export interface RecommendDiscoveryAnswerRequest {
@@ -43,6 +52,8 @@ export interface RecommendDiscoveryAnswerRequest {
   delayMs?: number
 }
 
+export type RecommendAllProgressStage = 'recommending' | 'applying'
+
 export interface RecommendAllDiscoveryAnswersRequest {
   projectId: string
   ideaText: string
@@ -55,6 +66,10 @@ export interface RecommendAllDiscoveryAnswersRequest {
   expectedWriteRevision?: number
   signal?: AbortSignal
   delayMs?: number
+  /** Called for each validated recommendation as it becomes available. */
+  onRecommendation?: (recommendation: { questionId: string; answer: DiscoveryAnswer }) => void
+  /** Called when the batch enters validation/application. */
+  onStage?: (stage: RecommendAllProgressStage) => void
 }
 
 export interface RecommendAllDiscoveryAnswersResult {

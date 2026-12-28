@@ -134,6 +134,13 @@
       "when": 1798321404110,
       "tag": "0018_agent_api_device_code",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798494383658,
+      "tag": "0019_project_platform",
+      "breakpoints": true
     }
   ]
 }

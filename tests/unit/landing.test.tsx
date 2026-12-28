@@ -266,6 +266,55 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(hero.querySelector('[data-testid="composer-typing-placeholder"]')).toBeNull()
   })
 
+  it('keeps the landing hero platform selector synchronized with explicit shortcuts and persists it on submit', async () => {
+    vi.useFakeTimers()
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const platformButton = (label: 'Web' | 'Mobile') =>
+      heroForm.querySelector<HTMLButtonElement>(
+        `[role="radiogroup"][aria-label="Project platform"] button[aria-label="${label}"]`,
+      )!
+    const suggestion = (title: string) =>
+      Array.from(app.container.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes(title),
+      )!
+
+    expect(platformButton('Web').getAttribute('aria-checked')).toBe('true')
+
+    await act(async () => {
+      suggestion('Personal finance app').click()
+    })
+    expect(platformButton('Mobile').getAttribute('aria-checked')).toBe('true')
+
+    await act(async () => {
+      suggestion('Appointment booking').click()
+    })
+    expect(platformButton('Mobile').getAttribute('aria-checked')).toBe('true')
+
+    await act(async () => {
+      suggestion('Photography marketplace').click()
+    })
+    expect(platformButton('Web').getAttribute('aria-checked')).toBe('true')
+
+    await act(async () => {
+      platformButton('Mobile').click()
+    })
+    expect(platformButton('Mobile').getAttribute('aria-checked')).toBe('true')
+
+    const heroTextarea = heroForm.querySelector('textarea')!
+    await act(async () => {
+      heroTextarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(220)
+    })
+    expect(readPendingIdeaDraft()?.platform).toBe('mobile')
+  })
+
   it('renders four CUI-style prompt suggestion cards and inserts the complete brief without submitting', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)

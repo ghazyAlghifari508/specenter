@@ -32,6 +32,7 @@ export function ClosingSection() {
               testId="closing-idea-composer"
               ariaLabel="Describe another app idea"
               typingExamples={HERO_TYPING_EXAMPLES}
+              showPlatformSelector={false}
               perimeter
             />
           </div>

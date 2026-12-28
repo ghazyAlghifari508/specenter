@@ -5,7 +5,7 @@ import {
   DiscoveryCategoryKeySchema,
   DiscoveryQuestionSchema,
 } from './discovery'
-import { ProjectIdSchema } from './project'
+import { ProjectIdSchema, ProjectPlatformSchema } from './project'
 import { AcceptanceCriteriaGenerationResultSchema, PrdProposalSchema } from './prd'
 import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
 import { AcProposalSchema } from './ac'
@@ -326,6 +326,7 @@ export const AnalyzeIdeaAiInputSchema = z
   .object({
     operationId: AiOperationIdSchema.optional(),
     ideaText: BoundedIdeaTextSchema,
+    platform: ProjectPlatformSchema.optional(),
   })
   .strict()
 export type AnalyzeIdeaAiInput = z.infer<typeof AnalyzeIdeaAiInputSchema>

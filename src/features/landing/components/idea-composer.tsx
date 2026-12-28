@@ -5,8 +5,10 @@ import { ComposerPerimeter } from '@/features/landing/components/composer-perime
 import { TypingPlaceholder } from '@/features/landing/components/typing-placeholder'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { usePublicSession } from '@/components/layout/public/public-session'
+import { PlatformSelector } from '@/features/projects/components/platform-selector'
 import { savePendingIdeaDraft } from '@/lib/pending-idea'
 import { cn } from '@/lib/cn'
+import { DEFAULT_PROJECT_PLATFORM, type ProjectPlatform } from '@/schemas/project'
 
 export interface IdeaComposerProps {
   value?: string
@@ -30,6 +32,11 @@ export interface IdeaComposerProps {
   showSubmitButton?: boolean
   /** Prevents submitting while a parent-owned operation is pending. */
   submitDisabled?: boolean
+  /** Selected project platform; defaults to Web when uncontrolled. */
+  platform?: ProjectPlatform
+  onPlatformChange?: (platform: ProjectPlatform) => void
+  /** Renders the shared Web/Mobile selector; hero and /projects/new keep it visible. */
+  showPlatformSelector?: boolean
 }
 
 const DEFAULT_PLACEHOLDER = 'Describe the app you want to build...'
@@ -91,6 +98,9 @@ export function IdeaComposer({
   perimeter = false,
   showSubmitButton = true,
   submitDisabled = false,
+  platform,
+  onPlatformChange,
+  showPlatformSelector = true,
 }: IdeaComposerProps) {
   const navigate = useNavigate()
   const fallbackId = useId()
@@ -100,12 +110,15 @@ export function IdeaComposer({
   const { authenticated } = usePublicSession()
 
   const [uncontrolledValue, setUncontrolledValue] = useState('')
+  const [uncontrolledPlatform, setUncontrolledPlatform] =
+    useState<ProjectPlatform>(DEFAULT_PROJECT_PLATFORM)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
   const [entranceDone, setEntranceDone] = useState(!entrance || prefersReducedMotion)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const currentValue = value !== undefined ? value : uncontrolledValue
+  const currentPlatform = platform ?? uncontrolledPlatform
   const trimmedValue = currentValue.trim()
   const canSubmit = trimmedValue.length > 0 && !isSubmitting && !submitDisabled
   const showTypingPlaceholder =
@@ -142,6 +155,13 @@ export function IdeaComposer({
     onValueChange?.(nextValue)
   }
 
+  const updatePlatform = (nextPlatform: ProjectPlatform) => {
+    if (platform === undefined) {
+      setUncontrolledPlatform(nextPlatform)
+    }
+    onPlatformChange?.(nextPlatform)
+  }
+
   const handleFormClick = (event: React.MouseEvent<HTMLFormElement>) => {
     const target = event.target
     if (!(target instanceof Element)) {
@@ -168,7 +188,7 @@ export function IdeaComposer({
       return
     }
 
-    const draft = savePendingIdeaDraft(trimmed)
+    const draft = savePendingIdeaDraft(trimmed, currentPlatform)
     if (!draft) {
       return
     }
@@ -240,8 +260,20 @@ export function IdeaComposer({
         {showTypingPlaceholder ? <TypingPlaceholder examples={typingExamples!} active /> : null}
       </div>
 
-      {showSubmitButton ? (
-        <div className="mt-3 flex items-center justify-end gap-3">
+      <div
+        className={cn(
+          'mt-3 flex items-center gap-3',
+          showPlatformSelector ? 'justify-between' : 'justify-end',
+        )}
+      >
+        {showPlatformSelector ? (
+          <PlatformSelector
+            value={currentPlatform}
+            onValueChange={updatePlatform}
+            disabled={isSubmitting || submitDisabled}
+          />
+        ) : null}
+        {showSubmitButton ? (
           <button
             type="submit"
             disabled={!canSubmit}
@@ -260,8 +292,8 @@ export function IdeaComposer({
               <ArrowUp className="size-4 stroke-[2.25]" aria-hidden="true" />
             )}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </form>
   )
 }

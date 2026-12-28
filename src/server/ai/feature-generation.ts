@@ -10,6 +10,7 @@ import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-s
 import {
   assertTransientPayloadWithinLimit,
   requireCanonicalConfirmedDiscovery,
+  resolveContextProjectPlatform,
   type AuthorizedAiProjectContext,
 } from './context'
 import { AiOperationError } from './errors'
@@ -123,6 +124,7 @@ export async function executeFeatureGeneration(input: {
   const { draft, confirmedDiscovery } = source
   const promptData = {
     projectName,
+    platform: resolveContextProjectPlatform(input.context),
     confirmedDiscovery,
     categories: draft.categories,
     selections: draft.selections,
@@ -144,6 +146,7 @@ export async function executeFeatureGeneration(input: {
       'Use kind="module" with parentRef null for product areas, kind="feature" with parentRef set to a module ref for capabilities, and kind="subfeature" with parentRef set to a feature ref for observable behaviors.',
       'Each module must contain at least one feature and each feature must contain at least one subfeature. Use unique logical refs.',
       'Ground the hierarchy in confirmed audiences, roles, requirements, workflows, constraints and technology choices.',
+      'Respect the confirmed project platform in the provided data (web or mobile) and include platform-relevant capabilities without forcing irrelevant platform requirements.',
       'Omit speculative dashboards, billing, analytics, roles and integrations. Avoid duplicate capabilities and button-level nodes.',
       'Do not add implementation tasks, project metadata, or presentation coordinates.',
     ].join(' '),

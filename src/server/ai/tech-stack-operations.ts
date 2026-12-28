@@ -11,6 +11,7 @@ import {
 } from '@/features/tech-stack/content/recommendation-fixtures'
 import { stableJson } from '@/lib/stable-json'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import {
   RecommendTechStackAiInputSchema,
   RetryTechStackCategoryAiInputSchema,
@@ -33,6 +34,7 @@ import {
   computePersistedStackRevision,
   requireCanonicalConfirmedDiscovery,
   resolveAuthorizedAiProject,
+  resolveContextProjectPlatform,
   sha256Fingerprint,
   techStackSourceRevisions,
   verifyTechStackSourceFresh,
@@ -119,6 +121,7 @@ export interface ValidateTechStackRecommendationInput {
   output: z.infer<typeof RecommendationModelSchema>
   confirmedDiscovery: ConfirmedDiscoveryContext
   projectName: string
+  platform?: ProjectPlatform
   templateKey?: DetectedTemplateKey
 }
 
@@ -130,7 +133,8 @@ export interface ValidateTechStackRecommendationInput {
 export function validateTechStackRecommendationOutput(
   input: ValidateTechStackRecommendationInput,
 ): DomainValidationResult<TechStackBaseline> {
-  const templateKey = input.templateKey ?? detectRecommendationTemplate(input.confirmedDiscovery)
+  const templateKey =
+    input.templateKey ?? detectRecommendationTemplate(input.confirmedDiscovery, input.platform)
   const categories = templateCategories(templateKey)
   const expectedCategories = new Map(categories.map((category) => [category.id, category]))
   const errors: string[] = []
@@ -238,6 +242,7 @@ async function verifyTechStackFreshness(options: {
 
 function buildTechStackRecommendationPrompt(input: {
   projectName: string
+  platform: ProjectPlatform
   confirmedDiscovery: ConfirmedDiscoveryContext
   templateKey: DetectedTemplateKey
   categories: StackCategoryDefinition[]
@@ -253,6 +258,7 @@ Use ONLY the supplied category ids and technology ids from the supplied catalog.
 <project_data>
 ${JSON.stringify({
   projectName: input.projectName,
+  platform: input.platform,
   templateKey: input.templateKey,
   confirmedDiscovery: input.confirmedDiscovery,
   categories: input.categories.map((category) => ({
@@ -269,6 +275,7 @@ ${JSON.stringify({
 
 function buildRetryCategoryPrompt(input: {
   projectName: string
+  platform: ProjectPlatform
   confirmedDiscovery: ConfirmedDiscoveryContext
   category: StackCategoryDefinition
   currentSelections: Array<{
@@ -287,6 +294,7 @@ function buildRetryCategoryPrompt(input: {
 <project_data>
 ${JSON.stringify({
   projectName: input.projectName,
+  platform: input.platform,
   confirmedDiscovery: input.confirmedDiscovery,
   category: {
     id: input.category.id,
@@ -321,10 +329,12 @@ export interface TechStackRecommendationCoreInput {
 export async function executeTechStackRecommendationCore(
   input: TechStackRecommendationCoreInput,
 ): Promise<TechStackBaseline> {
-  const templateKey = detectRecommendationTemplate(input.confirmedDiscovery)
+  const projectPlatform = resolveContextProjectPlatform(input.context)
+  const templateKey = detectRecommendationTemplate(input.confirmedDiscovery, projectPlatform)
   const categories = templateCategories(templateKey)
   const prompt = buildTechStackRecommendationPrompt({
     projectName: input.context.row.name,
+    platform: projectPlatform,
     confirmedDiscovery: input.confirmedDiscovery,
     templateKey,
     categories,
@@ -347,6 +357,7 @@ export async function executeTechStackRecommendationCore(
         output: value,
         confirmedDiscovery: input.confirmedDiscovery,
         projectName: input.context.row.name,
+        platform: projectPlatform,
         templateKey,
       }),
     generate: input.overrides?.structuredGenerator,
@@ -478,6 +489,7 @@ export async function executeRetryTechStackCategoryForAccount(
     })
     const prompt = buildRetryCategoryPrompt({
       projectName: context.row.name,
+      platform: resolveContextProjectPlatform(context),
       confirmedDiscovery,
       category,
       currentSelections,

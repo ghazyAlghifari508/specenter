@@ -5,6 +5,7 @@ import githubCopilotLogo from '@/assets/logos/github-copilot.svg'
 import googleAntigravityLogo from '@/assets/logos/google-antigravity.svg'
 import openaiLogo from '@/assets/logos/openai.svg'
 import opencodeLogo from '@/assets/logos/opencode.svg'
+import type { ProjectPlatform } from '@/schemas/project'
 
 export interface PromptSuggestion {
   id: string
@@ -12,6 +13,19 @@ export interface PromptSuggestion {
   description: string
   icon: LucideIcon
   prompt: string
+  /**
+   * Explicit platform intent. `null` means the shortcut is ambiguous and must
+   * preserve the user's current platform selection.
+   */
+  platform: ProjectPlatform | null
+}
+
+/** Applies a shortcut's explicit platform intent without overriding ambiguity. */
+export function resolveShortcutPlatform(
+  suggestion: Pick<PromptSuggestion, 'platform'>,
+  currentPlatform: ProjectPlatform,
+): ProjectPlatform {
+  return suggestion.platform ?? currentPlatform
 }
 
 export const HERO_SUGGESTIONS = [
@@ -20,6 +34,7 @@ export const HERO_SUGGESTIONS = [
     title: 'Personal finance app',
     description: 'Budgets, expenses and recurring payments',
     icon: Wallet,
+    platform: 'mobile',
     prompt:
       'Plan a mobile-first personal finance application for university students who receive irregular allowances and struggle to track daily spending. The goal is to help users understand where their money goes and avoid exceeding monthly budgets. Include income and expense recording, transaction categories, recurring payments, monthly budget limits, and spending reports. Users should be able to edit transactions, filter their history, and export records. Use individual accounts and simple onboarding. Prioritize fast transaction entry, understandable financial summaries, and accessibility on smaller screens. Exclude bank synchronization, investment tracking, and shared household accounts from the first release.',
   },
@@ -28,6 +43,7 @@ export const HERO_SUGGESTIONS = [
     title: 'Appointment booking',
     description: 'Services, staff and scheduling',
     icon: CalendarDays,
+    platform: null,
     prompt:
       'Plan a booking application for independent beauty salons that currently manage appointments through messaging apps. Customers should be able to browse services, view prices and durations, select available time slots, choose a staff member, and reschedule or cancel appointments. Salon owners need a calendar, staff availability settings, service management, customer records, booking reminders, and appointment history. Prevent overlapping appointments and account for service duration and staff working hours. Define customer, staff, and owner permissions. Prioritize a simple mobile booking experience and reliable scheduling. The first release should support single-location businesses without marketplace discovery or multi-branch management.',
   },
@@ -36,6 +52,7 @@ export const HERO_SUGGESTIONS = [
     title: 'Photography marketplace',
     description: 'Listings, purchases and seller management',
     icon: ShoppingBag,
+    platform: 'web',
     prompt:
       'Plan a marketplace for second-hand photography equipment where independent sellers can publish cameras, lenses, and accessories. The goal is to help photographers compare used equipment and purchase it with confidence. Buyers need searchable listings, category filters, condition descriptions, seller profiles, shopping carts, checkout, and order tracking. Sellers need listing management, inventory controls, order processing, and sales summaries. Administrators should review reported listings and manage marketplace categories. Define the purchase lifecycle, stock availability, account permissions, and cancellation handling. Prioritize accurate product condition information and a straightforward purchase experience. Exclude auctions, international shipping, and live chat from the first release.',
   },
@@ -44,6 +61,7 @@ export const HERO_SUGGESTIONS = [
     title: 'Customer support system',
     description: 'Ticket queues, assignments and reporting',
     icon: Headset,
+    platform: 'web',
     prompt:
       'Plan an internal customer support application for a small software company that currently manages requests through a shared email inbox. The goal is to prevent missed requests and make responsibilities clear. Support agents need a unified ticket queue, assignments, priorities, categories, internal notes, customer conversation history, search, filtering, and ticket status tracking. Managers need workload visibility, unresolved-ticket monitoring, and resolution-time reports. Define agent and administrator permissions, notification behavior, escalation rules, and ticket lifecycle states. Prioritize fast navigation and clear ownership. The first release should exclude AI-generated replies, external CRM integrations, and complex automation builders.',
   },

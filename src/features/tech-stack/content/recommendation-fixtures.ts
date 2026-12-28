@@ -1,4 +1,5 @@
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import {
   computeDiscoveryRevision,
   computeStackRevision,
@@ -157,9 +158,11 @@ function pickCategories(ids: readonly string[]): StackCategoryDefinition[] {
 
 export function detectRecommendationTemplate(
   confirmed: ConfirmedDiscoveryContext,
+  projectPlatform?: ProjectPlatform,
 ): Exclude<RecommendationTemplateKey, 'manual-web'> {
   const combined = getConfirmedDiscoveryText(confirmed)
   const { productDomains, platform } = classifyProjectContext(confirmed)
+  const effectivePlatform = projectPlatform ?? platform
   const domainContext = `${confirmed.ideaText} ${confirmed.items
     .map((item) => item.displayValue)
     .join(' ')}`.toLowerCase()
@@ -169,18 +172,19 @@ export function detectRecommendationTemplate(
   const isFinance = productDomains.includes('finance')
 
   if (
-    platform === 'backend-api' ||
-    /\b(ledger api|fastapi|backend service|microservice)\b/.test(combined)
+    projectPlatform === undefined &&
+    (platform === 'backend-api' ||
+      /\b(ledger api|fastapi|backend service|microservice)\b/.test(combined))
   ) {
     return isFinance ? 'ledger-api-backend' : 'backend-api'
   }
   if (
     hasCampusEvents &&
-    (platform === 'mobile' || /\b(flutter|dart|ios|android)\b/.test(combined))
+    (effectivePlatform === 'mobile' || /\b(flutter|dart|ios|android)\b/.test(combined))
   ) {
     return 'campus-hub-mobile'
   }
-  if (platform === 'mobile') {
+  if (effectivePlatform === 'mobile') {
     return 'generic-mobile'
   }
   if (isFinance) {
@@ -207,10 +211,13 @@ export function buildManualOnlyDraft(options: {
   projectId: string
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
+  platform?: ProjectPlatform
   templateHint?: Exclude<RecommendationTemplateKey, 'manual-web'>
 }): ProjectTechStackDraft {
   const discoveryRevision = computeDiscoveryRevision(options.confirmedDiscovery)
-  const detected = options.templateHint ?? detectRecommendationTemplate(options.confirmedDiscovery)
+  const detected =
+    options.templateHint ??
+    detectRecommendationTemplate(options.confirmedDiscovery, options.platform)
 
   const categories: StackCategoryDefinition[] =
     detected === 'fintrack-web' || detected === 'generic-web'
@@ -262,11 +269,12 @@ export function buildManualOnlyDraft(options: {
 export function buildRecommendedBaseline(options: {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
+  platform?: ProjectPlatform
   mode?: Exclude<RecommendationMode, 'manual-only'>
 }): TechStackBaseline {
-  const { projectName, confirmedDiscovery, mode = 'complete' } = options
+  const { projectName, confirmedDiscovery, platform, mode = 'complete' } = options
   const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
-  const templateKey = detectRecommendationTemplate(confirmedDiscovery)
+  const templateKey = detectRecommendationTemplate(confirmedDiscovery, platform)
   const requirementContext = `${confirmedDiscovery.ideaText} ${confirmedDiscovery.items
     .map((item) => item.displayValue)
     .join(' ')}`.toLocaleLowerCase()
@@ -1184,8 +1192,9 @@ function buildDomainFeatureNodes(
 function buildRawFeatureSeedNodes(options: {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
+  platform?: ProjectPlatform
 }): FeatureSeedNode[] {
-  const template = detectRecommendationTemplate(options.confirmedDiscovery)
+  const template = detectRecommendationTemplate(options.confirmedDiscovery, options.platform)
   if (template === 'ledger-api-backend' || template === 'backend-api') {
     return buildFeatureSeedNodesForTemplate(options, template)
   }
@@ -1245,6 +1254,7 @@ function buildRawFeatureSeedNodes(options: {
 export function buildFeatureSeedNodes(options: {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
+  platform?: ProjectPlatform
 }): FeatureSeedNode[] {
   return decomposeFeatureSeedNodes(buildRawFeatureSeedNodes(options), options)
 }

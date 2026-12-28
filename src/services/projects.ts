@@ -5,7 +5,12 @@ import type {
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } from '@/schemas/prd'
-import type { CanonicalProjectRecord, PlanningStage, ProjectRecord } from '@/schemas/project'
+import type {
+  CanonicalProjectRecord,
+  PlanningStage,
+  ProjectPlatform,
+  ProjectRecord,
+} from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
@@ -97,6 +102,8 @@ export interface CreateDraftProjectRequest {
   projectId?: string
   name: string
   description: string
+  /** Confirmed Web/Mobile platform; defaults to Web when omitted. */
+  platform?: ProjectPlatform
   discoveryDraft: DiscoveryDraft
   delayMs?: number
 }

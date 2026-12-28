@@ -2,9 +2,14 @@ import { useRef, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { Dither } from '@/components/ui/dither'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
+import { IdeaShortcutGrid } from '@/features/landing/components/idea-shortcut-grid'
 import { RotatingHeadline } from '@/features/landing/components/rotating-headline'
-import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
-import { cn } from '@/lib/cn'
+import {
+  HERO_TYPING_EXAMPLES,
+  resolveShortcutPlatform,
+  type PromptSuggestion,
+} from '@/features/landing/data/landing-content'
+import { DEFAULT_PROJECT_PLATFORM, type ProjectPlatform } from '@/schemas/project'
 
 const HERO_HEADLINES = [
   'Plan your app before you write a line of code.',
@@ -17,14 +22,12 @@ const HERO_HEADLINES = [
  */
 export function HeroSection() {
   const [idea, setIdea] = useState('')
+  const [platform, setPlatform] = useState<ProjectPlatform>(DEFAULT_PROJECT_PLATFORM)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
-  const handleSelectSuggestion = (suggestionId: string) => {
-    const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
-    if (!suggestion) {
-      return
-    }
+  const handleSelectSuggestion = (suggestion: PromptSuggestion) => {
     setIdea(suggestion.prompt)
+    setPlatform((current) => resolveShortcutPlatform(suggestion, current))
     textareaRef.current?.focus()
   }
 
@@ -66,6 +69,8 @@ export function HeroSection() {
             <IdeaComposer
               value={idea}
               onValueChange={setIdea}
+              platform={platform}
+              onPlatformChange={setPlatform}
               textareaRef={textareaRef}
               testId="hero-idea-composer"
               typingExamples={HERO_TYPING_EXAMPLES}
@@ -74,44 +79,11 @@ export function HeroSection() {
             />
           </div>
 
-          <div
-            role="group"
-            aria-label="Example app ideas"
-            className="mx-auto mt-3 grid max-w-[780px] grid-cols-1 gap-2.5 sm:grid-cols-2"
-          >
-            {HERO_SUGGESTIONS.map((suggestion) => {
-              const Icon = suggestion.icon
-              const isSelected = idea.trim() === suggestion.prompt
-              return (
-                <button
-                  key={suggestion.id}
-                  type="button"
-                  onClick={() => handleSelectSuggestion(suggestion.id)}
-                  aria-pressed={isSelected}
-                  className={cn(
-                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border bg-surface px-4 py-3.5 text-left transition-colors duration-150',
-                    'hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                    isSelected
-                      ? 'border-[var(--accent)]'
-                      : 'border-border hover:border-border-strong',
-                  )}
-                >
-                  <Icon
-                    className="mt-[3px] size-[18px] shrink-0 text-foreground-secondary"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-medium leading-5 text-foreground">
-                      {suggestion.title}
-                    </span>
-                    <span className="mt-0.5 block text-[13px] leading-[1.4] text-foreground-secondary">
-                      {suggestion.description}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <IdeaShortcutGrid
+            selectedPrompt={idea}
+            onSelect={handleSelectSuggestion}
+            className="mx-auto mt-3"
+          />
         </div>
       </PublicContainer>
     </section>

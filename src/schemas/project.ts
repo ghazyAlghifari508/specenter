@@ -32,6 +32,11 @@ import { ProjectAssistantStateSchema } from './project-assistant'
 export const ProjectLifecycleSchema = z.enum(['active', 'archived'])
 export type ProjectLifecycle = z.infer<typeof ProjectLifecycleSchema>
 
+/** First-class project target platform selected at project creation. */
+export const ProjectPlatformSchema = z.enum(['web', 'mobile'])
+export type ProjectPlatform = z.infer<typeof ProjectPlatformSchema>
+export const DEFAULT_PROJECT_PLATFORM: ProjectPlatform = 'web'
+
 export const PlanningStageSchema = z.enum([
   'idea',
   'discovery',
@@ -161,6 +166,8 @@ export const ProjectRecordSchema = z.object({
   description: z.string(),
   lifecycle: ProjectLifecycleSchema,
   planningStage: PlanningStageSchema,
+  /** Canonical platform; optional only for legacy prototype/fixture records. */
+  platform: ProjectPlatformSchema.optional(),
   isDraft: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -248,6 +255,7 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   projectAssistantState: true,
   downstreamArtifactStatus: true,
 }).extend({
+  platform: ProjectPlatformSchema,
   revision: z.number().int().min(0),
   discoveryWriteRevision: z.number().int().min(0),
   techStackWriteRevision: z.number().int().min(0),
@@ -291,6 +299,7 @@ export const CreateDraftProjectInputSchema = z
     projectId: ProjectIdSchema.optional(),
     name: z.string().trim().min(1, EMPTY_NAME_ERROR),
     description: z.string(),
+    platform: ProjectPlatformSchema.default(DEFAULT_PROJECT_PLATFORM),
     discoveryDraft: DiscoveryDraftSchema,
   })
   .strict()

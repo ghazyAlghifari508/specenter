@@ -23,7 +23,7 @@ import {
 } from '@/features/design/domain/html-safety'
 import { inspectDesignHtmlStructure } from '@/features/design/domain/content-editing'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
-import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
+import { resolveContextProjectPlatform } from './context'
 import {
   layoutGroupForScreen,
   layoutShellCss,
@@ -71,6 +71,7 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   'Every screen needs a lowercase slug key, a concise name, a purpose, a screen type, feature ids from the provided capabilities, acceptance criterion ids from the provided criteria, a device, and the important interactions it represents.',
   'Use only ids that appear in the provided data. featureIds may be empty for project-wide screens. acceptanceCriterionIds may be empty when no criterion applies.',
   'Respect the provided Design Direction; do not invent a different visual identity.',
+  'Respect the confirmed project platform in project_data (web or mobile) and design for it consistently with the resolved design contract.',
   `Keep the plan small enough to build well: prefer 3-7 screens and never exceed ${DESIGN_MAX_GENERATED_SCREENS} screens.`,
   'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
   'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, device and interactions. Use [] for empty lists.',
@@ -89,6 +90,7 @@ export const DESIGN_SCREEN_SYSTEM_PROMPT = [
   'Every link in the screen must be inert: an anchor href, when present, must be exactly "#" or start with "#" (a same-document fragment). Never use mailto:, tel:, http:, https:, or any other non-fragment URL anywhere in the document, even for contact email addresses, phone numbers, social profiles, or buttons. Show contact details as plain text or inert buttons instead.',
   'Inline SVG may only use svg, g, path, circle, rect, line, polyline, polygon, ellipse, defs, linearGradient, radialGradient, stop, clipPath, text, tspan and title. Never use <desc>, <metadata>, <use>, <image>, <script>, <foreignObject> or other SVG elements; use aria-label or a short title for icon accessibility.',
   'Design for the actual product and this screen purpose: clear information hierarchy, intentional typography, consistent spacing, coherent navigation labels shared across screens, appropriate density, realistic product-specific copy and relevant empty/error/interaction states.',
+  'Respect the confirmed project platform (web or mobile) from project_data and the design contract platform: use the matching shell, viewport density and navigation pattern without inventing the other platform.',
   'Avoid generic AI slop: nested or repetitive card grids, unrequested dashboard statistics, decorative gradients, glassmorphism, meaningless pills/badges, glitter/sparkle icons, placeholder illustrations, lorem ipsum, empty filler panels, excessive rounded containers, oversized headings and generic marketing copy inside an operational application.',
   'Follow the provided Design Direction for typography, palette, radius and spacing. Never load remote fonts.',
   'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is composed by the server from the provided shell CSS around your document body. Your <body> must contain ONLY this screen-specific content region: do not include the shell, brand block, sidebar, top bar, <nav>, <aside>, navigation links, or any element whose class starts with sp-shell. The shell CSS in project_data is shared styling context, not markup to copy.',
@@ -196,13 +198,14 @@ export function resolveCanonicalDesignDirection(
   return resolveDesignDirection({
     id: row.id,
     designDirection: recorded,
+    ...(row.platform === 'web' || row.platform === 'mobile' ? { platform: row.platform } : {}),
     techStackDraft: row.techStackDraft,
     featureCanvasState: row.featureCanvasState,
   })
 }
 
 export interface DesignPromptContext {
-  project: { name: string; description: string }
+  project: { name: string; description: string; platform: string }
   designDirection: ProjectDesignDirection
   spec: { documentRevision: string; meaningfulRevision: string; text: string }
   capabilities: Array<{
@@ -251,7 +254,11 @@ export function buildDesignPromptContext(
       description: node.description,
     }))
   return {
-    project: { name: context.row.name, description: context.row.description },
+    project: {
+      name: context.row.name,
+      description: context.row.description,
+      platform: resolveContextProjectPlatform(context),
+    },
     designDirection: source.direction,
     spec: {
       documentRevision: source.spec.documentRevision,
@@ -731,14 +738,8 @@ export async function executeDesignScreensGeneration(
     // platform comes from the confirmed technology stack: a native mobile
     // stack gets the mobile tabbar shell; web products use the responsive
     // application shell whose sidebar collapses at narrow viewports.
-    const confirmedCapabilities = resolveConfirmedCapabilities(
-      {
-        techStackDraft: input.context.techStackDraft,
-        featureCanvasState: input.source.canvas,
-      },
-      input.source.canvas.nodes,
-    )
-    const designPlatform = confirmedCapabilities.platform === 'mobile' ? 'mobile' : 'desktop'
+    const designPlatform =
+      resolveContextProjectPlatform(input.context) === 'mobile' ? 'mobile' : 'desktop'
     const contract = resolveDesignContract({
       projectId: input.source.canvas.projectId,
       projectName: input.context.row.name,

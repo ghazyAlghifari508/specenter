@@ -1,7 +1,14 @@
+import {
+  DEFAULT_PROJECT_PLATFORM,
+  ProjectPlatformSchema,
+  type ProjectPlatform,
+} from '@/schemas/project'
+
 export const PENDING_IDEA_STORAGE_KEY = 'specenter.pending-idea'
 
 export interface PendingIdeaDraft {
   idea: string
+  platform: ProjectPlatform
   savedAt: string
 }
 
@@ -17,16 +24,22 @@ function getStorage(): Storage | null {
 }
 
 /**
- * Persist a non-empty submitted landing idea for handoff into account onboarding.
+ * Persist a non-empty submitted landing idea and its selected platform for
+ * handoff into account onboarding and `/projects/new`.
  */
-export function savePendingIdeaDraft(rawIdea: string): PendingIdeaDraft | null {
+export function savePendingIdeaDraft(
+  rawIdea: string,
+  platform: ProjectPlatform = DEFAULT_PROJECT_PLATFORM,
+): PendingIdeaDraft | null {
   const idea = rawIdea.trim()
   if (!idea) {
     return null
   }
+  const parsedPlatform = ProjectPlatformSchema.safeParse(platform)
 
   const draft: PendingIdeaDraft = {
     idea,
+    platform: parsedPlatform.success ? parsedPlatform.data : DEFAULT_PROJECT_PLATFORM,
     savedAt: new Date().toISOString(),
   }
 
@@ -44,6 +57,7 @@ export function savePendingIdeaDraft(rawIdea: string): PendingIdeaDraft | null {
 
 /**
  * Read a previously saved landing idea draft from session storage, if present.
+ * Legacy drafts without a platform resolve to the Web default.
  */
 export function readPendingIdeaDraft(): PendingIdeaDraft | null {
   const storage = getStorage()
@@ -66,8 +80,11 @@ export function readPendingIdeaDraft(): PendingIdeaDraft | null {
       typeof parsed.savedAt === 'string' &&
       parsed.idea.trim().length > 0
     ) {
+      const platformResult =
+        'platform' in parsed ? ProjectPlatformSchema.safeParse(parsed.platform) : null
       return {
         idea: parsed.idea,
+        platform: platformResult?.success === true ? platformResult.data : DEFAULT_PROJECT_PLATFORM,
         savedAt: parsed.savedAt,
       }
     }

@@ -254,6 +254,67 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     return { app, projectService }
   }
 
+  it('persists the selected platform through shortcuts, draft handoff, and project creation', async () => {
+    savePendingIdeaDraft('A mobile expense tracker for students.', 'mobile')
+    const baseDiscovery = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const analyzeIdea = vi.fn(baseDiscovery.analyzeIdea)
+    const discoveryService: DiscoveryService = { ...baseDiscovery, analyzeIdea }
+    const { app, projectService } = await mountComposer({ discoveryService })
+
+    const mobileButton = () =>
+      app.container.querySelector<HTMLButtonElement>(
+        '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Mobile"]',
+      )!
+    const webButton = () =>
+      app.container.querySelector<HTMLButtonElement>(
+        '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Web"]',
+      )!
+
+    expect(mobileButton().getAttribute('aria-checked')).toBe('true')
+
+    // Ambiguous shortcut keeps the current selection.
+    await clickButtonByText(app.container, 'Appointment booking')
+    expect(mobileButton().getAttribute('aria-checked')).toBe('true')
+
+    // Explicit shortcut intent updates the platform with the prompt.
+    await clickButtonByText(app.container, 'Photography marketplace')
+    expect(webButton().getAttribute('aria-checked')).toBe('true')
+    await clickButtonByText(app.container, 'Personal finance app')
+    expect(mobileButton().getAttribute('aria-checked')).toBe('true')
+
+    // Manual changes remain possible after selecting a shortcut.
+    await act(async () => {
+      webButton().click()
+    })
+    expect(webButton().getAttribute('aria-checked')).toBe('true')
+    await clickButtonByText(app.container, 'Photography marketplace')
+    expect(webButton().getAttribute('aria-checked')).toBe('true')
+
+    await clickSubmitButton(app.container)
+    await flushUi(8)
+    expect(analyzeIdea).toHaveBeenCalledWith(expect.objectContaining({ platform: 'web' }))
+    const projects = await projectService.listProjects({ ownerId: TEST_USER.id })
+    expect(projects).toHaveLength(1)
+    expect(projects[0]?.platform).toBe('web')
+  })
+
+  it('supports keyboard navigation on the composer platform selector', async () => {
+    const { app } = await mountComposer()
+    const web = app.container.querySelector<HTMLButtonElement>(
+      '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Web"]',
+    )!
+    const mobile = app.container.querySelector<HTMLButtonElement>(
+      '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Mobile"]',
+    )!
+    expect(web.tabIndex).toBe(0)
+    expect(mobile.tabIndex).toBe(-1)
+    await act(async () => {
+      web.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(mobile.getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(mobile)
+  })
+
   it('renders Idea Composer shell, enforces non-empty submission, and populates suggestions without premature project creation', async () => {
     const { app, projectService } = await mountComposer()
 

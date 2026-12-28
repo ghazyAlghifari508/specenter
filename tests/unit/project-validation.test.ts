@@ -206,6 +206,7 @@ describe('P04 project schema and validation', () => {
       ownerId: '11111111-1111-4111-8111-111111111111',
       name: 'Canonical',
       description: '',
+      platform: 'web',
       lifecycle: 'active',
       planningStage: 'discovery',
       isDraft: true,

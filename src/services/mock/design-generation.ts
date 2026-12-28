@@ -99,7 +99,7 @@ export function createMockDesignGenerationService(): {
       // Stage 2: map confirmed features to structural screens.
       await waitWithAbort(stageMs, signal)
       const nowIso = new Date().toISOString()
-      const platform = resolveConfirmedCapabilities(project).platform
+      const platform = project.platform ?? resolveConfirmedCapabilities(project).platform
       const screens: DesignScreen[] = buildDesignScreensFromState({
         projectId: project.id,
         featureCanvasState: project.featureCanvasState,

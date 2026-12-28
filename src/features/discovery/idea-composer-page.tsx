@@ -4,15 +4,29 @@ import { useEffect, useRef, useState } from 'react'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS } from '@/components/brand'
 import { PreWorkspaceLayout } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
-import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
-import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
+import { IdeaShortcutGrid } from '@/features/landing/components/idea-shortcut-grid'
+import {
+  HERO_TYPING_EXAMPLES,
+  resolveShortcutPlatform,
+  type PromptSuggestion,
+} from '@/features/landing/data/landing-content'
+import {
+  clearPendingIdeaDraft,
+  readPendingIdeaDraft,
+  savePendingIdeaDraft,
+} from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { ProjectLimitDialog } from '@/features/projects/components/project-limit-dialog'
 import type { ProjectLimitState } from '@/features/projects/domain/project-limit'
 import { useProjectCreationLimit } from '@/features/projects/hooks/use-project-creation-limit'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
 import type { DiscoveryDraft } from '@/schemas/discovery'
-import { createProjectIdentifier, type ProjectRecord } from '@/schemas/project'
+import {
+  DEFAULT_PROJECT_PLATFORM,
+  createProjectIdentifier,
+  type ProjectPlatform,
+  type ProjectRecord,
+} from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
 import { serverDiscoveryService } from '@/services/discovery-client'
 import { ProjectLimitError, serverProjectService } from '@/services/project-client'
@@ -21,7 +35,6 @@ import { useSessionStore } from '@/stores/session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
 import { ExitConfirmationDialog } from './components/exit-confirmation-dialog'
 import { ProjectIdeaIllustration } from './components/project-idea-illustration'
-import { cn } from '@/lib/cn'
 
 export interface IdeaComposerPageProps {
   projectService?: ProjectService
@@ -79,6 +92,9 @@ export function IdeaComposerPage({
 
   const [initialPending] = useState(() => readPendingIdeaDraft())
   const [ideaText, setIdeaText] = useState(() => initialPending?.idea ?? '')
+  const [platform, setPlatform] = useState<ProjectPlatform>(
+    () => initialPending?.platform ?? DEFAULT_PROJECT_PLATFORM,
+  )
   const [hasCarriedOverIdea, setHasCarriedOverIdea] = useState(() => Boolean(initialPending?.idea))
   const [phase, setPhase] = useState<ComposerPhase>('composer')
   const [isAnalysisPending, setIsAnalysisPending] = useState(false)
@@ -153,6 +169,7 @@ export function IdeaComposerPage({
     try {
       const analysis = await discoveryService.analyzeIdea({
         ideaText: trimmed,
+        platform,
         signal: controller.signal,
       })
 
@@ -184,6 +201,7 @@ export function IdeaComposerPage({
         projectId: draftProjectId,
         name: analysis.inferredName,
         description: trimmed,
+        platform,
         discoveryDraft,
       })
 
@@ -233,14 +251,24 @@ export function IdeaComposerPage({
     }
   }
 
-  const handleSelectSuggestion = (suggestionId: string) => {
-    const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
-    if (!suggestion) {
-      return
+  const syncPendingIdeaDraft = (nextIdea: string, nextPlatform: ProjectPlatform) => {
+    if (readPendingIdeaDraft()) {
+      savePendingIdeaDraft(nextIdea, nextPlatform)
     }
+  }
+
+  const handleSelectSuggestion = (suggestion: PromptSuggestion) => {
+    const nextPlatform = resolveShortcutPlatform(suggestion, platform)
     pendingProjectIdRef.current = null
     setIdeaText(suggestion.prompt)
+    setPlatform(nextPlatform)
+    syncPendingIdeaDraft(suggestion.prompt, nextPlatform)
     textareaRef.current?.focus()
+  }
+
+  const handlePlatformChange = (nextPlatform: ProjectPlatform) => {
+    setPlatform(nextPlatform)
+    syncPendingIdeaDraft(ideaText, nextPlatform)
   }
 
   if (projectLimit?.reached) {
@@ -284,6 +312,8 @@ export function IdeaComposerPage({
                 pendingProjectIdRef.current = null
                 setIdeaText(value)
               }}
+              platform={platform}
+              onPlatformChange={handlePlatformChange}
               onSubmit={() => {
                 void handleSubmitIdea()
               }}
@@ -296,45 +326,11 @@ export function IdeaComposerPage({
             />
           </div>
 
-          {/* Landing-style prompt shortcuts */}
-          <div
-            role="group"
-            aria-label="Example app ideas"
-            className="mt-3 grid w-full max-w-[780px] grid-cols-1 gap-2.5 sm:grid-cols-2"
-          >
-            {HERO_SUGGESTIONS.map((suggestion) => {
-              const Icon = suggestion.icon
-              const isSelected = ideaText.trim() === suggestion.prompt
-              return (
-                <button
-                  key={suggestion.id}
-                  type="button"
-                  onClick={() => handleSelectSuggestion(suggestion.id)}
-                  aria-pressed={isSelected}
-                  className={cn(
-                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border bg-surface px-4 py-3.5 text-left transition-colors duration-150',
-                    'hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                    isSelected
-                      ? 'border-[var(--accent)]'
-                      : 'border-border hover:border-border-strong',
-                  )}
-                >
-                  <Icon
-                    className="mt-[3px] size-[18px] shrink-0 text-foreground-secondary"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-medium leading-5 text-foreground">
-                      {suggestion.title}
-                    </span>
-                    <span className="mt-0.5 block text-[13px] leading-[1.4] text-foreground-secondary">
-                      {suggestion.description}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <IdeaShortcutGrid
+            selectedPrompt={ideaText}
+            onSelect={handleSelectSuggestion}
+            className="mt-3"
+          />
         </section>
       ) : (
         <AnalysisState

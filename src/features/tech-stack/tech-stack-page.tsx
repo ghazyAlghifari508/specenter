@@ -310,6 +310,7 @@ function TechStackWorkspaceSession({
             projectId: project.id,
             projectName: project.name,
             confirmedDiscovery,
+            ...(project.platform ? { platform: project.platform } : {}),
           })
           draftRef.current = manualFallback
           setDraft(manualFallback)
@@ -395,6 +396,7 @@ function TechStackWorkspaceSession({
       projectId: project.id,
       projectName: project.name,
       confirmedDiscovery,
+      ...(project.platform ? { platform: project.platform } : {}),
     })
     draftRef.current = manualDraft
     setDraft(manualDraft)

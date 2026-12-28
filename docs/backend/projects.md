@@ -16,26 +16,27 @@ Migrations: `drizzle/0002_happy_kylun.sql` (P04) and
 
 Table: `projects`
 
-| Column                       | Type          | Nullable | Default    | Notes                                                              |
-| ---------------------------- | ------------- | -------- | ---------- | ------------------------------------------------------------------ |
-| `id`                         | `text`        | NOT NULL | —          | Primary key; canonical route-safe project id                       |
-| `owner_id`                   | `uuid`        | NOT NULL | —          | FK → `accounts.id` (`ON DELETE restrict`)                          |
-| `name`                       | `text`        | NOT NULL | —          | Trimmed non-blank project name                                     |
-| `description`                | `text`        | NOT NULL | `''`       | Project description / idea text                                    |
-| `lifecycle`                  | `text`        | NOT NULL | `'active'` | `active` \| `archived`                                             |
-| `planning_stage`             | `text`        | NOT NULL | `'idea'`   | `idea` \| `discovery` \| `tech-stack` \| `features` \| `workspace` |
-| `is_draft`                   | `boolean`     | NOT NULL | `false`    | Draft presentation flag                                            |
-| `discovery_draft`            | `jsonb`       | NULL     | NULL       | Validated `DiscoveryDraftSchema` (canonical draft, P04/P05)        |
-| `confirmed_discovery`        | `jsonb`       | NULL     | NULL       | Validated `ConfirmedDiscoveryContextSchema` (P05)                  |
-| `tech_stack_draft`           | `jsonb`       | NULL     | NULL       | Validated `ProjectTechStackDraftSchema` (P05)                      |
-| `feature_generation_handoff` | `jsonb`       | NULL     | NULL       | Validated `FeatureGenerationHandoffSchema` (P05)                   |
-| `revision`                   | `integer`     | NOT NULL | `0`        | Optimistic-concurrency revision for canonical metadata             |
-| `discovery_write_revision`   | `integer`     | NOT NULL | `0`        | Monotonic write revision for Discovery artifact (P05)              |
-| `tech_stack_write_revision`  | `integer`     | NOT NULL | `0`        | Monotonic write revision for Tech Stack artifact + handoff (P05)   |
-| `created_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed                                                     |
-| `updated_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed; bumped by canonical metadata writes                |
-| `archived_at`                | `timestamptz` | NULL     | NULL       | Present iff `lifecycle = 'archived'`                               |
-| `deleted_at`                 | `timestamptz` | NULL     | NULL       | Provisional reversible deletion marker (UD04 pending)              |
+| Column                       | Type          | Nullable | Default    | Notes                                                                                                                   |
+| ---------------------------- | ------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `id`                         | `text`        | NOT NULL | —          | Primary key; canonical route-safe project id                                                                            |
+| `owner_id`                   | `uuid`        | NOT NULL | —          | FK → `accounts.id` (`ON DELETE restrict`)                                                                               |
+| `name`                       | `text`        | NOT NULL | —          | Trimmed non-blank project name                                                                                          |
+| `description`                | `text`        | NOT NULL | `''`       | Project description / idea text                                                                                         |
+| `platform`                   | `text`        | NULL     | NULL       | First-class `web` \| `mobile` selection; legacy NULL resolves from stored context (`drizzle/0019_project_platform.sql`) |
+| `lifecycle`                  | `text`        | NOT NULL | `'active'` | `active` \| `archived`                                                                                                  |
+| `planning_stage`             | `text`        | NOT NULL | `'idea'`   | `idea` \| `discovery` \| `tech-stack` \| `features` \| `workspace`                                                      |
+| `is_draft`                   | `boolean`     | NOT NULL | `false`    | Draft presentation flag                                                                                                 |
+| `discovery_draft`            | `jsonb`       | NULL     | NULL       | Validated `DiscoveryDraftSchema` (canonical draft, P04/P05)                                                             |
+| `confirmed_discovery`        | `jsonb`       | NULL     | NULL       | Validated `ConfirmedDiscoveryContextSchema` (P05)                                                                       |
+| `tech_stack_draft`           | `jsonb`       | NULL     | NULL       | Validated `ProjectTechStackDraftSchema` (P05)                                                                           |
+| `feature_generation_handoff` | `jsonb`       | NULL     | NULL       | Validated `FeatureGenerationHandoffSchema` (P05)                                                                        |
+| `revision`                   | `integer`     | NOT NULL | `0`        | Optimistic-concurrency revision for canonical metadata                                                                  |
+| `discovery_write_revision`   | `integer`     | NOT NULL | `0`        | Monotonic write revision for Discovery artifact (P05)                                                                   |
+| `tech_stack_write_revision`  | `integer`     | NOT NULL | `0`        | Monotonic write revision for Tech Stack artifact + handoff (P05)                                                        |
+| `created_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed                                                                                                          |
+| `updated_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed; bumped by canonical metadata writes                                                                     |
+| `archived_at`                | `timestamptz` | NULL     | NULL       | Present iff `lifecycle = 'archived'`                                                                                    |
+| `deleted_at`                 | `timestamptz` | NULL     | NULL       | Provisional reversible deletion marker (UD04 pending)                                                                   |
 
 Constraints:
 
@@ -82,6 +83,7 @@ A canonical draft is created in one insert with:
 - `ownerId` = authenticated `accounts.id`
 - `name` = trimmed validated name
 - `description` = request description
+- `platform` = validated `web` | `mobile` selection (defaults to `web`)
 - `lifecycle = 'active'`, `planningStage = 'discovery'`, `isDraft = true`
 - `discoveryDraft` = validated initial Discovery draft
 - `revision = 0`, server-managed `createdAt` / `updatedAt`, `archivedAt = null`, `deletedAt = null`

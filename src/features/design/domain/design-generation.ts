@@ -15,7 +15,7 @@ import { buildScreenNavigation } from './prototype-navigation'
 
 type DesignDirectionSource = Pick<
   ProjectRecord,
-  'id' | 'designDirection' | 'techStackDraft' | 'featureCanvasState'
+  'id' | 'designDirection' | 'platform' | 'techStackDraft' | 'featureCanvasState'
 >
 
 /**
@@ -40,7 +40,12 @@ export function resolveDesignDirection(project: DesignDirectionSource): ProjectD
     }
   }
 
-  const platform = resolveConfirmedCapabilities(project).platform
+  const platform =
+    project.platform === 'mobile'
+      ? 'mobile'
+      : project.platform === 'web'
+        ? 'web'
+        : resolveConfirmedCapabilities(project).platform
   const haystack = (project.featureCanvasState?.nodes ?? [])
     .map((node) => `${node.title} ${node.description}`)
     .join(' ')
