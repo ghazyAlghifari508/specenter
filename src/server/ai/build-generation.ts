@@ -444,6 +444,7 @@ export function provisionalBuildPlanFromPartial(
   }
   if (phases.length === 0) return null
   const phaseKeys = new Set(phases.map((phase) => phase.key))
+  const sanitizeTask = createBuildTaskSanitizer(source)
   const kept: BuildModelTask[] = []
   const taskKeys = new Set<string>()
   for (const raw of (parsed.data.tasks ?? []).slice(0, BUILD_MAX_MODEL_TASKS)) {
@@ -451,14 +452,15 @@ export function provisionalBuildPlanFromPartial(
     if (!task.success) break
     if (!phaseKeys.has(task.data.phaseKey) || taskKeys.has(task.data.key)) continue
     if (!task.data.dependsOn.every((dependency) => taskKeys.has(dependency))) continue
+    const sanitizedTask = sanitizeTask(task.data)
     const check = validateAndBuildBuildPlan(
-      { summary: summary || 'Build plan in progress', phases, tasks: [...kept, task.data] },
+      { summary: summary || 'Build plan in progress', phases, tasks: [...kept, sanitizedTask] },
       source,
       generatedAt,
     )
     if (!check.ok) continue
-    kept.push(task.data)
-    taskKeys.add(task.data.key)
+    kept.push(sanitizedTask)
+    taskKeys.add(sanitizedTask.key)
   }
   if (kept.length === 0) return null
   const built = validateAndBuildBuildPlan(
@@ -492,39 +494,50 @@ export interface ExecuteBuildGenerationInput {
 }
 
 /**
+ * Builds one task sanitizer from canonical project references. Provider output
+ * can reference conditionally invalid ids; both final validation and streamed
+ * provisional previews must apply the same reference filtering so a
+ * recoverable reference never blocks validation.
+ */
+function createBuildTaskSanitizer(source: BuildPlanValidationSource) {
+  const featureIds = new Set(
+    source.featureNodes.filter((node) => node.kind === 'feature').map((node) => node.id),
+  )
+  const subfeatures = new Map(
+    source.featureNodes
+      .filter((node) => node.kind === 'subfeature')
+      .map((node) => [node.id, node] as const),
+  )
+  const criterionIds = new Set(source.criteria.map((criterion) => criterion.id))
+  const designScreenIds = new Set(source.designScreens.map((screen) => screen.id))
+  return (task: BuildModelTask): BuildModelTask => {
+    const validFeatures = task.featureIds.filter((id) => featureIds.has(id))
+    const validSubfeatures = task.subfeatureIds.filter((id) => subfeatures.has(id))
+    const impliedFeatures = validSubfeatures
+      .map((id) => subfeatures.get(id)?.parentId)
+      .filter((id): id is string => Boolean(id && featureIds.has(id)))
+    return {
+      ...task,
+      featureIds: [...new Set([...validFeatures, ...impliedFeatures])],
+      subfeatureIds: [...new Set(validSubfeatures)],
+      criterionIds: task.criterionIds.filter((id) => criterionIds.has(id)),
+      designScreenIds: task.designScreenIds.filter((id) => designScreenIds.has(id)),
+    }
+  }
+}
+
+/**
  * Executes one bounded structured Build generation call and returns the
  * validated canonical plan payload. It never persists an artifact.
  */
 export function sanitizeBuildModelPlan(
   model: BuildModelPlan,
-  source: BuildGenerationSource,
+  source: BuildPlanValidationSource,
 ): BuildModelPlan {
-  const featureIds = new Set(
-    source.canvas.nodes.filter((node) => node.kind === 'feature').map((node) => node.id),
-  )
-  const subfeatures = new Map(
-    source.canvas.nodes
-      .filter((node) => node.kind === 'subfeature')
-      .map((node) => [node.id, node] as const),
-  )
-  const criterionIds = new Set(source.criteria.map((criterion) => criterion.id))
-  const designScreenIds = new Set((source.design?.screens ?? []).map((screen) => screen.id))
+  const sanitizeTask = createBuildTaskSanitizer(source)
   return {
     ...model,
-    tasks: model.tasks.map((task) => {
-      const validFeatures = task.featureIds.filter((id) => featureIds.has(id))
-      const validSubfeatures = task.subfeatureIds.filter((id) => subfeatures.has(id))
-      const impliedFeatures = validSubfeatures
-        .map((id) => subfeatures.get(id)?.parentId)
-        .filter((id): id is string => Boolean(id && featureIds.has(id)))
-      return {
-        ...task,
-        featureIds: [...new Set([...validFeatures, ...impliedFeatures])],
-        subfeatureIds: [...new Set(validSubfeatures)],
-        criterionIds: task.criterionIds.filter((id) => criterionIds.has(id)),
-        designScreenIds: task.designScreenIds.filter((id) => designScreenIds.has(id)),
-      }
-    }),
+    tasks: model.tasks.map(sanitizeTask),
   }
 }
 
@@ -557,7 +570,7 @@ export async function executeBuildPlanGeneration(
     prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
     outputSchema: BuildModelPlanSchema,
     validate: (model: BuildModelPlan) => {
-      const sanitized = sanitizeBuildModelPlan(model, input.source)
+      const sanitized = sanitizeBuildModelPlan(model, validationSource)
       const result = validateAndBuildBuildPlan(sanitized, validationSource, generatedAt)
       if (!result.ok) {
         return { ok: false, errors: result.errors }

@@ -11,6 +11,12 @@ const featureNodes = [
   { id: 'root', kind: 'project' as const, parentId: null, title: 'LedgerLeaf' },
   { id: 'mod_tx', kind: 'module' as const, parentId: 'root', title: 'Transactions' },
   { id: 'feat_add', kind: 'feature' as const, parentId: 'mod_tx', title: 'Record expense' },
+  {
+    id: 'sub_form',
+    kind: 'subfeature' as const,
+    parentId: 'feat_add',
+    title: 'Enter expense details',
+  },
 ]
 
 const criterion = AcceptanceCriterionSchema.parse({
@@ -69,7 +75,12 @@ describe('provisional Build plan extraction', () => {
         phases,
         tasks: [
           task('t1', 'p1'),
-          task('t2', 'p2', ['t1'], { featureIds: ['feat_add'], criterionIds: ['AC-001'] }),
+          task('t2', 'p2', ['t1'], {
+            featureIds: ['feat_add'],
+            subfeatureIds: ['sub_form', 'invented_subfeature'],
+            criterionIds: ['AC-001', 'display-id-not-canonical'],
+            designScreenIds: ['invented_screen'],
+          }),
           task('t3', 'p2', ['missing_dependency']),
           task('t4', 'p1', [], { featureIds: ['invented_feature'] }),
           task('t5', 'p2', ['t2']),
@@ -84,12 +95,28 @@ describe('provisional Build plan extraction', () => {
       'Foundation',
       'Expense workflows',
     ])
-    expect(provisional.tasks.map((item) => item.displayId)).toEqual(['T-001', 'T-002', 'T-003'])
-    expect(provisional.tasks.map((item) => item.title)).toEqual(['Task t1', 'Task t2', 'Task t5'])
+    expect(provisional.tasks.map((item) => item.displayId)).toEqual([
+      'T-001',
+      'T-002',
+      'T-003',
+      'T-004',
+    ])
+    expect(provisional.tasks.map((item) => item.title)).toEqual([
+      'Task t1',
+      'Task t2',
+      'Task t4',
+      'Task t5',
+    ])
     const t2 = provisional.tasks[1]
     if (!t2) throw new Error('Expected the second task.')
     expect(t2.prerequisiteTaskIds).toEqual([provisional.tasks[0]?.id])
     expect(t2.status).toBe('To do')
+    // Unknown provider references are filtered exactly like final acceptance;
+    // valid subfeatures imply their owning feature.
+    expect(t2.featureIds).toEqual(['feat_add'])
+    expect(t2.subfeatureIds).toEqual(['sub_form'])
+    expect(t2.sourceCriterionIds).toEqual(['AC-001'])
+    expect(provisional.tasks[2]?.featureIds).toEqual([])
   })
 
   it('keeps identities stable as more tasks stream in', () => {
