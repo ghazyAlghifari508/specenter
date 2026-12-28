@@ -91,6 +91,7 @@ export const DESIGN_SCREEN_SYSTEM_PROMPT = [
   'Avoid generic AI slop: nested or repetitive card grids, unrequested dashboard statistics, decorative gradients, glassmorphism, meaningless pills/badges, glitter/sparkle icons, placeholder illustrations, lorem ipsum, empty filler panels, excessive rounded containers, oversized headings and generic marketing copy inside an operational application.',
   'Follow the provided Design Direction for typography, palette, radius and spacing. Never load remote fonts.',
   'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is composed by the server from the provided shell CSS around your document body. Your <body> must contain ONLY this screen-specific content region: do not include the shell, brand block, sidebar, top bar, <nav>, <aside>, navigation links, or any element whose class starts with sp-shell. The shell CSS in project_data is shared styling context, not markup to copy.',
+  'Represent in-screen tabs, filters, side panels and detail columns with <div>, <section> or <header>, never with <nav>, <aside> or sp-shell classes; the server supplies the single application navigation shell around your content.',
   'Use the contract brand name, navigation labels and sample identity verbatim wherever they appear in your content (for example the signed-in user name and reporting period). A screen may not introduce a different brand name, mark, user identity or reporting period, and must never invent a second navigation inside the content.',
   'Navigation must use fragment links only (href="#") and must never navigate away from the preview.',
   'Do not claim that a static preview implements a real backend: no real authentication, payment or data submission.',
@@ -540,6 +541,40 @@ export function validateScreenCompleteness(
   return { ok: true }
 }
 
+/**
+ * Extracts the screen content region from provider HTML that re-created the
+ * shared application shell. The canonical shell is always composed by the
+ * server, so duplicated navigation/sidebar markup and sp-shell classes are
+ * removed or neutralized before validation instead of discarding an otherwise
+ * complete screen. Content-level nav/aside landmarks are preserved as inert
+ * containers (the canonical document cannot contain app navigation).
+ */
+export function repairGeneratedApplicationScreenHtml(html: string): string {
+  const hasShellWrapper = /class\s*=\s*["'][^"']*\bsp-shell(?:$|[\s"'])/i.test(html)
+  let next = html
+  next = next.replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, (block: string) =>
+    /<nav\b|class\s*=\s*["'][^"']*\bsp-shell/i.test(block) ? '' : block,
+  )
+  if (hasShellWrapper) {
+    next = next.replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, '')
+  }
+  next = next.replace(/<(\/?)nav\b/gi, '<$1div').replace(/<(\/?)aside\b/gi, '<$1div')
+  return next.replace(/<[^>]+>/g, (tag: string) =>
+    tag.replace(
+      /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i,
+      (attribute: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
+        const value = doubleQuoted ?? singleQuoted ?? ''
+        const tokens = value
+          .split(/\s+/)
+          .filter((token) => token.length > 0 && !/^sp-shell(?:$|[-_])/i.test(token))
+        if (tokens.length === 0) return ''
+        const quote = attribute.includes('"') ? '"' : "'"
+        return `class=${quote}${tokens.join(' ')}${quote}`
+      },
+    ),
+  )
+}
+
 /** Removes the shell-owned regions so only the screen's own content remains. */
 function stripShellRegions(html: string): string {
   return html
@@ -748,7 +783,10 @@ export async function executeDesignScreensGeneration(
                     errors: ['Return one object with a single "html" string field.'],
                   }
                 }
-                const html = normalizeGeneratedDesignHtml(extracted)
+                let html = normalizeGeneratedDesignHtml(extracted)
+                if (group.kind === 'application') {
+                  html = repairGeneratedApplicationScreenHtml(html)
+                }
                 const result = validateDesignScreenHtml(html)
                 if (!result.ok) {
                   return { ok: false, errors: result.issues ?? [result.error] }

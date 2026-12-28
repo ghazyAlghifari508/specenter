@@ -20,7 +20,10 @@ import {
 import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectDesignDirection } from '@/schemas/design'
-import { validateScreenCompleteness } from '@/server/ai/design-generation'
+import {
+  repairGeneratedApplicationScreenHtml,
+  validateScreenCompleteness,
+} from '@/server/ai/design-generation'
 import type { DesignLayoutGroup } from '@/features/design/domain/design-contract'
 
 const direction: ProjectDesignDirection = {
@@ -309,6 +312,29 @@ describe('layered screen completeness', () => {
     )
     const result = validateScreenCompleteness(duplicatedNav, application)
     expect(result.ok).toBe(false)
+  })
+
+  it('extracts the content region when generated HTML re-creates the application shell', () => {
+    const generatedShell = documentWith(
+      `<div class="sp-shell sp-shell-with-sidebar"><aside class="sp-shell-sidebar"><div class="sp-shell-brand">Support Desk</div><nav aria-label="Main navigation"><a href="#">Tickets</a><a href="#">Customers</a></nav></aside><main class="sp-shell-content"><section><h2>Ticket queue</h2><p>Open support tickets waiting for assignment and first response.</p><table><tr><td>Reset password</td><td>High</td></tr></table></section></main></div>`,
+    )
+    const repaired = repairGeneratedApplicationScreenHtml(generatedShell)
+    expect(repaired).not.toMatch(/<nav\b|<aside\b|class\s*=\s*["'][^"']*sp-shell/i)
+    expect(repaired).toContain('Ticket queue')
+    expect(repaired).toContain('Reset password')
+    expect(validateScreenCompleteness(repaired, application).ok).toBe(true)
+  })
+
+  it('preserves content-level navigation and supporting panels as inert containers', () => {
+    const contentRegions = documentWith(
+      `<main><nav aria-label="Queue views"><a href="#">Open tickets</a><a href="#">Closed tickets</a></nav><aside aria-label="Filters"><h2>Filters</h2><p>Filter by priority and assigned agent.</p></aside><section><h2>Ticket queue</h2><p>Open support tickets waiting for assignment and first response.</p></section></main>`,
+    )
+    const repaired = repairGeneratedApplicationScreenHtml(contentRegions)
+    expect(repaired).not.toMatch(/<nav\b|<aside\b/)
+    expect(repaired).toContain('Open tickets')
+    expect(repaired).toContain('Filter by priority')
+    expect(repaired).toContain('Ticket queue')
+    expect(validateScreenCompleteness(repaired, application).ok).toBe(true)
   })
 })
 
