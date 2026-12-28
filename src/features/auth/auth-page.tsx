@@ -28,16 +28,30 @@ interface AuthFormCardProps {
   safeRedirect: string | null
   authService: AuthService
   outcomeOverride?: AuthOutcome
+  initialErrorOutcome?: Exclude<AuthOutcome, 'success'> | null
 }
 
-function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: AuthFormCardProps) {
+function AuthFormCard({
+  mode,
+  safeRedirect,
+  authService,
+  outcomeOverride,
+  initialErrorOutcome = null,
+}: AuthFormCardProps) {
   const navigate = useNavigate()
 
   const [pendingProvider, setPendingProvider] = useState<AuthProvider | null>(null)
   const [errorState, setErrorState] = useState<{
     outcome: Exclude<AuthOutcome, 'success'>
     message: string
-  } | null>(null)
+  } | null>(() =>
+    initialErrorOutcome
+      ? {
+          outcome: initialErrorOutcome,
+          message: AUTH_OUTCOME_MESSAGES[initialErrorOutcome],
+        }
+      : null,
+  )
 
   const mountedRef = useRef(true)
   const requestIdRef = useRef(0)
@@ -187,6 +201,13 @@ export function AuthPage({
   const safeRedirect = sanitizeInternalRedirect(redirectParam)
   const callbackError = useRouterState({
     select: (state) => {
+      const searchStr = state.location.searchStr
+      if (typeof searchStr === 'string' && searchStr.length > 0) {
+        const params = new URLSearchParams(searchStr)
+        if (params.has('error')) {
+          return readCallbackErrorOutcome(params.get('error'))
+        }
+      }
       const search: unknown = state.location.search
       if (search && typeof search === 'object' && 'error' in search) {
         return readCallbackErrorOutcome(search.error)
@@ -219,7 +240,8 @@ export function AuthPage({
         mode={mode}
         safeRedirect={safeRedirect}
         authService={authService}
-        outcomeOverride={outcomeOverride ?? callbackError ?? undefined}
+        outcomeOverride={outcomeOverride}
+        initialErrorOutcome={callbackError}
       />
     </AuthLayout>
   )

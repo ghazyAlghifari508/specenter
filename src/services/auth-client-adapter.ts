@@ -10,7 +10,7 @@ import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 
 function toSignInCallbackUrl(redirectTo: string | null | undefined): string {
   const safe = sanitizeInternalRedirect(redirectTo)
-  return safe ? `/login?redirect=${encodeURIComponent(safe)}` : '/login'
+  return safe ? `/auth/complete?redirect=${encodeURIComponent(safe)}` : '/auth/complete'
 }
 
 function toErrorCallbackUrl(): string {

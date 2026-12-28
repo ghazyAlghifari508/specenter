@@ -52,8 +52,8 @@ Secrets are server-only. Only `VITE_*` values reach the client (`src/lib/env.ts`
 Google and GitHub only. No email/password, magic links, passkeys, MFA, or additional providers.
 
 - Initiation: `betterAuthService.signInWithProvider` (`src/services/auth-client-adapter.ts`) calls `authClient.signIn.social` with `disableRedirect: true`, then hands the browser to the returned URL.
-- Callback URL: `/login?redirect=…` (sanitized internal path) or `/login?error=1`.
-- Callback handling: Better Auth completes the exchange on the server, creates or updates the identity, and issues the session cookie.
+- Callback URL: `/auth/complete?redirect=…` (sanitized internal path) or `/login?error=1`.
+- Callback handling: Better Auth completes the exchange on the server, creates or updates the identity, and issues the session cookie. The `/auth/complete` server route (`src/routes/auth.complete.tsx` → `src/server/auth/post-auth.ts`) then reads the validated session and canonical onboarding status, and redirects directly to `/app`, the preserved internal destination, or onboarding with that destination. The sign-in form is never rendered on a successful callback.
 
 ## Session ownership
 
@@ -129,5 +129,5 @@ External consent cannot be automated in this phase. To verify Google or GitHub s
 1. Set real `GOOGLE_*` / `GITHUB_*` credentials and `BETTER_AUTH_SECRET` in `.env.local`.
 2. Run `pnpm dev` and open `http://localhost:3002/login`.
 3. Complete the provider consent screen.
-4. Confirm you return to `/login?redirect=…`, land in the app, and the session survives a refresh.
+4. Confirm the callback transitions directly to `/app` (or the preserved destination/onboarding) without flashing the sign-in form, and the session survives a refresh.
 5. Confirm sign-out returns to `/login` and the session no longer resolves.

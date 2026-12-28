@@ -3,13 +3,16 @@ import { AuthPage } from '@/features/auth/auth-page'
 
 export interface AuthRouteSearch {
   redirect?: string
+  error?: string
 }
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): AuthRouteSearch =>
-    typeof search.redirect === 'string' && search.redirect.length > 0
+  validateSearch: (search: Record<string, unknown>): AuthRouteSearch => ({
+    ...(typeof search.redirect === 'string' && search.redirect.length > 0
       ? { redirect: search.redirect }
-      : {},
+      : {}),
+    ...(typeof search.error === 'string' && search.error.length > 0 ? { error: search.error } : {}),
+  }),
   head: () => ({
     meta: [
       { title: 'Sign in — Specenter' },

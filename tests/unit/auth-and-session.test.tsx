@@ -87,10 +87,14 @@ function createAuthTestRouter({
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/login',
-    validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
-      typeof search.redirect === 'string' && search.redirect.length > 0
+    validateSearch: (search: Record<string, unknown>): { redirect?: string; error?: string } => ({
+      ...(typeof search.redirect === 'string' && search.redirect.length > 0
         ? { redirect: search.redirect }
-        : {},
+        : {}),
+      ...(typeof search.error === 'string' && search.error.length > 0
+        ? { error: search.error }
+        : {}),
+    }),
     component: () => {
       const { redirect } = loginRoute.useSearch()
       return (
@@ -345,6 +349,27 @@ describe('F09 Authentication & Mock Session', () => {
     useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'not-started' })
     await flushMicrotasks()
     expect(app.router.state.location.pathname).toBe('/onboarding')
+  })
+
+  it('shows an OAuth callback error and still allows a fresh sign-in attempt', async () => {
+    const authSpy = vi.fn(async () => ({ ok: true as const }))
+    const app = await mountAuthApp({
+      initialEntry: '/login?error=1',
+      authService: { signInWithProvider: authSpy },
+    })
+    mountedApps.push(app)
+
+    expect(app.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Couldn't sign in. Please try again.",
+    )
+    const googleBtn = Array.from(app.container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Google'),
+    ) as HTMLButtonElement
+    await act(async () => {
+      googleBtn.click()
+    })
+    await flushMicrotasks()
+    expect(authSpy).toHaveBeenCalledTimes(1)
   })
 
   it('ignores stale pending auth resolution if user switches from Login to Register mid-flight', async () => {
