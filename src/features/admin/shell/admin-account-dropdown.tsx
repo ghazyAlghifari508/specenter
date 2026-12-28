@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, LogOut, SunMoon, User } from 'lucide-react'
 import { AccountAvatar } from '@/components/shared/account-avatar'
 import { ThemeOptionList } from '@/components/shared/theme-toggle'
@@ -30,6 +31,7 @@ interface AdminAccountDropdownProps {
 export function AdminAccountDropdown({ compact = false, onNavigate }: AdminAccountDropdownProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
   const user = useSessionStore((state) => state.user)
   const signOut = useSignOut()
 
@@ -44,7 +46,7 @@ export function AdminAccountDropdown({ compact = false, onNavigate }: AdminAccou
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         aria-label={`Admin account menu for ${user.displayName}`}
         className={cn(
@@ -145,7 +147,7 @@ export function AdminAccountDropdown({ compact = false, onNavigate }: AdminAccou
             <ChevronRight className="size-3.5 text-foreground-muted" aria-hidden="true" />
           </DropdownMenuSubmenuTrigger>
           <DropdownMenuContent side="right" align="start" sideOffset={6} className="w-[156px]">
-            <ThemeOptionList />
+            <ThemeOptionList onSelect={() => setOpen(false)} />
           </DropdownMenuContent>
         </DropdownMenuSubmenuRoot>
 

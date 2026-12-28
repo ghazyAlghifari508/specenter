@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
   ChevronRight,
   ChevronsUpDown,
@@ -29,6 +30,7 @@ interface AccountDropdownProps {
 
 export function AccountDropdown({ onNavigate, compact = false }: AccountDropdownProps) {
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
   const user = useSessionStore((state) => state.user)
   const signOut = useSignOut()
   const billingQuery = useBillingQuery(user?.id)
@@ -48,7 +50,7 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         aria-label={`Account menu for ${user.displayName}`}
         className={
@@ -126,7 +128,7 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
             <ChevronRight className="size-3.5 text-foreground-muted" aria-hidden="true" />
           </DropdownMenuSubmenuTrigger>
           <DropdownMenuContent side="right" align="start" sideOffset={6} className="w-[156px]">
-            <ThemeOptionList />
+            <ThemeOptionList onSelect={() => setOpen(false)} />
           </DropdownMenuContent>
         </DropdownMenuSubmenuRoot>
 
