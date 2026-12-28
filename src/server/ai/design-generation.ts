@@ -23,6 +23,7 @@ import {
 } from '@/features/design/domain/html-safety'
 import { inspectDesignHtmlStructure } from '@/features/design/domain/content-editing'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
+import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
 import {
   layoutGroupForScreen,
   layoutShellCss,
@@ -726,14 +727,25 @@ export async function executeDesignScreensGeneration(
     const manifest = manifestExecution.value
     // S03 — one shared design contract for the whole screen set, resolved from
     // the accepted manifest so every screen call consumes the same branding,
-    // navigation vocabulary, sample identity and shell assignment.
+    // navigation vocabulary, sample identity and shell assignment. The shell
+    // platform comes from the confirmed technology stack: a native mobile
+    // stack gets the mobile tabbar shell; web products use the responsive
+    // application shell whose sidebar collapses at narrow viewports.
+    const confirmedCapabilities = resolveConfirmedCapabilities(
+      {
+        techStackDraft: input.context.techStackDraft,
+        featureCanvasState: input.source.canvas,
+      },
+      input.source.canvas.nodes,
+    )
+    const designPlatform = confirmedCapabilities.platform === 'mobile' ? 'mobile' : 'desktop'
     const contract = resolveDesignContract({
       projectId: input.source.canvas.projectId,
       projectName: input.context.row.name,
       direction: input.source.direction,
       canvas: input.source.canvas,
       criteria: input.source.acCriteria,
-      platform: input.source.direction.websiteTemplate ? 'desktop' : 'desktop',
+      platform: designPlatform,
       screens: manifest.screens.map((screen) => ({
         key: screen.key,
         name: screen.name,

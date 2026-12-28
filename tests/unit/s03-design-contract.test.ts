@@ -347,4 +347,15 @@ describe('layout shell CSS', () => {
     expect(css).toContain('.sp-shell-sidebar')
     expect(css).toContain('grid-template-columns:16rem minmax(0,1fr)')
   })
+
+  it('collapses the application sidebar into a scrollable top bar on narrow viewports', () => {
+    const css = layoutShellCss(
+      contractFor(),
+      layoutGroupForScreen(contractFor(), 'financial-summary'),
+    )
+    expect(css).toContain('@media (max-width:48rem)')
+    expect(css).toContain('grid-template-columns:minmax(0,1fr)')
+    expect(css).toContain('.sp-shell-sidebar nav{flex-direction:row')
+    expect(css).toContain('white-space:nowrap')
+  })
 })

@@ -417,5 +417,13 @@ export function layoutShellCss(contract: DesignContract, group: DesignLayoutGrou
     .sp-shell-sidebar nav a[aria-current="page"]{background:color-mix(in srgb,var(--sp-primary) 12%,transparent);color:var(--sp-primary);font-weight:600}
     .sp-shell-user{margin-top:auto;font-size:.8125rem;opacity:.75}
     .sp-shell-main{padding:2rem;min-width:0}
+    @media (max-width:48rem){
+      .sp-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+      .sp-shell-sidebar{flex-direction:row;align-items:center;gap:.75rem;padding:.75rem 1rem;border-right:0;border-bottom:1px solid rgba(0,0,0,.08);overflow-x:auto}
+      .sp-shell-sidebar nav{flex-direction:row;gap:.25rem}
+      .sp-shell-sidebar nav a{padding:.4rem .6rem;white-space:nowrap}
+      .sp-shell-user{display:none}
+      .sp-shell-main{padding:1rem}
+    }
   `
 }
