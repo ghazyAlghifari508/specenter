@@ -80,10 +80,13 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     backoffBaseMs: 250,
   },
   // A criteria set for many capabilities, with rule details and rich blocks.
+  // Real provider runs can need bounded repair for an unknown reference or a
+  // missed confirmed feature; five attempts fit inside the shared deadline and
+  // the queue expiration (480s) still exceeds it.
   'ac.generate-criteria': {
-    timeoutMs: 180_000,
+    timeoutMs: 300_000,
     maxOutputTokens: 14_000,
-    maxAttempts: 3,
+    maxAttempts: 5,
     backoffBaseMs: 250,
   },
   // Design is multi-call (screen manifest then per-screen HTML). The deadline
