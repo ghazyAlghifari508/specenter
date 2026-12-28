@@ -178,12 +178,10 @@ async function runWithPendingProgress(
   running: AiOperationPublicRecord,
 ) {
   startFn.mockResolvedValue({ ok: true, operationId: OP_ID })
-  statusFn
-    .mockResolvedValueOnce({ ok: true, operation: running })
-    .mockResolvedValueOnce({
-      ok: true,
-      operation: operationRecord(running.operationType, 'succeeded'),
-    })
+  statusFn.mockResolvedValueOnce({ ok: true, operation: running }).mockResolvedValueOnce({
+    ok: true,
+    operation: operationRecord(running.operationType, 'succeeded'),
+  })
   const promise = runService()
   await vi.advanceTimersByTimeAsync(0)
   expect(statusFn).toHaveBeenCalledTimes(1)
