@@ -23,6 +23,23 @@ function getStorage(): Storage | null {
   }
 }
 
+function writePendingIdeaDraft(draft: PendingIdeaDraft): PendingIdeaDraft {
+  const storage = getStorage()
+  if (storage) {
+    try {
+      storage.setItem(PENDING_IDEA_STORAGE_KEY, JSON.stringify(draft))
+    } catch {
+      // Ignore storage quota or private browsing errors cleanly.
+    }
+  }
+  return draft
+}
+
+function normalizePendingPlatform(platform: ProjectPlatform): ProjectPlatform {
+  const parsedPlatform = ProjectPlatformSchema.safeParse(platform)
+  return parsedPlatform.success ? parsedPlatform.data : DEFAULT_PROJECT_PLATFORM
+}
+
 /**
  * Persist a non-empty submitted landing idea and its selected platform for
  * handoff into account onboarding and `/projects/new`.
@@ -35,24 +52,32 @@ export function savePendingIdeaDraft(
   if (!idea) {
     return null
   }
-  const parsedPlatform = ProjectPlatformSchema.safeParse(platform)
 
-  const draft: PendingIdeaDraft = {
+  return writePendingIdeaDraft({
     idea,
-    platform: parsedPlatform.success ? parsedPlatform.data : DEFAULT_PROJECT_PLATFORM,
+    platform: normalizePendingPlatform(platform),
     savedAt: new Date().toISOString(),
-  }
+  })
+}
 
-  const storage = getStorage()
-  if (storage) {
-    try {
-      storage.setItem(PENDING_IDEA_STORAGE_KEY, JSON.stringify(draft))
-    } catch {
-      // Ignore storage quota or private browsing errors cleanly.
-    }
-  }
-
-  return draft
+/**
+ * Persist the composer platform selection before project creation, including
+ * when no idea draft exists yet. Reuses the same pending-idea record so a
+ * reload of `/projects/new` restores the selection without a second store.
+ * Pass `ideaText` when the caller owns the current textarea value; omit it to
+ * preserve an already pending idea.
+ */
+export function savePendingIdeaPlatform(
+  platform: ProjectPlatform,
+  ideaText?: string,
+): PendingIdeaDraft {
+  const existing = readPendingIdeaDraft()
+  const idea = ideaText === undefined ? (existing?.idea ?? '') : ideaText.trim()
+  return writePendingIdeaDraft({
+    idea,
+    platform: normalizePendingPlatform(platform),
+    savedAt: new Date().toISOString(),
+  })
 }
 
 /**
@@ -77,11 +102,15 @@ export function readPendingIdeaDraft(): PendingIdeaDraft | null {
       'idea' in parsed &&
       'savedAt' in parsed &&
       typeof parsed.idea === 'string' &&
-      typeof parsed.savedAt === 'string' &&
-      parsed.idea.trim().length > 0
+      typeof parsed.savedAt === 'string'
     ) {
       const platformResult =
         'platform' in parsed ? ProjectPlatformSchema.safeParse(parsed.platform) : null
+      // A platform-only record is valid for composer reload restoration; a
+      // legacy record without an idea and without a valid platform is not.
+      if (parsed.idea.trim().length === 0 && platformResult?.success !== true) {
+        return null
+      }
       return {
         idea: parsed.idea,
         platform: platformResult?.success === true ? platformResult.data : DEFAULT_PROJECT_PLATFORM,
@@ -118,5 +147,6 @@ export function resolvePendingIdeaDestination(explicitRedirect: string | null): 
   if (explicitRedirect) {
     return explicitRedirect
   }
-  return readPendingIdeaDraft() ? '/projects/new' : null
+  const pending = readPendingIdeaDraft()
+  return pending && pending.idea.trim().length > 0 ? '/projects/new' : null
 }

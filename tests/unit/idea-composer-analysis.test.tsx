@@ -298,6 +298,24 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(projects[0]?.platform).toBe('web')
   })
 
+  it('persists a manual platform selection on /projects/new across reload without a pending idea', async () => {
+    const first = await mountComposer()
+    const mobileButton = first.app.container.querySelector<HTMLButtonElement>(
+      '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Mobile"]',
+    )!
+    await act(async () => {
+      mobileButton.click()
+    })
+    expect(readPendingIdeaDraft()).toMatchObject({ idea: '', platform: 'mobile' })
+
+    const second = await mountComposer()
+    const restoredMobile = second.app.container.querySelector<HTMLButtonElement>(
+      '[role="radiogroup"][aria-label="Project platform"] button[aria-label="Mobile"]',
+    )!
+    expect(restoredMobile.getAttribute('aria-checked')).toBe('true')
+    expect(getComposerTextarea(second.app.container).value).toBe('')
+  })
+
   it('supports keyboard navigation on the composer platform selector', async () => {
     const { app } = await mountComposer()
     const web = app.container.querySelector<HTMLButtonElement>(

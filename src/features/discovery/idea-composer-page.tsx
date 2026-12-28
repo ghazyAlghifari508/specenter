@@ -14,6 +14,7 @@ import {
   clearPendingIdeaDraft,
   readPendingIdeaDraft,
   savePendingIdeaDraft,
+  savePendingIdeaPlatform,
 } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { ProjectLimitDialog } from '@/features/projects/components/project-limit-dialog'
@@ -95,7 +96,9 @@ export function IdeaComposerPage({
   const [platform, setPlatform] = useState<ProjectPlatform>(
     () => initialPending?.platform ?? DEFAULT_PROJECT_PLATFORM,
   )
-  const [hasCarriedOverIdea, setHasCarriedOverIdea] = useState(() => Boolean(initialPending?.idea))
+  const [hasCarriedOverIdea, setHasCarriedOverIdea] = useState(() =>
+    Boolean(initialPending?.idea.trim()),
+  )
   const [phase, setPhase] = useState<ComposerPhase>('composer')
   const [isAnalysisPending, setIsAnalysisPending] = useState(false)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
@@ -252,9 +255,12 @@ export function IdeaComposerPage({
   }
 
   const syncPendingIdeaDraft = (nextIdea: string, nextPlatform: ProjectPlatform) => {
-    if (readPendingIdeaDraft()) {
-      savePendingIdeaDraft(nextIdea, nextPlatform)
+    const trimmed = nextIdea.trim()
+    if (trimmed.length > 0) {
+      savePendingIdeaDraft(trimmed, nextPlatform)
+      return
     }
+    savePendingIdeaPlatform(nextPlatform, '')
   }
 
   const handleSelectSuggestion = (suggestion: PromptSuggestion) => {

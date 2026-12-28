@@ -25,7 +25,9 @@ import {
 import {
   clearPendingIdeaDraft,
   readPendingIdeaDraft,
+  resolvePendingIdeaDestination,
   savePendingIdeaDraft,
+  savePendingIdeaPlatform,
 } from '@/lib/pending-idea'
 import {
   readSelectedPlanDraft,
@@ -257,6 +259,14 @@ describe('F25 group A — entry and identity', () => {
     expect(resolvePostAuthDestination('completed', 'https://evil.example/steal')).toBe('/app')
 
     expect(readPendingIdeaDraft()?.idea).toBe('Budget app for freelancers')
+    clearPendingIdeaDraft()
+    expect(readPendingIdeaDraft()).toBeNull()
+  })
+
+  it('persists a platform-only composer selection without treating it as a submitted idea', () => {
+    expect(savePendingIdeaPlatform('mobile', '')).toMatchObject({ idea: '', platform: 'mobile' })
+    expect(readPendingIdeaDraft()).toMatchObject({ idea: '', platform: 'mobile' })
+    expect(resolvePendingIdeaDestination(null)).toBeNull()
     clearPendingIdeaDraft()
     expect(readPendingIdeaDraft()).toBeNull()
   })
