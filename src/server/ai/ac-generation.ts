@@ -365,6 +365,34 @@ export function provisionalAcResultFromPartial(
   return boundAcProvisional(built.value)
 }
 
+/**
+ * Every confirmed feature must be traceable to at least one generated
+ * criterion. The structured execution boundary feeds these messages back to
+ * the provider for a bounded repair attempt instead of silently accepting an
+ * incomplete criteria set.
+ */
+export function validateAcFeatureCoverage(
+  criteria: ReadonlyArray<{ featureId: string | null }>,
+  nodes: ProjectFeatureCanvasState['nodes'],
+): { ok: true } | { ok: false; errors: string[] } {
+  const covered = new Set<string>()
+  for (const criterion of criteria) {
+    if (criterion.featureId) covered.add(criterion.featureId)
+  }
+  const uncovered = nodes.filter((node) => node.kind === 'feature' && !covered.has(node.id))
+  if (uncovered.length === 0) return { ok: true }
+  const labels = uncovered
+    .slice(0, 12)
+    .map((node) => `${node.title} (${node.id})`)
+    .join(', ')
+  return {
+    ok: false,
+    errors: [
+      `Every confirmed feature must be covered by at least one acceptance criterion. Uncovered features: ${labels}. Add criteria that reference the missing feature ids.`,
+    ],
+  }
+}
+
 export interface ExecuteAcGenerationInput {
   operationId: string
   context: AuthorizedAiProjectContext
@@ -413,7 +441,16 @@ export async function executeAcceptanceCriteriaGeneration(
     system: AC_GENERATION_SYSTEM_PROMPT,
     prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
     outputSchema: AcModelOutputSchema,
-    validate: (model: AcModelOutput) => buildCanonicalAcResult(model, buildContext, generatedAt),
+    validate: (model: AcModelOutput) => {
+      const canonical = buildCanonicalAcResult(model, buildContext, generatedAt)
+      if (!canonical.ok) return canonical
+      const coverage = validateAcFeatureCoverage(
+        canonical.value.criteria,
+        input.source.canvas.nodes,
+      )
+      if (!coverage.ok) return coverage
+      return canonical
+    },
     generate: input.overrides?.structuredGenerator,
     ...(canStream
       ? {

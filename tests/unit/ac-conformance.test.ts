@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { validateAcFeatureCoverage } from '@/server/ai/ac-generation'
 import {
   allocateAcIdentity,
   computeCoverage,
@@ -309,6 +310,19 @@ describe('F15 conformance invariants', () => {
     expect(coverage.coveredFeatureIds).toEqual(['feat_add_transaction'])
     expect(coverage.uncovered.map((item) => item.featureId)).toEqual(['feat_budget'])
     expect(computeCoverage(base.criteria, []).totalFeatures).toBe(0)
+  })
+
+  it('rejects generated criteria that leave any confirmed feature uncovered', () => {
+    const partial = workspace([seed()])
+    const incomplete = validateAcFeatureCoverage(partial.criteria, nodes())
+    expect(incomplete.ok).toBe(false)
+    if (!incomplete.ok) {
+      expect(incomplete.errors[0]).toContain('Monthly budget')
+      expect(incomplete.errors[0]).toContain('feat_budget')
+    }
+
+    const complete = workspace([seed(), seed({ id: 'AC-002', featureId: 'feat_budget', order: 1 })])
+    expect(validateAcFeatureCoverage(complete.criteria, nodes())).toEqual({ ok: true })
   })
 
   it('rejects invalid proposals and exposes actual source-reference changes', () => {
