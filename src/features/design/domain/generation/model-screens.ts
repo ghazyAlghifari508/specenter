@@ -319,6 +319,28 @@ export function normalizeGeneratedDesignHtml(raw: string): string {
     const next = attrs.replace(/\baction\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, '')
     return `<form${next}>`
   })
+  // Generated previews are inert: provider HTML often turns product copy such
+  // as contact email addresses or social handles into real navigation links.
+  // Keep the visible label and layout, but rewrite non-fragment links to the
+  // preview-only fragment target enforced by canonical validation.
+  html = html.replace(/<a\b[^>]*>/gi, (tag) =>
+    tag.replace(
+      /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+      (
+        attribute,
+        doubleQuoted: string | undefined,
+        singleQuoted: string | undefined,
+        bare: string | undefined,
+      ) => {
+        const value = (doubleQuoted ?? singleQuoted ?? bare ?? '').trim()
+        return value === '' || value.startsWith('#') ? attribute : 'href="#"'
+      },
+    ),
+  )
+  // <desc> is inert SVG metadata outside the canonical tag allowlist. Remove
+  // it instead of discarding an otherwise complete screen; aria-label, title
+  // and visible text preserve the screen's accessibility information.
+  html = html.replace(/<desc\b[^>]*>[\s\S]*?<\/desc>/gi, '').replace(/<desc\b[^>]*\/>/gi, '')
   html = html
     .replace(/@import[^;]*;?/gi, '')
     .replace(/@font-face\s*\{[^}]*\}/gi, '')

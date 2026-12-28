@@ -97,6 +97,7 @@ describe('P09 Design HTML safety boundary', () => {
     ['script element', '<script>alert(1)</script>'],
     ['inline handler', '<button onclick="alert(1)">Go</button>'],
     ['javascript link', '<a href="javascript:alert(1)">Go</a>'],
+    ['non-fragment email link', '<a href="mailto:artist@example.com">Contact</a>'],
     ['external image', '<img src="https://example.com/tracker.png" alt="">'],
     ['iframe embed', '<iframe src="https://example.com"></iframe>'],
     ['meta refresh', '<meta http-equiv="refresh" content="0;url=https://example.com">'],
@@ -250,5 +251,16 @@ describe('Design screen manifest model tolerance', () => {
       '<!DOCTYPE html><html><head><title>Quoted</title></head><body><div class="card><h1>Budget overview</h1><p>Track income, expenses, and recurring payments</p></div></body></html>',
     )
     expect(validateDesignScreenHtml(unclosedQuote).ok).toBe(true)
+
+    const contactLinks = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Illustrator</title></head><body><main><h1>Selected work</h1><p>Illustration portfolio for editorial and book projects.</p><a class="mail" href="mailto:artist@example.com">Email the illustrator</a><a href=\'https://example.com/social\'>Social profile</a><a href="#work">Work</a><a href=mailto:second@example.com>Second contact</a><svg viewBox="0 0 24 24" aria-hidden="true"><desc>Mail icon</desc><path d="M2 4h20v16H2z"></path></svg></main></body></html>',
+    )
+    expect(validateDesignScreenHtml(contactLinks).ok).toBe(true)
+    expect(contactLinks).toContain('Email the illustrator')
+    expect(contactLinks).toContain('href="#work"')
+    expect(contactLinks).toContain('href="#"')
+    expect(contactLinks).not.toContain('mailto:')
+    expect(contactLinks).not.toContain('https://example.com')
+    expect(contactLinks).not.toContain('<desc')
   })
 })
