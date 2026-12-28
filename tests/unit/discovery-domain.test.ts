@@ -119,6 +119,19 @@ describe('Discovery question definitions and draft context', () => {
         .toLowerCase(),
     ).toContain('salon')
     expect(booking[3]!.options.map((option) => option.label).join(' ')).toContain('appointment')
+    const bookingWithExclusions = buildContextualDefaultQuestions({
+      ideaText:
+        'Plan a booking application for independent beauty salons that may not use marketplace discovery or multi-branch management. Customers book appointments with staff and pay at the salon without online payments.',
+      answers: {},
+    })
+    const bookingExclusionOptions = bookingWithExclusions[0]!.options
+      .map((option) => option.label)
+      .join(' ')
+    expect(bookingExclusionOptions).toContain('Salon owners')
+    expect(bookingExclusionOptions).not.toContain('Independent sellers')
+    expect(bookingWithExclusions[3]!.options.map((option) => option.label).join(' ')).toContain(
+      'appointment',
+    )
     expect(marketplace[3]!.options.map((option) => option.label).join(' ')).toContain(
       'Product catalog',
     )

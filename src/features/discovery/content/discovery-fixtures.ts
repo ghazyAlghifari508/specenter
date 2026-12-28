@@ -515,10 +515,16 @@ function classifyIdeaBase(ideaText: string): {
   questions: DiscoveryQuestion[]
 } {
   const lower = ideaText.toLowerCase()
+  // Constraints such as "without marketplace discovery" or "no online store"
+  // describe explicit exclusions, not the project's domain. Classify only the
+  // affirmative scope so excluded capabilities do not pick the wrong question
+  // bank (for example, an appointment booking product was classified as
+  // ecommerce because its constraints mentioned a marketplace).
+  const classificationText = lower.replace(/\b(?:without|no|not|excluding)\b[^.!?;]*/g, ' ')
 
   const isFinance =
     /\b(fintrack|finance|expense|expenses|budget|budgeting|spending|transaction|transactions|ledger|cashflow)\b/.test(
-      lower,
+      classificationText,
     )
   if (isFinance) {
     return {
@@ -532,7 +538,7 @@ function classifyIdeaBase(ideaText: string): {
 
   const isLearning =
     /\b(learning|course|courses|lesson|lessons|quiz|quizzes|instructor|certificate|lms)\b/.test(
-      lower,
+      classificationText,
     )
   if (isLearning) {
     const name = inferProjectNameFromText(ideaText, 'learning')
@@ -546,7 +552,7 @@ function classifyIdeaBase(ideaText: string): {
 
   const isEcommerce =
     /\b(ecommerce|e-commerce|marketplace|seller|vendor|storefront|cart|checkout|catalog|merchandise|shop|online store)\b/.test(
-      lower,
+      classificationText,
     )
   if (isEcommerce) {
     const name = inferProjectNameFromText(ideaText, 'ecommerce')
@@ -560,7 +566,7 @@ function classifyIdeaBase(ideaText: string): {
 
   const isAppointment =
     /\b(appointment|appointments|booking|bookings|reservation|reservations|salon|clinic scheduling)\b/.test(
-      lower,
+      classificationText,
     )
   if (isAppointment) {
     const name = inferProjectNameFromText(ideaText, 'appointments')
@@ -574,7 +580,7 @@ function classifyIdeaBase(ideaText: string): {
 
   const isPm =
     /\b(project management|task|tasks|milestone|milestones|sprint|kanban|issue|issues|roadmap)\b/.test(
-      lower,
+      classificationText,
     )
   if (isPm) {
     const name = inferProjectNameFromText(ideaText, 'project-management')
