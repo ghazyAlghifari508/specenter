@@ -1,6 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Archive, LayoutGrid, Plus, Search, X } from 'lucide-react'
+import { useState } from 'react'
 import { Separator } from '@/components/ui/separator'
+import { ProjectLimitDialog } from '@/features/projects/components/project-limit-dialog'
+import { useProjectCreationLimit } from '@/features/projects/hooks/use-project-creation-limit'
 import { useProjectsQuery } from '@/features/projects/hooks/use-projects'
 import { cn } from '@/lib/cn'
 import type { ProjectService } from '@/services/projects'
@@ -18,6 +21,8 @@ export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSi
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const { searchQuery, setSearchQuery, clearSearch } = useDashboardState()
   const projectsQuery = useProjectsQuery(user?.id, projectService)
+  const { projectLimit, isLimitReached } = useProjectCreationLimit(user?.id, projectService)
+  const [limitDialogOpen, setLimitDialogOpen] = useState(false)
 
   const activeCount = projectsQuery.data
     ? projectsQuery.data.filter((item) => item.lifecycle === 'active').length
@@ -58,14 +63,29 @@ export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSi
           ) : null}
         </div>
 
-        <Link
-          to="/projects/new"
-          onClick={onNavigate}
-          className="flex h-[34px] items-center gap-2 rounded-[8px] px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <Plus className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
-          <span>Create project</span>
-        </Link>
+        {isLimitReached && projectLimit ? (
+          <button
+            type="button"
+            aria-disabled="true"
+            onClick={() => {
+              onNavigate?.()
+              setLimitDialogOpen(true)
+            }}
+            className="flex h-[34px] w-full cursor-not-allowed items-center gap-2 rounded-[8px] px-2 text-left text-[13px] font-medium text-foreground-muted opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Plus className="size-4 shrink-0 text-foreground-muted" aria-hidden="true" />
+            <span>Create project</span>
+          </button>
+        ) : (
+          <Link
+            to="/projects/new"
+            onClick={onNavigate}
+            className="flex h-[34px] items-center gap-2 rounded-[8px] px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Plus className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
+            <span>Create project</span>
+          </Link>
+        )}
 
         <Separator className="my-0.5" />
 
@@ -131,6 +151,14 @@ export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSi
         <Separator className="my-0" />
         <AccountDropdown onNavigate={onNavigate} />
       </div>
+
+      {projectLimit ? (
+        <ProjectLimitDialog
+          limit={projectLimit}
+          open={limitDialogOpen && isLimitReached}
+          onOpenChange={setLimitDialogOpen}
+        />
+      ) : null}
     </div>
   )
 }

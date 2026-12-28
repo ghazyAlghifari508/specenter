@@ -185,4 +185,4 @@ export type BillingRecordResult =
 
 /** Stable failure code for a disallowed project creation. */
 export const PROJECT_LIMIT_FAILURE_MESSAGE =
-  'You have reached the project limit of your current plan. Archive or delete a project, or upgrade your plan.'
+  'You have reached the project limit of your current plan. Delete a project or upgrade your plan to create another.'

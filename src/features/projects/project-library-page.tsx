@@ -10,6 +10,7 @@ import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { DeleteProjectDialog } from './components/delete-project-dialog'
 import { ProjectCard } from './components/project-card'
+import { ProjectLimitDialog } from './components/project-limit-dialog'
 import {
   EmptyArchiveState,
   EmptyProjectLibraryState,
@@ -26,6 +27,7 @@ import {
   useRestoreProjectMutation,
   useRenameProjectMutation,
 } from './hooks/use-projects'
+import { useProjectCreationLimit } from './hooks/use-project-creation-limit'
 import {
   filterProjects,
   formatProjectCount,
@@ -51,6 +53,8 @@ export function ProjectLibraryPage({
   const lifecycle: ProjectLifecycle = mode === 'archived' ? 'archived' : 'active'
 
   const projectsQuery = useProjectsQuery(ownerId, projectService)
+  const { projectLimit, isLimitReached } = useProjectCreationLimit(ownerId, projectService)
+  const [limitDialogOpen, setLimitDialogOpen] = useState(false)
   const renameMutation = useRenameProjectMutation(ownerId, projectService)
   const archiveMutation = useArchiveProjectMutation(ownerId, projectService)
   const restoreMutation = useRestoreProjectMutation(ownerId, projectService)
@@ -217,18 +221,35 @@ export function ProjectLibraryPage({
         </h1>
 
         {mode === 'all' ? (
-          <Link
-            to="/projects/new"
-            className={getButtonClassName({
-              variant: 'primary',
-              size: 'sm',
-              className: 'h-9 px-3 md:px-3.5',
-            })}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="hidden md:inline">Create project</span>
-            <span className="md:hidden">New</span>
-          </Link>
+          isLimitReached && projectLimit ? (
+            <button
+              type="button"
+              aria-disabled="true"
+              onClick={() => setLimitDialogOpen(true)}
+              className={getButtonClassName({
+                variant: 'primary',
+                size: 'sm',
+                className: 'h-9 cursor-not-allowed px-3 opacity-50 hover:bg-accent md:px-3.5',
+              })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="hidden md:inline">Create project</span>
+              <span className="md:hidden">New</span>
+            </button>
+          ) : (
+            <Link
+              to="/projects/new"
+              className={getButtonClassName({
+                variant: 'primary',
+                size: 'sm',
+                className: 'h-9 px-3 md:px-3.5',
+              })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="hidden md:inline">Create project</span>
+              <span className="md:hidden">New</span>
+            </Link>
+          )
         ) : null}
       </div>
 
@@ -319,6 +340,14 @@ export function ProjectLibraryPage({
         }}
         onConfirmDelete={handleConfirmDelete}
       />
+
+      {projectLimit ? (
+        <ProjectLimitDialog
+          limit={projectLimit}
+          open={limitDialogOpen && isLimitReached}
+          onOpenChange={setLimitDialogOpen}
+        />
+      ) : null}
     </div>
   )
 }

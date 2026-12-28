@@ -7,6 +7,9 @@ import { IdeaComposer } from '@/features/landing/components/idea-composer'
 import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
+import { ProjectLimitDialog } from '@/features/projects/components/project-limit-dialog'
+import type { ProjectLimitState } from '@/features/projects/domain/project-limit'
+import { useProjectCreationLimit } from '@/features/projects/hooks/use-project-creation-limit'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
 import type { DiscoveryDraft } from '@/schemas/discovery'
 import { createProjectIdentifier, type ProjectRecord } from '@/schemas/project'
@@ -30,6 +33,39 @@ export interface IdeaComposerPageProps {
 
 type ComposerPhase = 'composer' | AnalysisViewState
 
+function ProjectLimitRouteGuard({
+  limit,
+  onExitNavigate,
+}: {
+  limit: ProjectLimitState
+  onExitNavigate?: () => void
+}) {
+  const navigate = useNavigate()
+
+  function handleDismiss() {
+    if (onExitNavigate) {
+      onExitNavigate()
+      return
+    }
+    void navigate({ to: '/app', replace: true })
+  }
+
+  return (
+    <ProjectLimitDialog
+      limit={limit}
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          handleDismiss()
+        }
+      }}
+      onViewPlans={() => {
+        void navigate({ to: '/settings/billing', replace: true })
+      }}
+    />
+  )
+}
+
 export function IdeaComposerPage({
   projectService = serverProjectService,
   discoveryService = serverDiscoveryService,
@@ -50,6 +86,7 @@ export function IdeaComposerPage({
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
 
   const createDraftMutation = useCreateDraftProjectMutation(ownerId, projectService)
+  const { projectLimit } = useProjectCreationLimit(user?.id, projectService)
 
   const abortControllerRef = useRef<AbortController | null>(null)
   /**
@@ -204,6 +241,10 @@ export function IdeaComposerPage({
     pendingProjectIdRef.current = null
     setIdeaText(suggestion.prompt)
     textareaRef.current?.focus()
+  }
+
+  if (projectLimit?.reached) {
+    return <ProjectLimitRouteGuard limit={projectLimit} onExitNavigate={onExitNavigate} />
   }
 
   return (
