@@ -19,6 +19,8 @@
     "test-results/**",
     "design/**",
     "docs/spec/**",
+    "obsidian/**",
+    "drizzle/meta/**",
     "src/routeTree.gen.ts",
     "pnpm-lock.yaml"
   ]

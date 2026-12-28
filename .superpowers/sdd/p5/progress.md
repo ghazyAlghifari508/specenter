@@ -42,6 +42,7 @@ Production consumers of mock administration: every admin page/hook defaults to `
 Pre-flight: p5.md is a phase spec, not a task plan; it is the binding authority. AGENTS.md and docs/backend/* provide repository rules. Where p5.md assumes prototype-era shapes (AdminService mock schemas), the spec text is binding and the actual code is adapted at the transport boundary.
 
 ## Rulings
+
 - Slice 1 production code was written before its tests existed (TDD order violated under the no-subagent inline constraint). Covered immediately by a real-PostgreSQL suite that asserts each contract; future slices write the failing test first.
 - Restriction final-administrator guard is defense-in-depth: with self-restriction blocked and the caller being a usable admin, the "last usable admin" case is normally unreachable from the restriction UI. Kept for concurrency/future callers; provisioning is the real enforcement point.
 - The successful administrative redrive path is verified against a private real pg-boss queue (tests/unit/p13-admin-redrive.test.ts), never the shared default queue, so a live worker cannot consume test jobs.

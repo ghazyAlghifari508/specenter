@@ -8,15 +8,15 @@ to it.
 
 ## Authority map
 
-| Responsibility            | Canonical owner                                               | Browser-local prototype            |
-| ------------------------- | ------------------------------------------------------------- | ---------------------------------- |
-| Plan & entitlement        | `subscriptions` + `src/server/billing/entitlements.ts`        | Retired (presentation mock only)    |
-| Pricing                   | `src/features/pricing/pricing-content.ts` (display) + `src/server/billing/pricing-catalog.ts` (payable amounts) | Retired |
-| Subscription state        | `subscriptions`                                              | Retired                            |
-| Payment order/history     | `payment_orders`, `payment_events`                             | Retired                            |
-| Payment status            | Verified provider evidence (signature + status API)          | Retired                            |
-| Usage allowance/consumption | `usage_periods`, `usage_ledger`                              | Retired                            |
-| Provider token usage      | `execution_operations`, `execution_operation_attempts`, `usage_records` (P06–P11) | N/A |
+| Responsibility              | Canonical owner                                                                                                 | Browser-local prototype          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Plan & entitlement          | `subscriptions` + `src/server/billing/entitlements.ts`                                                          | Retired (presentation mock only) |
+| Pricing                     | `src/features/pricing/pricing-content.ts` (display) + `src/server/billing/pricing-catalog.ts` (payable amounts) | Retired                          |
+| Subscription state          | `subscriptions`                                                                                                 | Retired                          |
+| Payment order/history       | `payment_orders`, `payment_events`                                                                              | Retired                          |
+| Payment status              | Verified provider evidence (signature + status API)                                                             | Retired                          |
+| Usage allowance/consumption | `usage_periods`, `usage_ledger`                                                                                 | Retired                          |
+| Provider token usage        | `execution_operations`, `execution_operation_attempts`, `usage_records` (P06–P11)                               | N/A                              |
 
 `accounts.id` (the application account) owns every billing row. Better Auth
 identities are never billing owners.

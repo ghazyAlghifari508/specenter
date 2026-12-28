@@ -25,3 +25,5 @@ test-results/
 /specenter-brand-kit/
 # Local PostgreSQL backup artifacts (never commit dumps)
 /backups/
+# Local Obsidian vault (personal planning notes, not repo content)
+/obsidian/

@@ -159,11 +159,10 @@ function mutationFailure(reason: BillingFailureReason): BillingRecordResult {
 async function withLockedSubscription(
   accountId: string,
   expectedRevision: number,
-  mutate: (tx: BillingExecutor, row: typeof schema.subscriptions.$inferSelect) => Promise<
-    | { ok: true }
-    | { ok: false; reason: BillingFailureReason }
-    | 'no-change'
-  >,
+  mutate: (
+    tx: BillingExecutor,
+    row: typeof schema.subscriptions.$inferSelect,
+  ) => Promise<{ ok: true } | { ok: false; reason: BillingFailureReason } | 'no-change'>,
 ): Promise<BillingRecordResult> {
   const db = getDatabase()
   const result = await db.transaction(async (tx) => {

@@ -6,10 +6,12 @@ Starting HEAD: 9d2e0c8
 User-owned modifications preserved: docs/prompts/p1.md–p5.md, .superpowers/
 
 ## Pre-flight
+
 - Plan is the P14 brief (80 sections), not a task-numbered plan. Workstreams derived from it.
 - No spec file beyond docs/backend/*.p1.md is the binding authority; AGENTS.md is the engineering contract.
 
 ## Workstreams
+
 1. Runtime authority audit + deferred capability boundaries
 2. Contact backend (M21) + delivery configuration
 3. Production configuration validation + health endpoints + security headers
