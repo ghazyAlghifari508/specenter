@@ -201,7 +201,11 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         ...seeded.draft.answers,
         [manualQuestion.id]: manualAnswer,
       }
-      const baselineQuestions = buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers })
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers,
+        platform: 'web',
+      })
       return {
         project: seeded.project,
         draft: seeded.draft,
@@ -326,6 +330,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       const baselineQuestions = buildContextualDefaultQuestions({
         ideaText: IDEA_TEXT,
         answers: seeded.draft.answers,
+        platform: 'web',
       })
       const generator = vi.fn<StructuredGenerator>(async () => {
         await getDatabase()
@@ -379,6 +384,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       const basicQuestions = buildContextualDefaultQuestions({
         ideaText: IDEA_TEXT,
         answers: seeded.draft.answers,
+        platform: 'web',
       })
       const followUp = adaptiveQuestion('FQ-checkout-refund', 'free-text')
       const generator = vi.fn<StructuredGenerator>(async () =>
@@ -424,6 +430,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       const basicQuestions = buildContextualDefaultQuestions({
         ideaText: IDEA_TEXT,
         answers: seeded.draft.answers,
+        platform: 'web',
       })
       const first = adaptiveQuestion('FQ-stream-one', 'short-text')
       const second = adaptiveQuestion('FQ-stream-two', 'short-text')
@@ -525,6 +532,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       const basicQuestions = buildContextualDefaultQuestions({
         ideaText: IDEA_TEXT,
         answers: seeded.draft.answers,
+        platform: 'web',
       })
       const incompleteAnswers = { ...seeded.draft.answers }
       delete incompleteAnswers.BL03

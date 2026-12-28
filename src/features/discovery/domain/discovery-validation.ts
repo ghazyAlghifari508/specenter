@@ -9,6 +9,7 @@ import {
   type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import { buildDiscoverySequence } from './discovery-sequence'
 
 export type DiscoveryDraftValidationCode =
@@ -28,10 +29,14 @@ export type DiscoveryCompletionValidationResult =
   | { ok: true; sequence: DiscoveryQuestion[] }
   | { ok: false; code: DiscoveryDraftValidationCode }
 
-export function getDiscoverySequenceForDraft(draft: DiscoveryDraft): DiscoveryQuestion[] {
+export function getDiscoverySequenceForDraft(
+  draft: DiscoveryDraft,
+  platform?: ProjectPlatform,
+): DiscoveryQuestion[] {
   const baselineQuestions = buildContextualDefaultQuestions({
     ideaText: draft.ideaText,
     answers: draft.answers,
+    ...(platform ? { platform } : {}),
   })
   return buildDiscoverySequence({
     baselineQuestions,
@@ -47,10 +52,12 @@ export function getDiscoverySequenceForDraft(draft: DiscoveryDraft): DiscoveryQu
  */
 export function validateDiscoveryDraftContent(
   draft: DiscoveryDraft,
+  platform?: ProjectPlatform,
 ): DiscoveryDraftValidationResult {
   const baselineQuestions = buildContextualDefaultQuestions({
     ideaText: draft.ideaText,
     answers: draft.answers,
+    ...(platform ? { platform } : {}),
   })
   const baselineIds = new Set(baselineQuestions.map((question) => question.id))
   const adaptiveIds = new Set<string>()
@@ -104,8 +111,9 @@ export function validateDiscoveryDraftContent(
  */
 export function validateDiscoveryForCompletion(
   draft: DiscoveryDraft,
+  platform?: ProjectPlatform,
 ): DiscoveryCompletionValidationResult {
-  const base = validateDiscoveryDraftContent(draft)
+  const base = validateDiscoveryDraftContent(draft, platform)
   if (!base.ok) {
     return base
   }
@@ -133,11 +141,13 @@ export function buildCanonicalConfirmedDiscovery(options: {
   projectId: string
   projectName: string
   draft: DiscoveryDraft
+  platform?: ProjectPlatform
   nowIso: string
 }): ConfirmedDiscoveryContext {
   const defaultQuestions = buildContextualDefaultQuestions({
     ideaText: options.draft.ideaText,
     answers: options.draft.answers,
+    ...(options.platform ? { platform: options.platform } : {}),
   })
   return buildConfirmedDiscoveryContext({
     projectId: options.projectId,

@@ -154,7 +154,11 @@ function answerFirstOption(question: DiscoveryQuestion): DiscoveryAnswer {
 }
 
 function completedBasicAnswers(): Record<string, DiscoveryAnswer> {
-  const questions = buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} })
+  const questions = buildContextualDefaultQuestions({
+    ideaText: IDEA_TEXT,
+    answers: {},
+    platform: 'web',
+  })
   return Object.fromEntries(questions.map((question) => [question.id, answerFirstOption(question)]))
 }
 
@@ -556,7 +560,11 @@ describe('R01 Discovery two-phase lifecycle', () => {
   it('recovers an existing succeeded follow-up operation on refresh without calling the provider', async () => {
     const projectService = createMockProjectService()
     const answers = completedBasicAnswers()
-    const basicQuestions = buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers })
+    const basicQuestions = buildContextualDefaultQuestions({
+      ideaText: IDEA_TEXT,
+      answers,
+      platform: 'web',
+    })
     const fingerprint = computeFollowUpSourceFingerprint({
       ideaText: IDEA_TEXT,
       baselineQuestions: basicQuestions,
@@ -892,7 +900,11 @@ describe('R01 Discovery two-phase lifecycle', () => {
       projectId: created.id,
       ideaText: IDEA_TEXT,
       phase: 'basic',
-      questions: buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} }),
+      questions: buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers: {},
+        platform: 'web',
+      }),
       answers: {},
     })
     await act(async () => {
@@ -966,7 +978,11 @@ describe('R01 Discovery two-phase lifecycle', () => {
       projectId: created.id,
       ideaText: IDEA_TEXT,
       phase: 'basic',
-      questions: buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} }),
+      questions: buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers: {},
+        platform: 'web',
+      }),
       answers: {},
     })
     await act(async () => {
@@ -1033,6 +1049,64 @@ describe('R01 Discovery two-phase lifecycle', () => {
     for (const questionId of ['BL01', 'BL02', 'BL03', 'BL04', 'BL05', 'BL06']) {
       expect(saved?.discoveryDraft?.answers[questionId]?.provenance).toBe('recommended')
     }
+  })
+
+  it('represents recommendation completion only after persistence succeeds', async () => {
+    const baseService = createMockProjectService()
+    const created = await seedProject(baseService, baseDraft())
+    const saveStarted = deferred<void>()
+    const saveGate = deferred<void>()
+    let holdSave = false
+    const projectService: ProjectService = {
+      ...baseService,
+      async saveDiscoveryDraft(request) {
+        if (holdSave) {
+          saveStarted.resolve()
+          await saveGate.promise
+        }
+        return baseService.saveDiscoveryDraft(request)
+      },
+    }
+    holdSave = true
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService: createMockDiscoveryService({ defaultDelayMs: 0 }),
+    })
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    await act(async () => {
+      await saveStarted.promise
+    })
+    await flushUi(2)
+
+    expect(container.textContent).toContain('Applying recommendations')
+    const applyingBar = container.querySelector(
+      '[role="progressbar"][aria-label="Answer recommendation progress"]',
+    )
+    expect(applyingBar?.getAttribute('aria-valuemax')).toBe('7')
+    expect(applyingBar?.getAttribute('aria-valuenow')).toBe('6')
+    expect(applyingBar?.getAttribute('aria-valuetext')).toBe('Applying recommendations')
+
+    await act(async () => {
+      saveGate.resolve()
+    })
+    await flushUi(14)
+
+    expect(container.textContent).toContain('Recommendations ready')
+    const completedBar = container.querySelector(
+      '[role="progressbar"][aria-label="Answer recommendation progress"]',
+    )
+    expect(completedBar?.getAttribute('aria-valuemax')).toBe('7')
+    expect(completedBar?.getAttribute('aria-valuenow')).toBe('7')
+    expect(completedBar?.getAttribute('aria-valuetext')).toBe('Recommendations applied')
+    expect(container.textContent).toContain('Question 6 of 6')
+
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
   })
 
   it('keeps successfully applied recommendations after a partial failure and lets retry resolve the rest', async () => {

@@ -6,6 +6,7 @@ import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { buildContextualDefaultQuestions } from '@/features/discovery/content/discovery-fixtures'
 import { createEmptyAnswer, type DiscoveryAnswer, type DiscoveryDraft } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 
 export interface ProjectIntegrationActor {
   userId: string
@@ -182,12 +183,13 @@ export function makeIntegrationDiscoveryDraft(
  */
 export function makeCompletableIntegrationDiscoveryDraft(
   overrides: Partial<DiscoveryDraft> = {},
+  platform: ProjectPlatform = 'web',
 ): DiscoveryDraft {
   const ideaText = overrides.ideaText ?? 'A project idea for integration verification'
   const categoryKey = overrides.categoryKey ?? 'generic'
   const inferredName = overrides.inferredName ?? 'Integration Project'
   const analysisSummary = overrides.analysisSummary ?? 'Focused integration verification scope.'
-  let baseline = buildContextualDefaultQuestions({ ideaText, answers: {} })
+  let baseline = buildContextualDefaultQuestions({ ideaText, answers: {}, platform })
   const answers: Record<string, DiscoveryAnswer> = {}
   for (const question of baseline) {
     if (question.id !== 'BL01' && question.id !== 'BL02' && question.id !== 'BL03') {
@@ -198,7 +200,7 @@ export function makeCompletableIntegrationDiscoveryDraft(
       ? { ...createEmptyAnswer(question.id), selectedIds: [option.id] }
       : { ...createEmptyAnswer(question.id), otherSelected: true, otherText: 'Primary users' }
   }
-  baseline = buildContextualDefaultQuestions({ ideaText, answers })
+  baseline = buildContextualDefaultQuestions({ ideaText, answers, platform })
   for (const question of baseline) {
     if (answers[question.id]) {
       continue

@@ -30,7 +30,7 @@ import {
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import { DEFAULT_PROJECT_PLATFORM } from '@/schemas/project'
+import { DEFAULT_PROJECT_PLATFORM, type ProjectPlatform } from '@/schemas/project'
 import { computeDiscoveryRevision } from '@/schemas/tech-stack'
 import {
   assertTransientPayloadWithinLimit,
@@ -325,6 +325,7 @@ function validateCompletedBasicAnswers(options: {
   ideaText: string
   basicQuestions: readonly DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
+  platform: ProjectPlatform
 }): DomainValidationResult<{
   baselineQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
@@ -332,6 +333,7 @@ function validateCompletedBasicAnswers(options: {
   const baselineQuestions = buildContextualDefaultQuestions({
     ideaText: options.ideaText,
     answers: options.answers,
+    platform: options.platform,
   })
   if (stableJson(options.basicQuestions) !== stableJson(baselineQuestions)) {
     return invalidResult(['Basic question definitions do not match the project context.'])
@@ -389,6 +391,7 @@ export async function executeGenerateFollowUpQuestionsForAccount(
       ideaText: input.ideaText,
       basicQuestions: input.basicQuestions,
       answers: input.answers,
+      platform: resolveContextProjectPlatform(context),
     })
     if (!basicResult.ok) {
       return {
@@ -552,6 +555,7 @@ export async function executeRecommendDiscoveryAnswerForAccount(
     const baselineQuestions = buildContextualDefaultQuestions({
       ideaText: input.ideaText,
       answers: input.answers,
+      platform: resolveContextProjectPlatform(context),
     })
     let adaptiveQuestions: DiscoveryQuestion[] = []
     if (input.questions) {
@@ -692,6 +696,7 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
     const baselineQuestions = buildContextualDefaultQuestions({
       ideaText: input.ideaText,
       answers: input.answers,
+      platform: resolveContextProjectPlatform(context),
     })
     const partition = partitionQuestionsAgainstBaseline(
       input.questions,
@@ -834,6 +839,7 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
         const finalBaselineQuestions = buildContextualDefaultQuestions({
           ideaText: input.ideaText,
           answers: mergedAnswers,
+          platform: resolveContextProjectPlatform(context),
         })
         const finalSequence = buildDiscoverySequence({
           baselineQuestions: finalBaselineQuestions,

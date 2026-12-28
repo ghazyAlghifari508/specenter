@@ -25,7 +25,7 @@ export interface QuestionRendererProps {
   recommendAllProgress?: {
     applied: number
     total: number
-    stage: 'recommending' | 'applying'
+    stage: 'recommending' | 'applying' | 'complete'
   } | null
   /** Label for the forward action on the last question of a phase. */
   finalActionLabel?: string
@@ -65,6 +65,24 @@ export function QuestionRenderer({
   const canContinue =
     canAdvanceQuestion(question, currentAnswer) && !isAdvancing && !isRecommendingAny
   const progressPercent = Math.round(((questionIndex + 1) / Math.max(totalQuestions, 1)) * 100)
+  const recommendationProgress = recommendAllProgress
+    ? {
+        max: recommendAllProgress.total + 1,
+        value: recommendAllProgress.applied + (recommendAllProgress.stage === 'complete' ? 1 : 0),
+        label:
+          recommendAllProgress.stage === 'complete'
+            ? 'Recommendations ready'
+            : recommendAllProgress.stage === 'applying'
+              ? 'Applying recommendations'
+              : `Recommending answers · ${recommendAllProgress.applied} of ${recommendAllProgress.total}`,
+        valueText:
+          recommendAllProgress.stage === 'complete'
+            ? 'Recommendations applied'
+            : recommendAllProgress.stage === 'applying'
+              ? 'Applying recommendations'
+              : `${recommendAllProgress.applied} of ${recommendAllProgress.total}`,
+      }
+    : null
 
   return (
     <section
@@ -119,26 +137,22 @@ export function QuestionRenderer({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        {recommendAllProgress ? (
+        {recommendationProgress ? (
           <div
             role="status"
             aria-live="polite"
             className="flex min-h-8 w-full max-w-[420px] flex-col justify-center"
           >
             <div className="flex items-center justify-between gap-3 text-[12px]">
-              <span className="font-medium text-foreground">
-                {recommendAllProgress.stage === 'applying'
-                  ? 'Applying recommendations'
-                  : `Recommending answers · ${recommendAllProgress.applied} of ${recommendAllProgress.total}`}
-              </span>
+              <span className="font-medium text-foreground">{recommendationProgress.label}</span>
             </div>
             <div
               role="progressbar"
               aria-label="Answer recommendation progress"
               aria-valuemin={0}
-              aria-valuemax={recommendAllProgress.total}
-              aria-valuenow={recommendAllProgress.applied}
-              aria-valuetext={`${recommendAllProgress.applied} of ${recommendAllProgress.total}`}
+              aria-valuemax={recommendationProgress.max}
+              aria-valuenow={recommendationProgress.value}
+              aria-valuetext={recommendationProgress.valueText}
               className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-border"
             >
               <span
@@ -146,7 +160,7 @@ export function QuestionRenderer({
                 style={{
                   width: `${Math.min(
                     100,
-                    (recommendAllProgress.applied / Math.max(1, recommendAllProgress.total)) * 100,
+                    (recommendationProgress.value / Math.max(1, recommendationProgress.max)) * 100,
                   )}%`,
                 }}
               />

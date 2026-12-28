@@ -7,6 +7,7 @@ import {
   validateDiscoveryDraftContent,
   validateDiscoveryForCompletion,
 } from '@/features/discovery/domain/discovery-validation'
+import { resolveLegacyProjectPlatform } from '@/features/projects/domain/project-platform'
 import {
   buildCanonicalFeatureHandoff,
   validateFeatureGenerationHandoff,
@@ -30,6 +31,7 @@ import type {
   CompleteTechStackInput,
   SaveDiscoveryDraftInput,
   SaveTechStackDraftInput,
+  ProjectPlatform,
 } from '@/schemas/project'
 import {
   computeDiscoveryRevision,
@@ -52,6 +54,19 @@ export type PlanningMutationResult =
 
 function failed(reason: ProjectMutationFailureReason): PlanningMutationResult {
   return { status: 'failed', reason }
+}
+
+function resolveRowProjectPlatform(row: ProjectRow): ProjectPlatform {
+  if (row.platform === 'web' || row.platform === 'mobile') {
+    return row.platform
+  }
+  return resolveLegacyProjectPlatform({
+    name: row.name,
+    description: row.description,
+    confirmedDiscovery: parseStoredConfirmedDiscovery(row),
+    discoveryDraft: parseStoredDiscoveryDraft(row),
+    techStackDraft: parseStoredTechStackDraft(row),
+  })
 }
 
 /** Shared transaction surface needed to lock the parent project row. */
@@ -125,7 +140,10 @@ export async function saveDiscoveryDraftRow(
     )
     if (stale) return failed(stale)
 
-    const validation = validateDiscoveryDraftContent(input.discoveryDraft)
+    const validation = validateDiscoveryDraftContent(
+      input.discoveryDraft,
+      resolveRowProjectPlatform(row),
+    )
     if (!validation.ok) return failed('invalid')
 
     const now = new Date()
@@ -222,7 +240,8 @@ export async function completeDiscoveryRow(
     )
     if (stale) return failed(stale)
 
-    const completion = validateDiscoveryForCompletion(input.draft)
+    const platform = resolveRowProjectPlatform(row)
+    const completion = validateDiscoveryForCompletion(input.draft, platform)
     if (!completion.ok) return failed('invalid')
 
     const now = new Date()
@@ -232,6 +251,7 @@ export async function completeDiscoveryRow(
       projectId: row.id,
       projectName: row.name,
       draft: savedDraft,
+      platform,
       nowIso,
     })
     const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)

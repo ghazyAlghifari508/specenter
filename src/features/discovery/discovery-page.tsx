@@ -10,9 +10,10 @@ import {
   type PersistenceStatus,
 } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import {
-  buildContextualDefaultQuestions,
+  buildContextualDefaultQuestions as buildDefaultDiscoveryQuestions,
   classifyIdeaMetadata,
 } from '@/features/discovery/content/discovery-fixtures'
+import { resolveLegacyProjectPlatform } from '@/features/projects/domain/project-platform'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
 import { normalizeRecommendedAnswer } from '@/features/discovery/domain/discovery-recommendations'
@@ -39,7 +40,7 @@ import {
   type DiscoveryPhase,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import type { ProjectRecord } from '@/schemas/project'
+import type { ProjectPlatform, ProjectRecord } from '@/schemas/project'
 import {
   DiscoveryAnalysisError,
   type DiscoveryService,
@@ -79,6 +80,20 @@ type FollowUpStatus = 'idle' | 'generating' | 'error'
 const FOLLOW_UP_POLL_INTERVAL_MS = 1_500
 const FOLLOW_UP_RECOVERY_DEADLINE_MS = 75_000
 
+function resolveProjectPlatform(project: ProjectRecord): ProjectPlatform {
+  return project.platform ?? resolveLegacyProjectPlatform(project)
+}
+
+function buildBasicQuestions(
+  options: { ideaText: string; answers: Record<string, DiscoveryAnswer> },
+  platform?: ProjectPlatform,
+): DiscoveryQuestion[] {
+  return buildDefaultDiscoveryQuestions({
+    ...options,
+    ...(platform ? { platform } : {}),
+  })
+}
+
 function buildFallbackDraftFromProject(project: ProjectRecord): DiscoveryDraft {
   const analysis = classifyIdeaMetadata(project.description || project.name)
   return {
@@ -110,13 +125,17 @@ function hasSavedProgress(draft: DiscoveryDraft): boolean {
 }
 
 function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
+  const platform = resolveProjectPlatform(project)
   const savedDraft = project.discoveryDraft
-    ? normalizeDiscoveryDraft(project.discoveryDraft)
+    ? normalizeDiscoveryDraft(project.discoveryDraft, platform)
     : buildFallbackDraftFromProject(project)
-  const baselineQuestions = buildContextualDefaultQuestions({
-    ideaText: savedDraft.ideaText,
-    answers: savedDraft.answers,
-  })
+  const baselineQuestions = buildBasicQuestions(
+    {
+      ideaText: savedDraft.ideaText,
+      answers: savedDraft.answers,
+    },
+    platform,
+  )
   const phase: DiscoveryPhase = savedDraft.phase ?? 'basic'
   const total = phase === 'basic' ? baselineQuestions.length : savedDraft.questions.length
   return {
@@ -237,6 +256,11 @@ function DiscoveryWorkspaceSession({
 }: DiscoverySessionProps) {
   const navigate = useNavigate()
   const isReference = mode === 'reference'
+  const projectPlatform = resolveProjectPlatform(project)
+  const buildBasicQuestions = (options: {
+    ideaText: string
+    answers: Record<string, DiscoveryAnswer>
+  }) => buildDefaultDiscoveryQuestions({ ...options, platform: projectPlatform })
   const saveDraftMutation = useSaveDiscoveryDraftMutation(ownerId, projectService)
   const completeDiscoveryMutation = useCompleteDiscoveryMutation(ownerId, projectService)
 
@@ -264,7 +288,7 @@ function DiscoveryWorkspaceSession({
   const [recommendAllProgress, setRecommendAllProgress] = useState<{
     applied: number
     total: number
-    stage: 'recommending' | 'applying'
+    stage: 'recommending' | 'applying' | 'complete'
   } | null>(null)
   const [recommendationError, setRecommendationError] = useState<string | null>(null)
   const [followUpProgress, setFollowUpProgress] = useState<{
@@ -429,11 +453,11 @@ function DiscoveryWorkspaceSession({
         recommendationConfirmed: undefined,
       },
     }
-    const previousDefaultQuestions = buildContextualDefaultQuestions({
+    const previousDefaultQuestions = buildBasicQuestions({
       ideaText: current.ideaText,
       answers: current.answers,
     })
-    const nextDefaultQuestions = buildContextualDefaultQuestions({
+    const nextDefaultQuestions = buildBasicQuestions({
       ideaText: current.ideaText,
       answers: answersAfterEdit,
     })
@@ -511,6 +535,7 @@ function DiscoveryWorkspaceSession({
   const updateAnswerInDraft = (questionId: string, nextAnswer: DiscoveryAnswer) => {
     recommendationRequestRef.current += 1
     bulkRecommendationControllerRef.current?.abort()
+    setRecommendAllProgress(null)
     const { nextDraft, affectedQuestionIds } = buildAnswerEdit(
       draftRef.current,
       questionId,
@@ -555,7 +580,7 @@ function DiscoveryWorkspaceSession({
       return
     }
     const latest = draftRef.current
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: latest.ideaText,
       answers: latest.answers,
     })
@@ -569,7 +594,7 @@ function DiscoveryWorkspaceSession({
       baseDraft.followUpSourceFingerprint ??
       computeFollowUpSourceFingerprint({
         ideaText: baseDraft.ideaText,
-        baselineQuestions: buildContextualDefaultQuestions({
+        baselineQuestions: buildBasicQuestions({
           ideaText: baseDraft.ideaText,
           answers: baseDraft.answers,
         }),
@@ -634,7 +659,7 @@ function DiscoveryWorkspaceSession({
         count: stage === 'preparing' ? 0 : previous.count,
       }))
     }
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: baseDraft.ideaText,
       answers: baseDraft.answers,
     })
@@ -751,7 +776,7 @@ function DiscoveryWorkspaceSession({
   }
 
   const ensureFollowUpBatch = async (current: DiscoveryDraft): Promise<void> => {
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: current.ideaText,
       answers: current.answers,
     })
@@ -799,7 +824,7 @@ function DiscoveryWorkspaceSession({
     if (!pending) {
       return
     }
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: current.ideaText,
       answers: current.answers,
     })
@@ -834,7 +859,7 @@ function DiscoveryWorkspaceSession({
     }
     const snapshot = draftRef.current
     const phase = snapshot.phase ?? 'basic'
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: snapshot.ideaText,
       answers: snapshot.answers,
     })
@@ -893,7 +918,7 @@ function DiscoveryWorkspaceSession({
 
       const current = draftRef.current
       const currentPhase = current.phase ?? 'basic'
-      const currentBaseline = buildContextualDefaultQuestions({
+      const currentBaseline = buildBasicQuestions({
         ideaText: current.ideaText,
         answers: current.answers,
       })
@@ -947,6 +972,7 @@ function DiscoveryWorkspaceSession({
     }
 
     const token = ++recommendationRequestRef.current
+    let completed = false
     setIsRecommendingAll(true)
     setRecommendationError(null)
     const controller = new AbortController()
@@ -964,7 +990,7 @@ function DiscoveryWorkspaceSession({
 
       const snapshot = draftRef.current
       const phase = snapshot.phase ?? 'basic'
-      const baselineQuestions = buildContextualDefaultQuestions({
+      const baselineQuestions = buildBasicQuestions({
         ideaText: snapshot.ideaText,
         answers: snapshot.answers,
       })
@@ -1018,7 +1044,7 @@ function DiscoveryWorkspaceSession({
         if (shouldPreserveExistingAnswer(snapshotQuestion, current.answers[questionId])) return
         // Re-resolve the question against the latest answers so contextual
         // options stay coherent as earlier recommendations are applied.
-        const currentBaseline = buildContextualDefaultQuestions({
+        const currentBaseline = buildBasicQuestions({
           ideaText: current.ideaText,
           answers: current.answers,
         })
@@ -1171,11 +1197,19 @@ function DiscoveryWorkspaceSession({
       // Session 1 stops at its final basic question and waits for the user's
       // explicit Next; follow-up generation must never start from Recommend All.
       commitDraftState(nextDraft)
+      setRecommendAllProgress({
+        applied: totalApplicable,
+        total: totalApplicable,
+        stage: 'complete',
+      })
+      completed = true
     } finally {
       if (bulkRecommendationControllerRef.current === controller) {
         bulkRecommendationControllerRef.current = null
         setIsRecommendingAll(false)
-        setRecommendAllProgress(null)
+        if (!completed) {
+          setRecommendAllProgress(null)
+        }
       }
     }
   }
@@ -1199,7 +1233,7 @@ function DiscoveryWorkspaceSession({
     try {
       const current = draftRef.current
       const phase = current.phase ?? 'basic'
-      const baselineQuestions = buildContextualDefaultQuestions({
+      const baselineQuestions = buildBasicQuestions({
         ideaText: current.ideaText,
         answers: current.answers,
       })
@@ -1319,7 +1353,7 @@ function DiscoveryWorkspaceSession({
     setRecommendationError(null)
     const current = draftRef.current
     const phase = current.phase ?? 'basic'
-    const baselineQuestions = buildContextualDefaultQuestions({
+    const baselineQuestions = buildBasicQuestions({
       ideaText: current.ideaText,
       answers: current.answers,
     })
@@ -1398,7 +1432,7 @@ function DiscoveryWorkspaceSession({
     setIsRetryingFollowUps(true)
     try {
       const current = draftRef.current
-      const baselineQuestions = buildContextualDefaultQuestions({
+      const baselineQuestions = buildBasicQuestions({
         ideaText: current.ideaText,
         answers: current.answers,
       })
@@ -1429,7 +1463,7 @@ function DiscoveryWorkspaceSession({
       followUpTokenRef.current += 1
       followUpPollControllerRef.current?.abort()
       const current = draftRef.current
-      const baselineQuestions = buildContextualDefaultQuestions({
+      const baselineQuestions = buildBasicQuestions({
         ideaText: current.ideaText,
         answers: current.answers,
       })
@@ -1529,8 +1563,13 @@ function DiscoveryWorkspaceSession({
   }
 
   const baselineQuestions = useMemo(
-    () => buildContextualDefaultQuestions({ ideaText: draft.ideaText, answers: draft.answers }),
-    [draft.ideaText, draft.answers],
+    () =>
+      buildDefaultDiscoveryQuestions({
+        ideaText: draft.ideaText,
+        answers: draft.answers,
+        platform: projectPlatform,
+      }),
+    [draft.ideaText, draft.answers, projectPlatform],
   )
   const phase: DiscoveryPhase = draft.phase ?? 'basic'
   const phaseQuestions = useMemo(
@@ -1690,7 +1729,7 @@ function DiscoveryWorkspaceSession({
           onBackToQuestions={() => {
             setDirection('backward')
             const current = draftRef.current
-            const baseline = buildContextualDefaultQuestions({
+            const baseline = buildBasicQuestions({
               ideaText: current.ideaText,
               answers: current.answers,
             })

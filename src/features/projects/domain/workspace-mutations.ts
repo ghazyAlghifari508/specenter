@@ -1,6 +1,7 @@
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import { stableJson } from '@/lib/stable-json'
 import { buildCanonicalConfirmedDiscovery } from '@/features/discovery/domain/discovery-validation'
+import { resolveLegacyProjectPlatform } from '@/features/projects/domain/project-platform'
 import { applyDesignContentPatch } from '@/features/design/domain/content-revision'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import {
@@ -117,6 +118,7 @@ export function applyCompleteDiscovery(
     projectId: existing.id,
     projectName: existing.name,
     draft: savedDraft,
+    platform: existing.platform ?? resolveLegacyProjectPlatform(existing),
     nowIso,
   })
   const nextDiscoveryRevision = computeDiscoveryRevision(confirmedDiscovery)

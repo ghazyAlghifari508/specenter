@@ -8,6 +8,7 @@ import {
   type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import { buildContextualDefaultQuestions } from '../content/discovery-fixtures'
 import {
   clampQuestionIndex,
@@ -205,7 +206,10 @@ function migrateLegacyBubbleAnswers(answers: DiscoveryDraft['answers']) {
  * Normalize persisted R33 drafts without dropping answers captured under the
  * earlier baseline question definitions or adaptive question set.
  */
-export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
+export function normalizeDiscoveryDraft(
+  draft: DiscoveryDraft,
+  platform?: ProjectPlatform,
+): DiscoveryDraft {
   const previousDefaultQuestions = draft.questions.filter((question) =>
     DEFAULT_QUESTION_BY_ID.has(question.id),
   )
@@ -253,6 +257,7 @@ export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
   const baselineQuestions = buildContextualDefaultQuestions({
     ideaText: draft.ideaText,
     answers,
+    ...(platform ? { platform } : {}),
   })
   const position = resolvePersistedDiscoveryPosition({
     draft,

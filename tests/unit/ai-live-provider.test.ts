@@ -228,6 +228,7 @@ describe.runIf(HAS_LIVE_ENV)('P06 bounded live 9Router verification', () => {
       const basicQuestions = buildContextualDefaultQuestions({
         ideaText,
         answers: draft.answers,
+        platform: 'web',
       })
       const followUps = await executeGenerateFollowUpQuestionsForAccount(actor.accountId, {
         projectId,

@@ -6,6 +6,7 @@ import {
   type DiscoveryQuestion,
   resolveAnswerLabels,
 } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 
 export interface IdeaSuggestionPill {
   id: DiscoveryCategoryKey
@@ -1482,8 +1483,16 @@ function getAdaptiveFixtureCandidates(
   )
 }
 
-function getFixedAnswerContext(ideaText: string, answers: Record<string, DiscoveryAnswer>): string {
-  const questions = buildContextualDefaultQuestions({ ideaText, answers })
+function getFixedAnswerContext(
+  ideaText: string,
+  answers: Record<string, DiscoveryAnswer>,
+  platform?: ProjectPlatform,
+): string {
+  const questions = buildContextualDefaultQuestions({
+    ideaText,
+    answers,
+    ...(platform ? { platform } : {}),
+  })
   return questions
     .flatMap((question) => {
       const answer = answers[question.id]
@@ -1506,6 +1515,7 @@ function getFixedAnswerContext(ideaText: string, answers: Record<string, Discove
 export function buildAdaptiveQuestionFixtures(options: {
   ideaText: string
   answers: Record<string, DiscoveryAnswer>
+  platform?: ProjectPlatform
 }): DiscoveryQuestion[] {
   const analysis = classifyIdeaBase(options.ideaText)
   const candidateQuestions = getAdaptiveFixtureCandidates(
@@ -1513,7 +1523,11 @@ export function buildAdaptiveQuestionFixtures(options: {
     analysis.categoryKey,
     analysis.inferredName,
   )
-  const projectContext = `${options.ideaText} ${getFixedAnswerContext(options.ideaText, options.answers)}`
+  const projectContext = `${options.ideaText} ${getFixedAnswerContext(
+    options.ideaText,
+    options.answers,
+    options.platform,
+  )}`
 
   const uncoveredQuestions = candidateQuestions.filter(
     (question) => !isRequirementExplicitlyResolved(question, projectContext),
@@ -1805,7 +1819,11 @@ function capitalize(value: string): string {
   return value.length > 0 ? `${value[0]!.toUpperCase()}${value.slice(1)}` : value
 }
 
-function buildCapabilityOptions(ideaText: string, context: string, category: DiscoveryCategoryKey) {
+function buildCategoryCapabilityOptions(
+  ideaText: string,
+  context: string,
+  category: DiscoveryCategoryKey,
+) {
   if (category === 'finance-fintrack') {
     const options = [
       { id: 'finance-income-expenses', label: 'Income and expense tracking' },
@@ -1893,6 +1911,55 @@ function buildCapabilityOptions(ideaText: string, context: string, category: Dis
   ]
 }
 
+function buildPlatformCapabilityOption(
+  platform?: ProjectPlatform,
+): { id: string; label: string } | null {
+  if (platform === 'web') {
+    return {
+      id: 'platform-web-responsive-accessibility',
+      label: 'Responsive and accessible browser experience',
+    }
+  }
+  if (platform === 'mobile') {
+    return {
+      id: 'platform-mobile-offline-device',
+      label: 'Offline access and device-ready behavior',
+    }
+  }
+  return null
+}
+
+function buildCapabilityOptions(
+  ideaText: string,
+  context: string,
+  category: DiscoveryCategoryKey,
+  platform?: ProjectPlatform,
+) {
+  const options = buildCategoryCapabilityOptions(ideaText, context, category)
+  const platformOption = buildPlatformCapabilityOption(platform)
+  return platformOption ? [...options, platformOption] : options
+}
+
+function buildPriorityOptions(platform?: ProjectPlatform) {
+  const source =
+    DEFAULT_DISCOVERY_QUESTIONS.find((question) => question.id === 'BL05')?.options ?? []
+  return source.map((option) =>
+    option.id === 'mobile-experience' && platform === 'web'
+      ? { ...option, label: 'Responsive web experience' }
+      : { ...option },
+  )
+}
+
+function buildConstraintPlaceholder(platform?: ProjectPlatform): string | null {
+  if (platform === 'web') {
+    return 'Describe browser support, accessibility, integration, or other constraints...'
+  }
+  if (platform === 'mobile') {
+    return 'Describe offline needs, device permissions, store requirements, or other constraints...'
+  }
+  return null
+}
+
 function buildConstraintOptions(ideaText: string, context: string, category: DiscoveryCategoryKey) {
   const idea = ideaText.toLowerCase()
   let options: Array<{ id: string; label: string }> = []
@@ -1978,6 +2045,8 @@ function buildConstraintOptions(ideaText: string, context: string, category: Dis
 export function buildContextualDefaultQuestions(options: {
   ideaText: string
   answers: Record<string, DiscoveryAnswer>
+  /** Canonical project platform; omitted only by legacy callers without a project. */
+  platform?: ProjectPlatform
 }): DiscoveryQuestion[] {
   const analysis = classifyIdeaBase(options.ideaText)
   const capabilityContext = getIdeaAndAnswerContext(
@@ -2005,12 +2074,22 @@ export function buildContextualDefaultQuestions(options: {
     if (question.id === 'BL04') {
       return {
         ...question,
-        options: buildCapabilityOptions(options.ideaText, capabilityContext, analysis.categoryKey),
+        options: buildCapabilityOptions(
+          options.ideaText,
+          capabilityContext,
+          analysis.categoryKey,
+          options.platform,
+        ),
       }
     }
+    if (question.id === 'BL05') {
+      return { ...question, options: buildPriorityOptions(options.platform) }
+    }
     if (question.id === 'BL06') {
+      const placeholder = buildConstraintPlaceholder(options.platform)
       return {
         ...question,
+        ...(placeholder ? { placeholder } : {}),
         options: buildConstraintOptions(options.ideaText, constraintContext, analysis.categoryKey),
       }
     }
