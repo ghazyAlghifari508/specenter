@@ -460,7 +460,7 @@ export function formatAnswerContextForPrompt(
   answer: DiscoveryAnswer | undefined,
 ): string {
   if (!answer) return ''
-  if (answer.uncertain) return 'Not decided yet'
+  if (answer.uncertain) return 'Not sure yet'
   const labels: string[] = []
   const optionLabels = new Map(question.options.map((option) => [option.id, option.label]))
   for (const id of answer.selectedIds) {

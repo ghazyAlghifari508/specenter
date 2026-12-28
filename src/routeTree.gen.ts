@@ -34,6 +34,7 @@ import { Route as AdminSubscriptionsRouteImport } from './routes/admin/subscript
 import { Route as AdminSystemHealthRouteImport } from './routes/admin/system-health'
 import { Route as AdminTransactionsRouteImport } from './routes/admin/transactions'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as AuthCompleteRouteImport } from './routes/auth.complete'
 import { Route as PublicHelpIndexRouteImport } from './routes/_public/help/index'
 import { Route as PublicHelpSlugRouteImport } from './routes/_public/help/$slug'
 import { Route as UserProjectsProjectIdRouteImport } from './routes/_user/projects/$projectId'
@@ -51,6 +52,7 @@ import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users.$userId'
 import { Route as ApiAgentSplatRouteImport } from './routes/api/agent/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiDiscoveryStreamRouteImport } from './routes/api/discovery/stream'
 import { Route as ApiMidtransNotificationRouteImport } from './routes/api/midtrans/notification'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
 import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
@@ -196,6 +198,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
+const AuthCompleteRoute = AuthCompleteRouteImport.update({
+  id: '/auth/complete',
+  path: '/auth/complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PublicHelpIndexRoute = PublicHelpIndexRouteImport.update({
   id: '/help/',
   path: '/help/',
@@ -282,6 +289,11 @@ const ApiAgentSplatRoute = ApiAgentSplatRouteImport.update({
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDiscoveryStreamRoute = ApiDiscoveryStreamRouteImport.update({
+  id: '/api/discovery/stream',
+  path: '/api/discovery/stream',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMidtransNotificationRoute = ApiMidtransNotificationRouteImport.update({
@@ -436,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/admin/system-health': typeof AdminSystemHealthRoute
   '/admin/transactions': typeof AdminTransactionsRouteWithChildren
   '/admin/users': typeof AdminUsersRouteWithChildren
+  '/auth/complete': typeof AuthCompleteRoute
   '/admin/': typeof AdminIndexRoute
   '/help/$slug': typeof PublicHelpSlugRoute
   '/projects/$projectId': typeof UserProjectsProjectIdRouteWithChildren
@@ -448,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/discovery/stream': typeof ApiDiscoveryStreamRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help/': typeof PublicHelpIndexRoute
   '/settings/': typeof UserSettingsIndexRoute
@@ -493,6 +507,7 @@ export interface FileRoutesByTo {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/plans': typeof AdminPlansRoute
   '/admin/system-health': typeof AdminSystemHealthRoute
+  '/auth/complete': typeof AuthCompleteRoute
   '/admin': typeof AdminIndexRoute
   '/help/$slug': typeof PublicHelpSlugRoute
   '/projects/new': typeof UserProjectsNewRoute
@@ -504,6 +519,7 @@ export interface FileRoutesByTo {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/discovery/stream': typeof ApiDiscoveryStreamRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help': typeof PublicHelpIndexRoute
   '/settings': typeof UserSettingsIndexRoute
@@ -558,6 +574,7 @@ export interface FileRoutesById {
   '/admin/system-health': typeof AdminSystemHealthRoute
   '/admin/transactions': typeof AdminTransactionsRouteWithChildren
   '/admin/users': typeof AdminUsersRouteWithChildren
+  '/auth/complete': typeof AuthCompleteRoute
   '/_public/': typeof PublicIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_public/help/$slug': typeof PublicHelpSlugRoute
@@ -571,6 +588,7 @@ export interface FileRoutesById {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/discovery/stream': typeof ApiDiscoveryStreamRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/_public/help/': typeof PublicHelpIndexRoute
   '/_user/settings/': typeof UserSettingsIndexRoute
@@ -624,6 +642,7 @@ export interface FileRouteTypes {
     | '/admin/system-health'
     | '/admin/transactions'
     | '/admin/users'
+    | '/auth/complete'
     | '/admin/'
     | '/help/$slug'
     | '/projects/$projectId'
@@ -636,6 +655,7 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/api/agent/$'
     | '/api/auth/$'
+    | '/api/discovery/stream'
     | '/api/midtrans/notification'
     | '/help/'
     | '/settings/'
@@ -681,6 +701,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/plans'
     | '/admin/system-health'
+    | '/auth/complete'
     | '/admin'
     | '/help/$slug'
     | '/projects/new'
@@ -692,6 +713,7 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/api/agent/$'
     | '/api/auth/$'
+    | '/api/discovery/stream'
     | '/api/midtrans/notification'
     | '/help'
     | '/settings'
@@ -745,6 +767,7 @@ export interface FileRouteTypes {
     | '/admin/system-health'
     | '/admin/transactions'
     | '/admin/users'
+    | '/auth/complete'
     | '/_public/'
     | '/admin/'
     | '/_public/help/$slug'
@@ -758,6 +781,7 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/api/agent/$'
     | '/api/auth/$'
+    | '/api/discovery/stream'
     | '/api/midtrans/notification'
     | '/_public/help/'
     | '/_user/settings/'
@@ -796,8 +820,10 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   RegisterRoute: typeof RegisterRoute
+  AuthCompleteRoute: typeof AuthCompleteRoute
   ApiAgentSplatRoute: typeof ApiAgentSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiDiscoveryStreamRoute: typeof ApiDiscoveryStreamRoute
   ApiMidtransNotificationRoute: typeof ApiMidtransNotificationRoute
 }
 
@@ -978,6 +1004,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/auth/complete': {
+      id: '/auth/complete'
+      path: '/auth/complete'
+      fullPath: '/auth/complete'
+      preLoaderRoute: typeof AuthCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_public/help/': {
       id: '/_public/help/'
       path: '/help'
@@ -1095,6 +1128,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/discovery/stream': {
+      id: '/api/discovery/stream'
+      path: '/api/discovery/stream'
+      fullPath: '/api/discovery/stream'
+      preLoaderRoute: typeof ApiDiscoveryStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/midtrans/notification': {
@@ -1468,8 +1508,10 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   RegisterRoute: RegisterRoute,
+  AuthCompleteRoute: AuthCompleteRoute,
   ApiAgentSplatRoute: ApiAgentSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiDiscoveryStreamRoute: ApiDiscoveryStreamRoute,
   ApiMidtransNotificationRoute: ApiMidtransNotificationRoute,
 }
 export const routeTree = rootRouteImport

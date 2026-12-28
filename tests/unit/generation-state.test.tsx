@@ -55,6 +55,31 @@ describe('shared generation presentation', () => {
     expect(progress?.hasAttribute('aria-valuenow')).toBe(false)
   })
 
+  it('renders measurable progress with real counts and a determinate bar', async () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <GenerationState
+          label="Generating questions"
+          detail="2 of 6"
+          progress={{ value: 2, max: 6 }}
+        />,
+      )
+    })
+
+    expect(container.textContent).toContain('Generating questions · 2 of 6')
+    const progress = container.querySelector('[role="progressbar"]')
+    expect(progress?.getAttribute('aria-valuemin')).toBe('0')
+    expect(progress?.getAttribute('aria-valuemax')).toBe('6')
+    expect(progress?.getAttribute('aria-valuenow')).toBe('2')
+    expect(progress?.getAttribute('aria-valuetext')).toBe('2 of 6')
+    expect(progress?.querySelector('.generation-progress-value')).not.toBeNull()
+    expect(progress?.querySelector('.generation-progress-indicator')).toBeNull()
+  })
+
   it('uses the project analysis operation without exposing a cancel action', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)

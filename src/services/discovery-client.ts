@@ -1,19 +1,19 @@
 import {
   analyzeIdeaAiFn,
-  generateFollowUpQuestionsAiFn,
   getAiOperationStatusFn,
-  recommendAllDiscoveryAnswersAiFn,
   recommendDiscoveryAnswerAiFn,
 } from '@/services/ai-functions'
 import type { AiOperationFailure } from '@/schemas/ai'
 import {
+  DiscoveryAnswerSchema,
   DiscoveryQuestionSchema,
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
+import { toDiscoveryAnalysisError } from '@/services/discovery-failure'
+import { runDiscoveryStream } from '@/services/discovery-stream'
 import {
   DiscoveryAnalysisError,
-  type AnalysisOutcome,
   type AnalyzeIdeaRequest,
   type AnalyzeIdeaResult,
   type DiscoveryService,
@@ -26,17 +26,8 @@ import {
 
 type DiscoveryOk<T> = { ok: true; operationId: string; result: T }
 
-function toDiscoveryError(failure: AiOperationFailure): DiscoveryAnalysisError {
-  if (failure.reason === 'cancelled') {
-    return new DiscoveryAnalysisError('cancelled', 'AI request cancelled.')
-  }
-  if (failure.reason === 'network') {
-    return new DiscoveryAnalysisError('network-interrupted', failure.message)
-  }
-  // No authoritative commercial usage limit exists in P06; never fabricate an
-  // insufficient-usage classification from operational safeguards.
-  const code: Exclude<AnalysisOutcome, 'success'> = 'failed'
-  return new DiscoveryAnalysisError(code, failure.message)
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
 }
 
 async function invokeOperation<T>(
@@ -47,7 +38,7 @@ async function invokeOperation<T>(
   try {
     const outcome = await call()
     if (!outcome.ok) {
-      throw toDiscoveryError(outcome)
+      throw toDiscoveryAnalysisError(outcome)
     }
     return outcome.result
   } catch (error) {
@@ -73,33 +64,56 @@ export const serverDiscoveryService: DiscoveryService = {
       request.signal,
       () =>
         analyzeIdeaAiFn({
-          data: { ideaText: request.ideaText },
+          data: {
+            ideaText: request.ideaText,
+            ...(request.platform ? { platform: request.platform } : {}),
+          },
           ...(request.signal ? { signal: request.signal } : {}),
         }),
     )
   },
 
-  generateFollowUpQuestions(
+  async generateFollowUpQuestions(
     request: GenerateFollowUpQuestionsRequest,
   ): Promise<DiscoveryQuestion[]> {
-    return invokeOperation(
-      "Couldn't prepare follow-up questions. Please try again.",
-      request.signal,
-      () =>
-        generateFollowUpQuestionsAiFn({
-          data: {
-            projectId: request.projectId,
-            ideaText: request.ideaText,
-            basicQuestions: request.basicQuestions,
-            answers: request.answers,
-            ...(request.operationId ? { operationId: request.operationId } : {}),
-            ...(request.expectedWriteRevision !== undefined
-              ? { expectedWriteRevision: request.expectedWriteRevision }
-              : {}),
-          },
-          ...(request.signal ? { signal: request.signal } : {}),
-        }),
-    )
+    const outcome = await runDiscoveryStream<DiscoveryQuestion[]>({
+      operation: 'follow-up-questions',
+      input: {
+        projectId: request.projectId,
+        ideaText: request.ideaText,
+        basicQuestions: request.basicQuestions,
+        answers: request.answers,
+        ...(request.operationId ? { operationId: request.operationId } : {}),
+        ...(request.expectedWriteRevision !== undefined
+          ? { expectedWriteRevision: request.expectedWriteRevision }
+          : {}),
+      },
+      ...(request.signal ? { signal: request.signal } : {}),
+      fallbackMessage: "Couldn't prepare follow-up questions. Please try again.",
+      onEvent: (event, data) => {
+        if (event === 'stage') {
+          const stage = asRecord(data)?.stage
+          if (stage === 'preparing' || stage === 'generating' || stage === 'reviewing') {
+            request.onStage?.(stage)
+          }
+          return
+        }
+        if (event === 'question') {
+          const parsed = DiscoveryQuestionSchema.safeParse(asRecord(data)?.question)
+          if (parsed.success) {
+            request.onQuestion?.(parsed.data)
+          }
+        }
+      },
+    })
+    const parsed = DiscoveryQuestionSchema.array().safeParse(outcome.result)
+    if (!parsed.success) {
+      throw new DiscoveryAnalysisError(
+        'failed',
+        "Couldn't prepare follow-up questions. Please try again.",
+      )
+    }
+    return parsed.data
   },
 
   async getFollowUpQuestionsOperation(
@@ -168,27 +182,48 @@ export const serverDiscoveryService: DiscoveryService = {
     )
   },
 
-  recommendAllAnswers(
+  async recommendAllAnswers(
     request: RecommendAllDiscoveryAnswersRequest,
   ): Promise<RecommendAllDiscoveryAnswersResult> {
-    return invokeOperation(
-      'Could not prepare recommendations. Your answers are unchanged.',
-      request.signal,
-      () =>
-        recommendAllDiscoveryAnswersAiFn({
-          data: {
-            projectId: request.projectId,
-            ideaText: request.ideaText,
-            phase: request.phase,
-            questions: request.questions,
-            answers: request.answers,
-            ...(request.operationId ? { operationId: request.operationId } : {}),
-            ...(request.expectedWriteRevision !== undefined
-              ? { expectedWriteRevision: request.expectedWriteRevision }
-              : {}),
-          },
-          ...(request.signal ? { signal: request.signal } : {}),
-        }),
-    )
+    const outcome = await runDiscoveryStream<RecommendAllDiscoveryAnswersResult>({
+      operation: 'recommend-all',
+      input: {
+        projectId: request.projectId,
+        ideaText: request.ideaText,
+        phase: request.phase,
+        questions: request.questions,
+        answers: request.answers,
+        ...(request.operationId ? { operationId: request.operationId } : {}),
+        ...(request.expectedWriteRevision !== undefined
+          ? { expectedWriteRevision: request.expectedWriteRevision }
+          : {}),
+      },
+      ...(request.signal ? { signal: request.signal } : {}),
+      fallbackMessage: 'Could not prepare recommendations. Your answers are unchanged.',
+      onEvent: (event, data) => {
+        if (event === 'stage') {
+          const stage = asRecord(data)?.stage
+          if (stage === 'recommending' || stage === 'applying') {
+            request.onStage?.(stage)
+          }
+          return
+        }
+        if (event === 'recommendation') {
+          const record = asRecord(data)
+          const answer = DiscoveryAnswerSchema.safeParse(record?.answer)
+          if (
+            typeof record?.questionId === 'string' &&
+            answer.success &&
+            answer.data.questionId === record.questionId
+          ) {
+            request.onRecommendation?.({
+              questionId: answer.data.questionId,
+              answer: answer.data,
+            })
+          }
+        }
+      },
+    })
+    return outcome.result
   },
 }

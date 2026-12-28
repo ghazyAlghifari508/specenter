@@ -6,8 +6,6 @@ import { stableJson } from '@/lib/stable-json'
 import {
   AnalyzeIdeaAiInputSchema,
   AnalyzeIdeaResultSchema,
-  GenerateFollowUpQuestionsAiInputSchema,
-  RecommendAllDiscoveryAnswersAiInputSchema,
   RecommendAllDiscoveryAnswersResultSchema,
   RecommendDiscoveryAnswerAiInputSchema,
   type AnalyzeIdeaAiInput,
@@ -32,12 +30,14 @@ import {
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
+import { DEFAULT_PROJECT_PLATFORM } from '@/schemas/project'
 import { computeDiscoveryRevision } from '@/schemas/tech-stack'
 import {
   assertTransientPayloadWithinLimit,
   discoverySourceRevisions,
   requireDiscoveryPlanningStage,
   resolveAuthorizedAiProject,
+  resolveContextProjectPlatform,
   sha256Fingerprint,
   validatedExpectedWriteRevision,
   verifyDiscoverySourceFresh,
@@ -76,13 +76,17 @@ function shouldPreserveExistingAnswer(
   question: DiscoveryQuestion,
   answer: DiscoveryAnswer | undefined,
 ): boolean {
-  if (!answer || !isAnswerProvided(question, answer)) {
+  if (!answer || answer.uncertain) {
     return false
   }
-  if (answer.provenance !== 'recommended') {
-    return true
-  }
-  return answer.recommendationConfirmed === true
+  return isAnswerProvided(question, answer)
+}
+
+/** Incremental events emitted by streamed Discovery operations. */
+export interface DiscoveryGenerationObserver {
+  onStage?: (stage: 'preparing' | 'generating' | 'reviewing' | 'recommending') => void
+  onQuestion?: (question: DiscoveryQuestion) => void
+  onRecommendation?: (recommendation: { questionId: string; answer: DiscoveryAnswer }) => void
 }
 
 interface DiscoveryQuestionPartition {
@@ -249,10 +253,12 @@ export async function executeAnalyzeIdeaForAccount(
   try {
     assertTransientPayloadWithinLimit(input.ideaText)
     const runtime = resolveAiRuntime(overrides)
-    const prompt = buildAnalyzeIdeaPrompt({ ideaText: input.ideaText })
+    const platform = input.platform ?? DEFAULT_PROJECT_PLATFORM
+    const prompt = buildAnalyzeIdeaPrompt({ ideaText: input.ideaText, platform })
     const fingerprint = sha256Fingerprint({
       operationType: 'discovery.analyze-idea',
       ideaText: input.ideaText,
+      platform,
     })
 
     const outcome = await runInteractiveOperation<AnalyzeIdeaResultPayload>({
@@ -367,6 +373,7 @@ export async function executeGenerateFollowUpQuestionsForAccount(
   input: GenerateFollowUpQuestionsAiInput,
   overrides?: AiExecutionOverrides,
   signal?: AbortSignal,
+  observer?: DiscoveryGenerationObserver,
 ): Promise<GenerateFollowUpQuestionsAiResult> {
   const operationId = input.operationId ?? globalThis.crypto.randomUUID()
   try {
@@ -396,8 +403,34 @@ export async function executeGenerateFollowUpQuestionsForAccount(
     const persistedIds = new Set(
       (context.discoveryDraft?.questions ?? []).map((question) => question.id),
     )
+    const forbiddenQuestionIds = new Set([...baselineIds, ...persistedIds])
+    const emittedQuestionIds = new Set<string>()
+    const emitPartialQuestions = (partial: unknown) => {
+      const record =
+        typeof partial === 'object' && partial !== null
+          ? (partial as { questions?: unknown })
+          : null
+      if (!Array.isArray(record?.questions)) return
+      // Every item followed by another item is structurally complete; the
+      // last item may still be receiving tokens, so it is emitted on completion.
+      for (const candidate of record.questions.slice(0, -1)) {
+        const parsed = DiscoveryQuestionSchema.safeParse(candidate)
+        if (!parsed.success || emittedQuestionIds.has(parsed.data.id)) continue
+        const validated = validateQuestionList([parsed.data], {
+          min: 1,
+          max: 1,
+          forbiddenIds: forbiddenQuestionIds,
+        })
+        if (!validated.ok) continue
+        const question = validated.value[0]
+        if (!question) continue
+        emittedQuestionIds.add(question.id)
+        observer?.onQuestion?.(question)
+      }
+    }
     const runtime = resolveAiRuntime(overrides)
     const prompt = buildFollowUpQuestionsPrompt({
+      platform: resolveContextProjectPlatform(context),
       ideaText: input.ideaText,
       basicQuestions: baselineQuestions,
       answers: basicResult.value.answers,
@@ -423,6 +456,10 @@ export async function executeGenerateFollowUpQuestionsForAccount(
       resultSchema: z.array(DiscoveryQuestionSchema),
       signal,
       execute: async ({ operationId, hooks, signal }) => {
+        observer?.onStage?.('generating')
+        const canStream = Boolean(
+          observer?.onQuestion && (overrides?.structuredStreamGenerator || runtime.model),
+        )
         const execution = await executeStructured({
           operationId,
           operationType: 'discovery.generate-follow-up-questions',
@@ -457,6 +494,16 @@ export async function executeGenerateFollowUpQuestionsForAccount(
           signal,
           hooks,
           generate: overrides?.structuredGenerator,
+          ...(canStream
+            ? {
+                stream: {
+                  ...(overrides?.structuredStreamGenerator
+                    ? { generate: overrides.structuredStreamGenerator }
+                    : {}),
+                  onPartial: (partial: unknown) => emitPartialQuestions(partial),
+                },
+              }
+            : {}),
           limits: overrides?.limits,
         })
         await verifyDiscoverySourceFresh({
@@ -465,6 +512,12 @@ export async function executeGenerateFollowUpQuestionsForAccount(
           expectedWriteRevision: baseWriteRevision,
           expectedConfirmedRevision: expectedConfirmedRevision(context),
         })
+        for (const question of execution.value.questions) {
+          if (emittedQuestionIds.has(question.id)) continue
+          emittedQuestionIds.add(question.id)
+          observer?.onQuestion?.(question)
+        }
+        observer?.onStage?.('reviewing')
         return execution.value.questions
       },
     })
@@ -549,6 +602,7 @@ export async function executeRecommendDiscoveryAnswerForAccount(
 
     const runtime = resolveAiRuntime(overrides)
     const prompt = buildRecommendAnswerPrompt({
+      platform: resolveContextProjectPlatform(context),
       ideaText: input.ideaText,
       question: target,
       questions: sequence,
@@ -623,6 +677,7 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
   input: RecommendAllDiscoveryAnswersAiInput,
   overrides?: AiExecutionOverrides,
   signal?: AbortSignal,
+  observer?: DiscoveryGenerationObserver,
 ): Promise<RecommendAllDiscoveryAnswersAiResult> {
   const operationId = input.operationId ?? globalThis.crypto.randomUUID()
   try {
@@ -666,8 +721,44 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
     const applicableQuestions = phaseQuestions.filter(
       (question) => !shouldPreserveExistingAnswer(question, input.answers[question.id]),
     )
+    const applicableById = new Map(applicableQuestions.map((question) => [question.id, question]))
+    const emittedRecommendationKeys = new Map<string, string>()
+    const emitRecommendation = (questionId: string, candidate: unknown) => {
+      const question = applicableById.get(questionId)
+      if (!question || !observer?.onRecommendation) return
+      const validated = validateRecommendedAnswer(question, candidate)
+      if (!validated.ok) return
+      const key = stableJson(validated.value)
+      if (emittedRecommendationKeys.get(questionId) === key) return
+      emittedRecommendationKeys.set(questionId, key)
+      observer.onRecommendation({ questionId, answer: validated.value })
+    }
+    const emitPartialRecommendations = (partial: unknown) => {
+      const record =
+        typeof partial === 'object' && partial !== null
+          ? (partial as { recommendations?: unknown })
+          : null
+      if (!Array.isArray(record?.recommendations)) return
+      // Items followed by another item are structurally complete; the last
+      // item may still be receiving tokens and is emitted on completion.
+      for (const candidate of record.recommendations.slice(0, -1)) {
+        if (typeof candidate !== 'object' || candidate === null) continue
+        const questionId =
+          'questionId' in candidate && typeof candidate.questionId === 'string'
+            ? candidate.questionId
+            : null
+        const answer = 'answer' in candidate ? candidate.answer : undefined
+        if (questionId && answer !== undefined) {
+          emitRecommendation(questionId, answer)
+        }
+      }
+    }
     const runtime = resolveAiRuntime(overrides)
+    const canStream = Boolean(
+      observer?.onRecommendation && (overrides?.structuredStreamGenerator || runtime.model),
+    )
     const prompt = buildRecommendAllPrompt({
+      platform: resolveContextProjectPlatform(context),
       ideaText: input.ideaText,
       sequenceQuestions: sequence,
       answers: input.answers,
@@ -703,6 +794,7 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
             recommendedQuestionIds: [],
           }
         }
+        observer?.onStage?.('recommending')
         const execution = await executeStructured({
           operationId,
           operationType: 'discovery.recommend-all-answers',
@@ -715,6 +807,16 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
           signal,
           hooks,
           generate: overrides?.structuredGenerator,
+          ...(canStream
+            ? {
+                stream: {
+                  ...(overrides?.structuredStreamGenerator
+                    ? { generate: overrides.structuredStreamGenerator }
+                    : {}),
+                  onPartial: (partial: unknown) => emitPartialRecommendations(partial),
+                },
+              }
+            : {}),
           limits: overrides?.limits,
         })
 
@@ -770,6 +872,9 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
           expectedConfirmedRevision: expectedConfirmedRevision(context),
         })
 
+        for (const questionId of recommendedQuestionIds) {
+          emitRecommendation(questionId, mergedAnswers[questionId])
+        }
         const resultPayload: RecommendAllDiscoveryAnswersResultPayload = {
           answers: mergedAnswers,
           recommendedQuestionIds,
@@ -811,27 +916,6 @@ export async function analyzeIdeaOperation(
   )
 }
 
-export async function generateFollowUpQuestionsOperation(
-  input: unknown,
-  request?: Request,
-  overrides?: AiExecutionOverrides,
-): Promise<GenerateFollowUpQuestionsAiResult> {
-  const authenticated = await authenticateAiInput(
-    input,
-    request,
-    GenerateFollowUpQuestionsAiInputSchema,
-  )
-  if (!authenticated.ok) return authenticated
-  // The batch operation is recoverable after a refresh: a browser disconnect
-  // must not cancel it. Explicit cancellation still flows through the
-  // operation-control endpoint and the persisted cancellation state.
-  return executeGenerateFollowUpQuestionsForAccount(
-    authenticated.accountId,
-    authenticated.data,
-    overrides,
-  )
-}
-
 export async function recommendDiscoveryAnswerOperation(
   input: unknown,
   request?: Request,
@@ -844,25 +928,6 @@ export async function recommendDiscoveryAnswerOperation(
   )
   if (!authenticated.ok) return authenticated
   return executeRecommendDiscoveryAnswerForAccount(
-    authenticated.accountId,
-    authenticated.data,
-    overrides,
-    request?.signal,
-  )
-}
-
-export async function recommendAllDiscoveryAnswersOperation(
-  input: unknown,
-  request?: Request,
-  overrides?: AiExecutionOverrides,
-): Promise<RecommendAllDiscoveryAnswersAiResult> {
-  const authenticated = await authenticateAiInput(
-    input,
-    request,
-    RecommendAllDiscoveryAnswersAiInputSchema,
-  )
-  if (!authenticated.ok) return authenticated
-  return executeRecommendAllDiscoveryAnswersForAccount(
     authenticated.accountId,
     authenticated.data,
     overrides,

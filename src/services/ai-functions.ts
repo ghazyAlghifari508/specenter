@@ -5,9 +5,7 @@ import { createServerFn } from '@tanstack/react-start'
 import type {
   AnalyzeIdeaAiResult,
   CancelAiOperationResult,
-  GenerateFollowUpQuestionsAiResult,
   GetAiOperationStatusResult,
-  RecommendAllDiscoveryAnswersAiResult,
   RecommendDiscoveryAnswerAiResult,
   RecommendTechStackAiResult,
   RetryTechStackCategoryAiResult,
@@ -31,16 +29,6 @@ export const analyzeIdeaAiFn = createServerFn({ method: 'POST' })
     return analyzeIdeaOperation(data, getRequest())
   })
 
-export const generateFollowUpQuestionsAiFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }): Promise<GenerateFollowUpQuestionsAiResult> => {
-    const [{ generateFollowUpQuestionsOperation }, { getRequest }] = await Promise.all([
-      import('@/server/ai/discovery-operations'),
-      import('@tanstack/react-start/server'),
-    ])
-    return generateFollowUpQuestionsOperation(data, getRequest())
-  })
-
 export const recommendDiscoveryAnswerAiFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }): Promise<RecommendDiscoveryAnswerAiResult> => {
@@ -49,16 +37,6 @@ export const recommendDiscoveryAnswerAiFn = createServerFn({ method: 'POST' })
       import('@tanstack/react-start/server'),
     ])
     return recommendDiscoveryAnswerOperation(data, getRequest())
-  })
-
-export const recommendAllDiscoveryAnswersAiFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }): Promise<RecommendAllDiscoveryAnswersAiResult> => {
-    const [{ recommendAllDiscoveryAnswersOperation }, { getRequest }] = await Promise.all([
-      import('@/server/ai/discovery-operations'),
-      import('@tanstack/react-start/server'),
-    ])
-    return recommendAllDiscoveryAnswersOperation(data, getRequest())
   })
 
 export const recommendTechStackAiFn = createServerFn({ method: 'POST' })

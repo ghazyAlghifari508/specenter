@@ -10,7 +10,7 @@ import {
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import type { StructuredGenerator } from '@/server/ai/execution'
+import type { StructuredGenerator, StructuredStreamGenerator } from '@/server/ai/execution'
 import {
   executeGenerateFollowUpQuestionsForAccount,
   executeRecommendAllDiscoveryAnswersForAccount,
@@ -78,6 +78,16 @@ function recommendationFields(question: DiscoveryQuestion, freeText?: string) {
     uncertain: answer.uncertain,
     optionalDeclined: answer.optionalDeclined,
   }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 function structuredResponse(output: unknown) {
@@ -407,6 +417,107 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         overridesWith(zeroGenerator),
       )
       expect(zero).toMatchObject({ ok: true, result: [] })
+    })
+
+    it('emits validated follow-up questions incrementally from streamed partials', async () => {
+      const seeded = await seedDiscoveryProject('follow-up-stream', [], {})
+      const basicQuestions = buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers: seeded.draft.answers,
+      })
+      const first = adaptiveQuestion('FQ-stream-one', 'short-text')
+      const second = adaptiveQuestion('FQ-stream-two', 'short-text')
+      const gate = deferred<void>()
+      const stream = vi.fn<StructuredStreamGenerator>(() => ({
+        partials: (async function* () {
+          yield { questions: [first, { id: 'FQ-incomplete' }] }
+          await gate.promise
+          yield { questions: [first, second] }
+        })(),
+        completed: Promise.resolve({
+          output: { questions: [first, second] },
+          usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
+          finishReason: 'stop',
+        }),
+      }))
+      const observed: DiscoveryQuestion[] = []
+      const stages: string[] = []
+      const pending = executeGenerateFollowUpQuestionsForAccount(
+        actor.accountId,
+        {
+          projectId: seeded.project.id,
+          ideaText: IDEA_TEXT,
+          basicQuestions,
+          answers: seeded.draft.answers,
+          expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
+        },
+        {
+          structuredStreamGenerator: stream,
+          limits: { timeoutMs: 2_000, maxOutputTokens: 1_000, maxAttempts: 1, backoffBaseMs: 0 },
+        },
+        undefined,
+        {
+          onQuestion: (question) => observed.push(question),
+          onStage: (stage) => stages.push(stage),
+        },
+      )
+
+      await vi.waitFor(() => {
+        expect(observed.map((question) => question.id)).toEqual([first.id])
+      })
+      gate.resolve()
+      const outcome = await pending
+      expect(outcome.ok).toBe(true)
+      expect(observed.map((question) => question.id)).toEqual([first.id, second.id])
+      expect(stages).toContain('reviewing')
+    })
+
+    it('emits validated bulk recommendations incrementally before the stream completes', async () => {
+      const targetOne = adaptiveQuestion('AQ-stream-one')
+      const targetTwo = adaptiveQuestion('AQ-stream-two', 'free-text')
+      const setup = await recommendAllInput('stream-recommendations', [targetOne, targetTwo])
+      const first = {
+        questionId: targetOne.id,
+        answer: recommendationFields(targetOne, 'First streamed requirement.'),
+      }
+      const second = {
+        questionId: targetTwo.id,
+        answer: recommendationFields(targetTwo, 'Second streamed requirement.'),
+      }
+      const gate = deferred<void>()
+      const stream = vi.fn<StructuredStreamGenerator>(() => ({
+        partials: (async function* () {
+          yield { recommendations: [first, { questionId: targetTwo.id, answer: {} }] }
+          await gate.promise
+          yield { recommendations: [first, second] }
+        })(),
+        completed: Promise.resolve({
+          output: { recommendations: [first, second] },
+          usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
+          finishReason: 'stop',
+        }),
+      }))
+      const observed: Array<{ questionId: string; answer: DiscoveryAnswer }> = []
+      const pending = executeRecommendAllDiscoveryAnswersForAccount(
+        actor.accountId,
+        setup.input,
+        {
+          structuredStreamGenerator: stream,
+          limits: { timeoutMs: 2_000, maxOutputTokens: 1_000, maxAttempts: 1, backoffBaseMs: 0 },
+        },
+        undefined,
+        {
+          onRecommendation: (recommendation) => observed.push(recommendation),
+        },
+      )
+
+      await vi.waitFor(() => {
+        expect(observed.map((item) => item.questionId)).toEqual([targetOne.id])
+      })
+      gate.resolve()
+      const outcome = await pending
+      expect(outcome.ok).toBe(true)
+      expect(observed.map((item) => item.questionId)).toEqual([targetOne.id, targetTwo.id])
     })
 
     it('rejects incomplete basic answers and follow-up ids that collide with basic questions', async () => {

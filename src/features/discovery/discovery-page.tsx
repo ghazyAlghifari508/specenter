@@ -15,6 +15,7 @@ import {
 } from '@/features/discovery/content/discovery-fixtures'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
+import { normalizeRecommendedAnswer } from '@/features/discovery/domain/discovery-recommendations'
 import {
   clampQuestionIndex,
   computeFollowUpSourceFingerprint,
@@ -42,7 +43,9 @@ import type { ProjectRecord } from '@/schemas/project'
 import {
   DiscoveryAnalysisError,
   type DiscoveryService,
+  type FollowUpQuestionProgressStage,
   type FollowUpQuestionsOperationState,
+  type RecommendAllDiscoveryAnswersResult,
 } from '@/services/discovery'
 import { serverDiscoveryService } from '@/services/discovery-client'
 import { serverProjectService } from '@/services/project-client'
@@ -155,17 +158,15 @@ function initializeReferenceDiscoveryDraft(project: ProjectRecord): DiscoveryDra
   }
 }
 
+/** Any provided, non-undecided answer is preserved by bulk recommendations. */
 function shouldPreserveExistingAnswer(
   question: DiscoveryQuestion,
   answer: DiscoveryAnswer | undefined,
 ): boolean {
-  if (!answer || !isAnswerProvided(question, answer)) {
+  if (!answer || answer.uncertain) {
     return false
   }
-  if (answer.provenance !== 'recommended') {
-    return true
-  }
-  return answer.recommendationConfirmed === true
+  return isAnswerProvided(question, answer)
 }
 
 function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
@@ -260,7 +261,16 @@ function DiscoveryWorkspaceSession({
   const [isPreparingQuestion, setIsPreparingQuestion] = useState(false)
   const [isRecommending, setIsRecommending] = useState(false)
   const [isRecommendingAll, setIsRecommendingAll] = useState(false)
+  const [recommendAllProgress, setRecommendAllProgress] = useState<{
+    applied: number
+    total: number
+    stage: 'recommending' | 'applying'
+  } | null>(null)
   const [recommendationError, setRecommendationError] = useState<string | null>(null)
+  const [followUpProgress, setFollowUpProgress] = useState<{
+    stage: FollowUpQuestionProgressStage
+    count: number
+  }>({ stage: 'preparing', count: 0 })
   const [followUpStatus, setFollowUpStatusState] = useState<FollowUpStatus>(() =>
     !isReference && draft.followUpGeneration ? 'generating' : 'idle',
   )
@@ -500,6 +510,7 @@ function DiscoveryWorkspaceSession({
 
   const updateAnswerInDraft = (questionId: string, nextAnswer: DiscoveryAnswer) => {
     recommendationRequestRef.current += 1
+    bulkRecommendationControllerRef.current?.abort()
     const { nextDraft, affectedQuestionIds } = buildAnswerEdit(
       draftRef.current,
       questionId,
@@ -613,7 +624,16 @@ function DiscoveryWorkspaceSession({
   const startNewFollowUpGeneration = async (baseDraft: DiscoveryDraft): Promise<void> => {
     const { token, controller } = beginFollowUpAttempt()
     setFollowUpError(null)
+    setFollowUpProgress({ stage: 'preparing', count: 0 })
     setFollowUpStatus('generating')
+    const emittedQuestionIds = new Set<string>()
+    const updateQuestionProgress = (stage: FollowUpQuestionProgressStage) => {
+      if (!mountedRef.current || token !== followUpTokenRef.current) return
+      setFollowUpProgress((previous) => ({
+        stage,
+        count: stage === 'preparing' ? 0 : previous.count,
+      }))
+    }
     const baselineQuestions = buildContextualDefaultQuestions({
       ideaText: baseDraft.ideaText,
       answers: baseDraft.answers,
@@ -656,6 +676,13 @@ function DiscoveryWorkspaceSession({
             answers: pendingDraft.answers,
             operationId,
             expectedWriteRevision: discoveryWriteRevisionRef.current,
+            onStage: updateQuestionProgress,
+            onQuestion: (question) => {
+              if (!mountedRef.current || token !== followUpTokenRef.current) return
+              if (emittedQuestionIds.has(question.id)) return
+              emittedQuestionIds.add(question.id)
+              setFollowUpProgress({ stage: 'generating', count: emittedQuestionIds.size })
+            },
           })
         : null
       if (questions === null) {
@@ -664,6 +691,7 @@ function DiscoveryWorkspaceSession({
       if (controller.signal.aborted || token !== followUpTokenRef.current) {
         return
       }
+      setFollowUpProgress({ stage: 'reviewing', count: questions.length })
       await applyFollowUpBatch(pendingDraft, questions, token)
     } catch (error) {
       if (controller.signal.aborted || token !== followUpTokenRef.current) {
@@ -685,6 +713,7 @@ function DiscoveryWorkspaceSession({
   ): Promise<void> => {
     const { token, controller } = beginFollowUpAttempt()
     setFollowUpError(null)
+    setFollowUpProgress({ stage: 'preparing', count: 0 })
     setFollowUpStatus('generating')
     try {
       if (!discoveryService.getFollowUpQuestionsOperation) {
@@ -695,6 +724,7 @@ function DiscoveryWorkspaceSession({
         return
       }
       if (state.status === 'succeeded') {
+        setFollowUpProgress({ stage: 'reviewing', count: state.questions.length })
         await applyFollowUpBatch(baseDraft, state.questions, token)
         return
       }
@@ -947,6 +977,11 @@ function DiscoveryWorkspaceSession({
       const applicableQuestions = phaseQuestions.filter(
         (question) => !shouldPreserveExistingAnswer(question, snapshot.answers[question.id]),
       )
+      const applicableById = new Map(applicableQuestions.map((question) => [question.id, question]))
+      const phaseQuestionIndexById = new Map(
+        phaseQuestions.map((question, index) => [question.id, index]),
+      )
+      const totalApplicable = applicableQuestions.length
       // Recommendation stays scoped to the active session: it always ends on
       // that session's final question and waits for the explicit Next action.
       const finalSessionIndex =
@@ -956,7 +991,7 @@ function DiscoveryWorkspaceSession({
       const finalSessionViewMode =
         phase === 'basic' || snapshot.questions.length > 0 ? 'questions' : 'review'
 
-      if (applicableQuestions.length === 0) {
+      if (totalApplicable === 0) {
         const nextDraft: DiscoveryDraft = {
           ...snapshot,
           sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
@@ -973,19 +1008,104 @@ function DiscoveryWorkspaceSession({
         return
       }
 
-      const result = discoveryService.recommendAllAnswers
-        ? await discoveryService.recommendAllAnswers({
-            projectId: project.id,
-            ideaText: snapshot.ideaText,
+      setRecommendAllProgress({ applied: 0, total: totalApplicable, stage: 'recommending' })
+      const appliedIds = new Set<string>()
+      const applyRecommendation = (questionId: string, candidate: DiscoveryAnswer) => {
+        if (recommendationRequestRef.current !== token || controller.signal.aborted) return
+        const snapshotQuestion = applicableById.get(questionId)
+        if (!snapshotQuestion) return
+        const current = draftRef.current
+        if (shouldPreserveExistingAnswer(snapshotQuestion, current.answers[questionId])) return
+        // Re-resolve the question against the latest answers so contextual
+        // options stay coherent as earlier recommendations are applied.
+        const currentBaseline = buildContextualDefaultQuestions({
+          ideaText: current.ideaText,
+          answers: current.answers,
+        })
+        const currentQuestion =
+          getPhaseQuestions({
             phase,
-            questions: allQuestions,
-            answers: snapshot.answers,
-            expectedWriteRevision: discoveryWriteRevisionRef.current,
-            signal: controller.signal,
-          })
-        : null
-      if (!result) {
-        throw new DiscoveryAnalysisError('failed', 'Recommendations are unavailable.')
+            baselineQuestions: currentBaseline,
+            followUpQuestions: current.questions,
+          }).find((question) => question.id === questionId) ?? snapshotQuestion
+        const normalized = normalizeRecommendedAnswer(currentQuestion, {
+          ...candidate,
+          questionId,
+        })
+        if (!normalized) return
+        if (appliedIds.has(questionId)) return
+        appliedIds.add(questionId)
+        const questionIndex = phaseQuestionIndexById.get(questionId) ?? current.currentQuestionIndex
+        const nextIndex = Math.min(
+          finalSessionIndex,
+          Math.max(current.currentQuestionIndex, questionIndex + 1),
+        )
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+          phase,
+          currentSection: phase === 'basic' ? 'basics' : 'details',
+          currentQuestionIndex: nextIndex,
+          viewMode: finalSessionViewMode,
+          answers: { ...current.answers, [questionId]: normalized },
+          updatedAt: new Date().toISOString(),
+        }
+        commitDraftState(nextDraft)
+        setRecommendAllProgress({
+          applied: appliedIds.size,
+          total: totalApplicable,
+          stage: 'recommending',
+        })
+      }
+
+      let result: RecommendAllDiscoveryAnswersResult | null
+      try {
+        result = discoveryService.recommendAllAnswers
+          ? await discoveryService.recommendAllAnswers({
+              projectId: project.id,
+              ideaText: snapshot.ideaText,
+              phase,
+              questions: allQuestions,
+              answers: snapshot.answers,
+              expectedWriteRevision: discoveryWriteRevisionRef.current,
+              signal: controller.signal,
+              onRecommendation: (recommendation) => {
+                applyRecommendation(recommendation.questionId, recommendation.answer)
+              },
+              onStage: (stage) => {
+                if (recommendationRequestRef.current !== token || controller.signal.aborted) return
+                setRecommendAllProgress((previous) =>
+                  previous ? { ...previous, stage } : previous,
+                )
+              },
+            })
+          : null
+        if (!result) {
+          throw new DiscoveryAnalysisError('failed', 'Recommendations are unavailable.')
+        }
+      } catch (error) {
+        if (
+          recommendationRequestRef.current === token &&
+          !controller.signal.aborted &&
+          !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
+        ) {
+          const applied = appliedIds.size
+          let partialSaved = true
+          if (applied > 0) {
+            // Preserve answers that were already validated and applied.
+            partialSaved = await persistDraft(draftRef.current)
+          }
+          if (recommendationRequestRef.current === token) {
+            setRecommendationError(
+              applied > 0
+                ? partialSaved
+                  ? `Could not recommend all answers. ${applied} of ${totalApplicable} answers were kept; try again to finish.`
+                  : `Could not save ${applied} applied recommendations. Try again to save them.`
+                : 'Could not prepare recommendations. Your answers are unchanged.',
+            )
+          }
+        }
+        return
       }
 
       if (recommendationRequestRef.current !== token || controller.signal.aborted) {
@@ -995,7 +1115,6 @@ function DiscoveryWorkspaceSession({
       if (
         current.ideaText !== snapshot.ideaText ||
         (current.phase ?? 'basic') !== phase ||
-        stableJson(current.answers) !== stableJson(snapshot.answers) ||
         stableJson(current.questions) !== stableJson(snapshot.questions)
       ) {
         return
@@ -1003,14 +1122,22 @@ function DiscoveryWorkspaceSession({
 
       const mergedAnswers = { ...current.answers }
       for (const question of applicableQuestions) {
-        const recommended = result.answers[question.id]
-        if (!recommended || recommended.provenance !== 'recommended') {
+        const finalAnswer = result.answers[question.id]
+        const normalized = finalAnswer
+          ? normalizeRecommendedAnswer(question, { ...finalAnswer, questionId: question.id })
+          : null
+        if (normalized) {
+          mergedAnswers[question.id] = normalized
           continue
         }
-        if (shouldPreserveExistingAnswer(question, current.answers[question.id])) {
-          continue
+        // A recommendation dropped by final validation must not leave an
+        // earlier streamed value behind.
+        const original = snapshot.answers[question.id]
+        if (original) {
+          mergedAnswers[question.id] = original
+        } else {
+          delete mergedAnswers[question.id]
         }
-        mergedAnswers[question.id] = recommended
       }
 
       const nextDraft: DiscoveryDraft = {
@@ -1024,6 +1151,11 @@ function DiscoveryWorkspaceSession({
         updatedAt: new Date().toISOString(),
       }
 
+      setRecommendAllProgress({
+        applied: totalApplicable,
+        total: totalApplicable,
+        stage: 'applying',
+      })
       const saved = await persistDraft(nextDraft)
       if (
         !saved ||
@@ -1032,24 +1164,18 @@ function DiscoveryWorkspaceSession({
         draftRef.current !== current
       ) {
         if (!saved && recommendationRequestRef.current === token) {
-          setRecommendationError('Could not save recommendations. Your answers are unchanged.')
+          setRecommendationError('Could not save recommendations. Your answers are not saved yet.')
         }
         return
       }
       // Session 1 stops at its final basic question and waits for the user's
       // explicit Next; follow-up generation must never start from Recommend All.
       commitDraftState(nextDraft)
-    } catch (error) {
-      if (
-        recommendationRequestRef.current === token &&
-        !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
-      ) {
-        setRecommendationError('Could not prepare recommendations. Your answers are unchanged.')
-      }
     } finally {
       if (bulkRecommendationControllerRef.current === controller) {
         bulkRecommendationControllerRef.current = null
-        if (!controller.signal.aborted) setIsRecommendingAll(false)
+        setIsRecommendingAll(false)
+        setRecommendAllProgress(null)
       }
     }
   }
@@ -1065,6 +1191,7 @@ function DiscoveryWorkspaceSession({
     recommendationRequestRef.current += 1
     setIsRecommending(false)
     setIsRecommendingAll(false)
+    setRecommendAllProgress(null)
     setRecommendationError(null)
     questionActionInFlightRef.current = true
     setIsPreparingQuestion(true)
@@ -1188,6 +1315,7 @@ function DiscoveryWorkspaceSession({
     recommendationRequestRef.current += 1
     setIsRecommending(false)
     setIsRecommendingAll(false)
+    setRecommendAllProgress(null)
     setRecommendationError(null)
     const current = draftRef.current
     const phase = current.phase ?? 'basic'
@@ -1425,11 +1553,25 @@ function DiscoveryWorkspaceSession({
   const isFollowUpGenerating = followUpStatus === 'generating'
   const isFollowUpError = followUpStatus === 'error'
   const showLoadingState = isFollowUpGenerating && showFollowUpLoading && !isReference
+  const followUpLoadingLabel =
+    followUpProgress.stage === 'generating'
+      ? 'Generating questions'
+      : followUpProgress.stage === 'reviewing'
+        ? 'Reviewing your questions'
+        : 'Preparing your questions'
+  const followUpLoadingDetail =
+    followUpProgress.stage === 'generating' && followUpProgress.count > 0
+      ? `${followUpProgress.count} ready`
+      : null
   const sectionLabel = DISCOVERY_PHASE_LABELS[phase]
   const finalActionLabel = phase === 'basic' ? 'Next' : 'Review answers'
 
   useEffect(() => {
-    recommendationRequestRef.current += 1
+    // Bulk recommendation advances the active question itself; only navigation
+    // outside an active bulk operation invalidates a pending recommendation.
+    if (!bulkRecommendationControllerRef.current) {
+      recommendationRequestRef.current += 1
+    }
   }, [activeQuestion?.id])
 
   return (
@@ -1477,7 +1619,9 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {showLoadingState ? <GenerationState label="Preparing follow-up questions" /> : null}
+      {showLoadingState ? (
+        <GenerationState label={followUpLoadingLabel} detail={followUpLoadingDetail} />
+      ) : null}
 
       {isFollowUpError && !isReference ? (
         <FollowUpErrorState
@@ -1509,6 +1653,7 @@ function DiscoveryWorkspaceSession({
           isAdvancing={saveDraftMutation.isPending || isPreparingQuestion || isFollowUpGenerating}
           isRecommending={isRecommending}
           isRecommendingAll={isRecommendingAll}
+          recommendAllProgress={recommendAllProgress}
           recommendationError={recommendationError}
           onChangeAnswer={(nextAnswer) => updateAnswerInDraft(activeQuestion.id, nextAnswer)}
           onRecommend={() => {

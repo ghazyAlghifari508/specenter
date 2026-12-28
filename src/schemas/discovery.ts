@@ -474,7 +474,7 @@ export function formatDiscoveryAnswerForReview(
   answer: DiscoveryAnswer | undefined,
 ): string {
   if (answer?.uncertain) {
-    return 'Not decided yet'
+    return 'Not sure yet'
   }
 
   if (

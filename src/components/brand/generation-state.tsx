@@ -27,11 +27,36 @@ const GENERATION_OPERATION_LABELS = {
 export interface GenerationStateProps {
   operation?: GenerationOperation
   label?: string
+  /** Optional concise, real progress detail appended after the label (for example "2 of 6"). */
+  detail?: string | null
+  /**
+   * Measurable progress from real operation events. When absent the bar stays
+   * explicitly indeterminate; when present it advances monotonically.
+   */
+  progress?: { value: number; max: number } | null
   className?: string
 }
 
-export function GenerationState({ operation, label: labelProp, className }: GenerationStateProps) {
+export function GenerationState({
+  operation,
+  label: labelProp,
+  detail = null,
+  progress = null,
+  className,
+}: GenerationStateProps) {
   const label = labelProp ?? (operation ? GENERATION_OPERATION_LABELS[operation] : 'Loading')
+  const statusText = detail ? `${label} · ${detail}` : label
+  const progressInput =
+    progress !== null &&
+    Number.isFinite(progress.max) &&
+    progress.max > 0 &&
+    Number.isFinite(progress.value)
+      ? {
+          value: Math.min(Math.max(0, Math.floor(progress.value)), Math.floor(progress.max)),
+          max: Math.floor(progress.max),
+        }
+      : null
+  const percent = progressInput ? (progressInput.value / progressInput.max) * 100 : 0
 
   return (
     <section
@@ -46,15 +71,27 @@ export function GenerationState({ operation, label: labelProp, className }: Gene
 
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium leading-5 text-foreground sm:whitespace-nowrap sm:text-sm">
-          {label}
+          {statusText}
         </p>
         <div
           role="progressbar"
           aria-label={operation ? 'Generation progress' : 'Loading progress'}
-          aria-valuetext="In progress"
+          aria-valuemin={progressInput ? 0 : undefined}
+          aria-valuemax={progressInput?.max}
+          aria-valuenow={progressInput?.value}
+          aria-valuetext={
+            progressInput ? `${progressInput.value} of ${progressInput.max}` : 'In progress'
+          }
           className="generation-progress mt-[10px] h-[3px] w-full max-w-[260px] overflow-hidden rounded-full bg-border"
         >
-          <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
+          {progressInput ? (
+            <span
+              className="generation-progress-value block h-full rounded-full bg-accent"
+              style={{ width: `${percent}%` }}
+            />
+          ) : (
+            <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
+          )}
         </div>
       </div>
     </section>

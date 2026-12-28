@@ -3,6 +3,7 @@ import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 const PLACEHOLDER_VALUES: Record<string, true> = {
   'no answer selected yet': true,
   'no answer provided yet': true,
+  'not sure yet': true,
   'not decided yet': true,
   'nothing else for now': true,
   'no additional requirements': true,

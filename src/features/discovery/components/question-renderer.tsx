@@ -21,6 +21,12 @@ export interface QuestionRendererProps {
   isAdvancing?: boolean
   isRecommending?: boolean
   isRecommendingAll?: boolean
+  /** Real progress for an in-flight bulk recommendation operation. */
+  recommendAllProgress?: {
+    applied: number
+    total: number
+    stage: 'recommending' | 'applying'
+  } | null
   /** Label for the forward action on the last question of a phase. */
   finalActionLabel?: string
   recommendationError?: string | null
@@ -43,6 +49,7 @@ export function QuestionRenderer({
   isAdvancing = false,
   isRecommending = false,
   isRecommendingAll = false,
+  recommendAllProgress = null,
   finalActionLabel,
   recommendationError = null,
   onChangeAnswer,
@@ -76,11 +83,6 @@ export function QuestionRenderer({
           <span className="text-foreground-muted">
             Question {questionIndex + 1} of {totalQuestions}
           </span>
-          {currentAnswer.uncertain ? (
-            <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-foreground-secondary">
-              Not decided yet
-            </span>
-          ) : null}
         </div>
         <div
           aria-hidden="true"
@@ -117,36 +119,69 @@ export function QuestionRenderer({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
-          disabled={isRecommendingAny}
-          onClick={onRecommend}
-        >
-          {isRecommending ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Lightbulb className="size-3.5" aria-hidden="true" />
-          )}
-          <span>{isRecommending ? 'Preparing recommendation...' : 'Recommend for me'}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
-          disabled={isRecommendingAny}
-          onClick={onRecommendAll}
-        >
-          {isRecommendingAll ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <ListChecks className="size-3.5" aria-hidden="true" />
-          )}
-          <span>{isRecommendingAll ? 'Preparing all answers...' : 'Recommend all answers'}</span>
-        </Button>
+        {recommendAllProgress ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-8 w-full max-w-[420px] flex-col justify-center"
+          >
+            <div className="flex items-center justify-between gap-3 text-[12px]">
+              <span className="font-medium text-foreground">
+                {recommendAllProgress.stage === 'applying'
+                  ? 'Applying recommendations'
+                  : `Recommending answers · ${recommendAllProgress.applied} of ${recommendAllProgress.total}`}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Answer recommendation progress"
+              aria-valuemin={0}
+              aria-valuemax={recommendAllProgress.total}
+              aria-valuenow={recommendAllProgress.applied}
+              aria-valuetext={`${recommendAllProgress.applied} of ${recommendAllProgress.total}`}
+              className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-border"
+            >
+              <span
+                className="generation-progress-value block h-full rounded-full bg-accent"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    (recommendAllProgress.applied / Math.max(1, recommendAllProgress.total)) * 100,
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
+              disabled={isRecommendingAny}
+              onClick={onRecommend}
+            >
+              {isRecommending ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Lightbulb className="size-3.5" aria-hidden="true" />
+              )}
+              <span>{isRecommending ? 'Preparing recommendation...' : 'Recommend for me'}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
+              disabled={isRecommendingAny}
+              onClick={onRecommendAll}
+            >
+              <ListChecks className="size-3.5" aria-hidden="true" />
+              <span>Recommend all answers</span>
+            </Button>
+          </>
+        )}
         {recommendationError ? (
           <span role="status" className="text-[12px] text-foreground-secondary">
             {recommendationError}

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { DiscoveryAnswer, DiscoveryCategoryKey, DiscoveryQuestion } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import { formatAnswerContextForPrompt } from './discovery-schemas'
 
 export interface AiPromptMessages {
@@ -18,7 +19,9 @@ Security and scope rules:
 - Supported question types are exactly: single-choice, multiple-choice, free-text, short-text, long-text, editable-list.
 - Question ids must match ^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$, must be unique, and must never start with "BL" or collide with existing question ids. Option ids must be lowercase kebab-case (^[a-z0-9][a-z0-9-]{0,60}$) and unique within a question.
 - Choice questions need 1-8 options. Text questions must have an empty options array and cannot use allowOther/allowAddFeature. Do not use the "illustrated" presentation when generating new questions; use "rows", "checklist", or "chips".
-- Never return placeholder, lorem ipsum, or generic "New app" content.`
+- Never return placeholder, lorem ipsum, or generic "New app" content.
+- The confirmed project platform is provided in project_data as "web" or "mobile". Treat it as authoritative. Web means a browser application (a mobile-first responsive website is still Web); mobile means a native or cross-platform mobile application. Consider platform-relevant concerns such as browser accessibility and responsive layouts for Web, or mobile operating systems, device capabilities, navigation patterns, and offline behavior for Mobile, without forcing irrelevant platform requirements into every project.
+- If the project idea wording appears to conflict with the confirmed platform, do not silently override the platform; resolve the ambiguity through Discovery instead.`
 
 function serializeProjectData(value: unknown): string {
   return `<project_data>\n${JSON.stringify(value, null, 2)}\n</project_data>`
@@ -53,10 +56,13 @@ const CATEGORY_GUIDE: ReadonlyArray<{ key: DiscoveryCategoryKey; description: st
   },
 ]
 
-export function buildAnalyzeIdeaPrompt(input: { ideaText: string }): AiPromptMessages {
+export function buildAnalyzeIdeaPrompt(input: {
+  ideaText: string
+  platform: ProjectPlatform
+}): AiPromptMessages {
   return {
     system: DISCOVERY_SYSTEM_PROMPT,
-    prompt: `${serializeProjectData({ ideaText: input.ideaText })}
+    prompt: `${serializeProjectData({ ideaText: input.ideaText, platform: input.platform })}
 
 Analyze this project idea for the initial Discovery stage.
 
@@ -71,6 +77,7 @@ Return only the JSON object matching the required schema.`,
 }
 
 export function buildFollowUpQuestionsPrompt(input: {
+  platform: ProjectPlatform
   ideaText: string
   basicQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
@@ -87,6 +94,7 @@ export function buildFollowUpQuestionsPrompt(input: {
   return {
     system: DISCOVERY_SYSTEM_PROMPT,
     prompt: `${serializeProjectData({
+      platform: input.platform,
       ideaText: input.ideaText,
       confirmedBasicAnswers: questionContext,
     })}
@@ -122,6 +130,7 @@ Do not use the "illustrated" presentation. Text questions must use "options": []
 }
 
 export function buildRecommendAnswerPrompt(input: {
+  platform: ProjectPlatform
   ideaText: string
   question: DiscoveryQuestion
   questions?: DiscoveryQuestion[]
@@ -140,6 +149,7 @@ export function buildRecommendAnswerPrompt(input: {
   return {
     system: DISCOVERY_SYSTEM_PROMPT,
     prompt: `${serializeProjectData({
+      platform: input.platform,
       ideaText: input.ideaText,
       targetQuestion: {
         id: input.question.id,
@@ -177,6 +187,7 @@ Return only the JSON object matching the required schema.`,
 }
 
 export function buildRecommendAllPrompt(input: {
+  platform: ProjectPlatform
   ideaText: string
   sequenceQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
@@ -206,7 +217,7 @@ export function buildRecommendAllPrompt(input: {
 
   return {
     system: DISCOVERY_SYSTEM_PROMPT,
-    prompt: `${serializeProjectData({ ideaText: input.ideaText, questions: questionContext })}
+    prompt: `${serializeProjectData({ platform: input.platform, ideaText: input.ideaText, questions: questionContext })}
 
 Return exactly one JSON object with key "recommendations": an array of { "questionId": "<question id>", "answer": { ... } }.
 Return exactly one recommendation for every question marked "needsRecommendation": true, and never return ids not marked needsRecommendation.

@@ -26,6 +26,7 @@ import type {
   DiscoveryService,
   FollowUpQuestionsOperationState,
   GenerateFollowUpQuestionsRequest,
+  RecommendAllDiscoveryAnswersRequest,
   RecommendAllDiscoveryAnswersResult,
 } from '@/services/discovery'
 import { createMockDiscoveryService } from './discovery-test-service'
@@ -427,7 +428,11 @@ describe('R01 Discovery two-phase lifecycle', () => {
     const projectService = createMockProjectService()
     const created = await seedProject(projectService, baseDraft())
     const pending = deferred<DiscoveryQuestion[]>()
-    const generateFollowUps = vi.fn(() => pending.promise)
+    let activeRequest: GenerateFollowUpQuestionsRequest | null = null
+    const generateFollowUps = vi.fn((request: GenerateFollowUpQuestionsRequest) => {
+      activeRequest = request
+      return pending.promise
+    })
     const discoveryService: DiscoveryService = {
       ...createMockDiscoveryService({ defaultDelayMs: 0 }),
       generateFollowUpQuestions: generateFollowUps,
@@ -445,8 +450,24 @@ describe('R01 Discovery two-phase lifecycle', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 420))
     })
-    expect(container.textContent).toContain('Preparing follow-up questions')
+    expect(container.textContent).toContain('Preparing your questions')
     expect(container.querySelector('[data-testid="shared-generation-state"]')).not.toBeNull()
+
+    await act(async () => {
+      activeRequest?.onStage?.('generating')
+      activeRequest?.onQuestion?.(makeFollowUpQuestion('FQ-one', 'One follow-up question?'))
+    })
+    expect(container.textContent).toContain('Generating questions · 1 ready')
+    expect(
+      container
+        .querySelector('[data-testid="shared-generation-state"] [role="progressbar"]')
+        ?.getAttribute('aria-valuetext'),
+    ).toBe('In progress')
+
+    await act(async () => {
+      activeRequest?.onStage?.('reviewing')
+    })
+    expect(container.textContent).toContain('Reviewing your questions')
 
     await act(async () => {
       pending.resolve([makeFollowUpQuestion('FQ-one', 'One follow-up question?')])
@@ -454,6 +475,36 @@ describe('R01 Discovery two-phase lifecycle', () => {
     await flushUi(10)
     expect(container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
     expect(container.textContent).toContain('Question 1 of 1')
+  })
+
+  it('removes the redundant Not decided yet label for an uncertain answer', async () => {
+    const projectService = createMockProjectService()
+    const question = {
+      ...makeFollowUpQuestion('FQ-uncertain', 'Is this approach clear?'),
+      allowNotSureYet: true,
+    }
+    const created = await seedProject(
+      projectService,
+      baseDraft({
+        phase: 'follow-up',
+        currentSection: 'details',
+        questions: [question],
+        answers: completedBasicAnswers(),
+      }),
+    )
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService: createMockDiscoveryService({ defaultDelayMs: 0 }),
+    })
+
+    await clickButtonContaining(container, 'Not sure yet')
+    await flushUi()
+    const notSure = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Not sure yet'),
+    )
+    expect(notSure?.getAttribute('aria-checked')).toBe('true')
+    expect(container.textContent).not.toContain('Not decided yet')
   })
 
   it('recovers a saved follow-up batch after refresh with zero additional provider requests', async () => {
@@ -928,6 +979,107 @@ describe('R01 Discovery two-phase lifecycle', () => {
         ?.textContent,
     ).toBe(newerLabel)
     expect(container.textContent).not.toContain('Discovery answers')
+  })
+
+  it('applies streamed recommendations progressively and advances to the final question', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedProject(projectService, baseDraft())
+    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const original = discoveryService.recommendAllAnswers!.bind(discoveryService)
+    const gate = deferred<void>()
+    const started = deferred<void>()
+    vi.spyOn(discoveryService, 'recommendAllAnswers').mockImplementation(async (request) => {
+      const result = await original(request)
+      request.onStage?.('recommending')
+      const first = result.answers.BL01
+      if (first) request.onRecommendation?.({ questionId: 'BL01', answer: first })
+      started.resolve()
+      await gate.promise
+      const second = result.answers.BL02
+      if (second) request.onRecommendation?.({ questionId: 'BL02', answer: second })
+      return result
+    })
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    await act(async () => {
+      await started.promise
+    })
+    await flushUi(4)
+
+    expect(container.textContent).toContain('Recommending answers · 1 of 6')
+    expect(container.textContent).toContain('Question 2 of 6')
+    expect(
+      container
+        .querySelector('[role="progressbar"][aria-label="Answer recommendation progress"]')
+        ?.getAttribute('aria-valuenow'),
+    ).toBe('1')
+
+    await act(async () => {
+      gate.resolve()
+    })
+    await flushUi(14)
+
+    expect(container.textContent).toContain('Question 6 of 6')
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(saved?.discoveryDraft?.currentQuestionIndex).toBe(5)
+    for (const questionId of ['BL01', 'BL02', 'BL03', 'BL04', 'BL05', 'BL06']) {
+      expect(saved?.discoveryDraft?.answers[questionId]?.provenance).toBe('recommended')
+    }
+  })
+
+  it('keeps successfully applied recommendations after a partial failure and lets retry resolve the rest', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedProject(projectService, baseDraft())
+    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const original = discoveryService.recommendAllAnswers!.bind(discoveryService)
+    let attempt = 0
+    const recommendAll = vi.fn(async (request: RecommendAllDiscoveryAnswersRequest) => {
+      attempt += 1
+      if (attempt === 1) {
+        const partial = await original(request)
+        const first = partial.answers.BL01
+        if (first) request.onRecommendation?.({ questionId: 'BL01', answer: first })
+        throw new Error('Provider interrupted')
+      }
+      return original(request)
+    })
+    vi.spyOn(discoveryService, 'recommendAllAnswers').mockImplementation(recommendAll)
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    await flushUi(12)
+
+    expect(container.textContent).toContain('1 of 6 answers were kept')
+    const afterFailure = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(afterFailure?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
+    expect(afterFailure?.discoveryDraft?.answers.BL02).toBeUndefined()
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    await flushUi(14)
+    expect(recommendAll).toHaveBeenCalledTimes(2)
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
+    expect(saved?.discoveryDraft?.answers.BL02?.provenance).toBe('recommended')
+    expect(saved?.discoveryDraft?.answers.BL06?.provenance).toBe('recommended')
+    expect(saved?.discoveryDraft?.currentQuestionIndex).toBe(5)
   })
 
   it('handles save errors, offline interruption, Save & exit persistence and missing projects', async () => {
