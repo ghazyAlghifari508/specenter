@@ -11,7 +11,11 @@ import {
 import { resolveCommittedArtifactRevision } from '@/features/generation/domain/generation-conversation'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import type { ProjectRecord } from '@/schemas/project'
-import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
+import type {
+  GenerateInitialPrdRequest,
+  PrdGenerationOutcome,
+  PrdGenerationService,
+} from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { createMockDesignGenerationService } from '@/services/mock/design-generation'
@@ -192,7 +196,12 @@ describe('generation conversation events', () => {
     const generationGate = new Promise<void>((resolve) => {
       releaseGeneration = resolve
     })
-    const generateInitialPrd = vi.fn(async (request) => {
+    let reportExecution: () => void = () => undefined
+    const generateInitialPrd = vi.fn(async (request: GenerateInitialPrdRequest) => {
+      // The production client reports the server operation the same way.
+      request.onServerOperation?.({ id: 'server_operation', waiting: true })
+      reportExecution = () =>
+        request.onServerOperation?.({ id: 'server_operation', waiting: false })
       await generationGate
       return baseService.generateInitialPrd({ ...request, delayMs: 0 })
     })
@@ -229,6 +238,9 @@ describe('generation conversation events', () => {
       expect(assistant.generation.artifactRevision).toBeUndefined()
       assistantId = assistant.id
     })
+    // A queued request is not described as writing yet.
+    expect(getGenerationOperations(PROJECT_ID).prd?.status).toBe('preparing')
+    reportExecution()
 
     await vi.waitFor(async () => {
       const saved = await projectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })

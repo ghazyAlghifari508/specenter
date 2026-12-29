@@ -92,6 +92,7 @@ export function createServerTaskGenerationService(): TaskGenerationService {
         state = await waitForDurableOperation({
           operationId: started.operationId,
           signal: request.signal,
+          onServerOperation: request.onServerOperation,
           onPending: (operation) => {
             const provisional = operation.progress?.build
             if (!provisional) return

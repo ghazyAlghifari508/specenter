@@ -1,5 +1,6 @@
 import type { AiOperationPublicRecord } from '@/schemas/ai'
 import { getAiOperationStatusFn } from './ai-functions'
+import type { ServerOperationListener } from './prd-generation'
 
 /**
  * Client-side coordination for durable Spec/AC generation.
@@ -11,6 +12,12 @@ import { getAiOperationStatusFn } from './ai-functions'
  */
 
 export const DURABLE_GENERATION_POLL_INTERVAL_MS = 1_500
+/**
+ * Spec and Acceptance Criteria stream readable text, so their previews are read
+ * close to the worker's write cadence. Snapshots of the other targets change in
+ * whole screens or tasks and keep the slower interval.
+ */
+export const DOCUMENT_GENERATION_POLL_INTERVAL_MS = 500
 export const DURABLE_GENERATION_MAX_POLL_ERRORS = 4
 
 export type DurableOperationState =
@@ -23,6 +30,7 @@ export interface WaitForDurableOperationOptions {
   signal?: AbortSignal
   intervalMs?: number
   onPending?: (operation: AiOperationPublicRecord) => void
+  onServerOperation?: ServerOperationListener
 }
 
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
@@ -63,6 +71,9 @@ export async function waitForDurableOperation(
 ): Promise<DurableOperationState> {
   const interval = options.intervalMs ?? DURABLE_GENERATION_POLL_INTERVAL_MS
   let consecutiveErrors = 0
+  // Reported before the abort check: a generation stopped while it was being
+  // registered still has to be cancelled on the server.
+  options.onServerOperation?.({ id: options.operationId, waiting: true })
   for (;;) {
     if (options.signal?.aborted) throw new DurableGenerationAbortedError()
     let operation: AiOperationPublicRecord | null = null
@@ -87,6 +98,7 @@ export async function waitForDurableOperation(
       if (operation.status === 'failed' || operation.status === 'cancelled') {
         return { kind: 'failed', operation }
       }
+      options.onServerOperation?.({ id: operation.id, waiting: operation.status === 'queued' })
       options.onPending?.(operation)
     }
     // Bounded exponential backoff after transient status failures; a single

@@ -7,7 +7,11 @@ import {
   type PrdGenerationResult,
   type PrdGenerationService,
 } from './prd-generation'
-import { DurableGenerationAbortedError, waitForDurableOperation } from './workspace-generation'
+import {
+  DOCUMENT_GENERATION_POLL_INTERVAL_MS,
+  DurableGenerationAbortedError,
+  waitForDurableOperation,
+} from './workspace-generation'
 
 function specGenerationError(operation: AiOperationPublicRecord): PrdGenerationError {
   const code = operation.errorCode
@@ -52,14 +56,17 @@ export function createServerSpecGenerationService(): PrdGenerationService {
         const code = started.reason === 'cancelled' ? 'cancelled' : 'failed'
         throw new PrdGenerationError(code, started.message)
       }
+      const reportDraft = (operation: AiOperationPublicRecord) => {
+        if (operation.progress?.prd) request.onProvisional?.(operation.progress.prd)
+      }
       let state
       try {
         state = await waitForDurableOperation({
           operationId: started.operationId,
           signal: request.signal,
-          onPending: (operation) => {
-            if (operation.progress?.prd) request.onProvisional?.(operation.progress.prd)
-          },
+          intervalMs: DOCUMENT_GENERATION_POLL_INTERVAL_MS,
+          onPending: reportDraft,
+          onServerOperation: request.onServerOperation,
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {
@@ -75,9 +82,10 @@ export function createServerSpecGenerationService(): PrdGenerationService {
             )
       }
       if (state.kind === 'failed') {
+        // The terminal record can hold content no earlier poll has seen.
+        reportDraft(state.operation)
         throw specGenerationError(state.operation)
       }
-      if (state.operation.progress?.prd) request.onProvisional?.(state.operation.progress.prd)
       return {
         mode: 'durable',
         operationId: started.operationId,

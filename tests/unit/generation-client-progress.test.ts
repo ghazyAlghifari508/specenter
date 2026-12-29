@@ -286,4 +286,41 @@ describe('durable generation clients forward validated progress', () => {
       target: 'tasks',
     })
   })
+
+  it('reports the server operation from registration on and the draft of a failed record', async () => {
+    const onProgress = vi.fn()
+    const onServerOperation = vi.fn()
+    aiFns.startAcGenerationFn.mockResolvedValue({ ok: true, operationId: OP_ID })
+    aiFns.getAiOperationStatusFn
+      .mockResolvedValueOnce({
+        ok: true,
+        operation: operationRecord('ac.generate-criteria', 'running'),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        operation: {
+          ...operationRecord('ac.generate-criteria', 'running', { ac: acProvisional }),
+          status: 'failed',
+          errorCode: 'provider',
+        },
+      })
+    const outcome = createServerAcGenerationService()
+      .generateAcceptanceCriteria({
+        operationId: OP_ID,
+        project,
+        document: prdDocument,
+        onProgress,
+        onServerOperation,
+      })
+      .catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onServerOperation.mock.calls).toEqual([
+      [{ id: OP_ID, waiting: true }],
+      [{ id: OP_ID, waiting: false }],
+    ])
+    expect(onProgress).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await outcome).toBeInstanceOf(Error)
+    expect(onProgress).toHaveBeenCalledWith(acProvisional)
+  })
 })

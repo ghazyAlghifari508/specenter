@@ -26,6 +26,16 @@ export class PrdGenerationError extends Error {
   }
 }
 
+/**
+ * Reports the durable server operation behind a generation as soon as it is
+ * registered, so it can be cancelled while it is still running.
+ */
+export type ServerOperationListener = (operation: {
+  id: string
+  /** Registered or queued: no worker is executing it yet. */
+  waiting: boolean
+}) => void
+
 export interface GenerateInitialPrdRequest {
   project: ProjectRecord
   canvasState: ProjectFeatureCanvasState
@@ -42,6 +52,7 @@ export interface GenerateInitialPrdRequest {
    * read-only preview and never a committed artifact.
    */
   onProvisional?: (provisional: SpecProvisionalDocument) => void
+  onServerOperation?: ServerOperationListener
 }
 
 /**

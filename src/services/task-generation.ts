@@ -2,7 +2,7 @@ import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskGenerationResult } from '@/schemas/task'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
-import type { DurableGenerationHandle } from './prd-generation'
+import type { DurableGenerationHandle, ServerOperationListener } from './prd-generation'
 
 export type TaskGenerationOutcome = 'ready' | 'failed' | 'offline' | 'insufficient-usage'
 
@@ -51,6 +51,7 @@ export interface TaskGenerationRequest {
   signal?: AbortSignal
   simulateOutcome?: TaskGenerationOutcome
   onProgress?: (progress: TaskGenerationProgress) => void
+  onServerOperation?: ServerOperationListener
 }
 
 export interface TaskGenerationService {

@@ -3,7 +3,7 @@ import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import type { DurableGenerationHandle } from './prd-generation'
+import type { DurableGenerationHandle, ServerOperationListener } from './prd-generation'
 
 export type DesignGenerationErrorCode =
   | 'cancelled'
@@ -40,6 +40,7 @@ export interface GenerateDesignRequest {
   signal?: AbortSignal
   delayMs?: number
   onProgress?: (progress: DesignGenerationProgress) => void
+  onServerOperation?: ServerOperationListener
 }
 
 /**

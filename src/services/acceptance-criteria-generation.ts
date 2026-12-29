@@ -1,6 +1,6 @@
 import type { AcceptanceCriteriaGenerationResult, PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import type { DurableGenerationHandle } from './prd-generation'
+import type { DurableGenerationHandle, ServerOperationListener } from './prd-generation'
 
 export type AcGenerationOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'offline'
 
@@ -30,6 +30,7 @@ export interface GenerateAcceptanceCriteriaRequest {
   simulateOutcome?: AcGenerationOutcome
   /** Progressive slices of the real generated result, when available. */
   onProgress?: (partialResult: AcceptanceCriteriaGenerationResult) => void
+  onServerOperation?: ServerOperationListener
 }
 
 export type AcGenerationServiceResult =

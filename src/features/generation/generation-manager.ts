@@ -64,6 +64,7 @@ import type {
   PrdGenerationOutcome,
   PrdGenerationResult,
   PrdGenerationService,
+  ServerOperationListener,
 } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
@@ -76,7 +77,10 @@ import {
   recoverSpecGenerationFn,
 } from '@/services/ai-functions'
 import type { AiOperationPublicRecord } from '@/schemas/ai'
-import { waitForDurableOperation } from '@/services/workspace-generation'
+import {
+  DOCUMENT_GENERATION_POLL_INTERVAL_MS,
+  waitForDurableOperation,
+} from '@/services/workspace-generation'
 import { serverProjectService } from '@/services/project-client'
 import { serverSpecGenerationService } from '@/services/spec-generation-client'
 import { serverAcGenerationService } from '@/services/ac-generation-client'
@@ -139,42 +143,6 @@ function progressFromOperation(operation: AiOperationPublicRecord): GenerationPr
   return mapped.prd || mapped.ac || mapped.design || mapped.tasks ? mapped : null
 }
 
-/**
- * Honest Design pipeline steps: the manifest is planned first, then screens are
- * generated one at a time (bounded concurrency), then the artifact is saved.
- */
-function designPipelineSteps(
-  phase: GenerationPhase,
-  completedScreens: number,
-  totalScreens: number,
-): ProjectAssistantExecutionStep[] {
-  const total = Math.max(1, totalScreens)
-  const completed = Math.max(0, Math.min(completedScreens, total))
-  const screenLabel =
-    phase === 'complete'
-      ? `Generated ${total} ${total === 1 ? 'screen' : 'screens'}`
-      : completed >= total
-        ? `Validated ${total} ${total === 1 ? 'screen' : 'screens'}`
-        : `Generating screen ${completed + 1} of ${total}`
-  return [
-    { label: 'Preparing request', state: phase === 'preparing' ? 'active' : 'complete' },
-    { label: 'Planning screens', state: phase === 'preparing' ? 'pending' : 'complete' },
-    {
-      label: screenLabel,
-      state:
-        phase === 'generating'
-          ? 'active'
-          : phase === 'saving' || phase === 'complete'
-            ? 'complete'
-            : 'pending',
-    },
-    {
-      label: 'Saving design',
-      state: phase === 'saving' ? 'active' : phase === 'complete' ? 'complete' : 'pending',
-    },
-  ]
-}
-
 const DESIGN_STEPS_THROTTLE = new Map<string, { signature: string; at: number }>()
 
 export interface GenerationTargetOperation {
@@ -225,25 +193,45 @@ export interface ResolvedGenerationProjectConfig extends GenerationProjectConfig
 
 type GenerationReporter = (progress: GenerationProgress) => void
 
+type GenerationExecutor = (
+  operationId: string,
+  signal: AbortSignal,
+  reportProgress: GenerationReporter,
+  onServerOperation: ServerOperationListener,
+) => Promise<unknown>
+
+/** State a new attempt inherits from the attempt it replaces. */
+export interface GenerationContinuation {
+  conversationId: string
+  /** Previous draft, readable until the new attempt delivers its own content. */
+  progress?: GenerationProgress
+}
+
+type GenerationRestart = (continuation: GenerationContinuation) => StartGenerationResult
+
+interface GenerationExecution {
+  serverOperationId?: string
+  cancelRequested: boolean
+  serverCancelSent: boolean
+}
+
 interface InternalOperation {
   snapshot: GenerationTargetOperation
   controller?: AbortController
   pendingResult?: unknown
-  retry?: (
-    operationId: string,
-    signal: AbortSignal,
-    reportProgress: GenerationReporter,
-  ) => Promise<unknown>
+  retry?: GenerationExecutor
   saveResult?: (result: unknown, operationId: string) => Promise<ProjectRecord>
   /** Starts a fresh generation after a terminal durable failure. */
-  restart?: () => StartGenerationResult
+  restart?: GenerationRestart
+  /** Identity of the request/response pair; shared by every attempt. */
+  conversationId: string
+  /** Bookkeeping of the current attempt, isolated from earlier ones. */
+  execution?: GenerationExecution
   conversationContext?: GenerationConversationContext
   startConversation?: GenerationConversationStart
   completedAssistant?: boolean
   /** Durable server operation id, set once the server owns the operation. */
   serverOperationId?: string
-  /** The durable operation is queued, waiting for a worker (not yet executing). */
-  waitingForWorker?: boolean
 }
 
 function isDurableHandle(value: unknown): value is DurableGenerationHandle {
@@ -437,7 +425,7 @@ function recoverInterruptedOperations(projectId: string): void {
         startedAt,
         updatedAt: nowIso(),
       }
-      state.internals[target] = { snapshot }
+      state.internals[target] = { snapshot, conversationId: operationId }
     }
     state.operations = buildOperationsSnapshot(state)
     emit(projectId)
@@ -559,8 +547,41 @@ interface GenerationConversationEvent {
   generation: ProjectAssistantGenerationMetadata
 }
 
-function generationAssistantMessageId(operationId: string): string {
-  return `gen_${operationId}_assistant`
+const ASSISTANT_MESSAGE_ID = /^gen_(.+)_assistant$/
+
+function generationAssistantMessageId(conversationId: string): string {
+  return `gen_${conversationId}_assistant`
+}
+
+/**
+ * Conversation identity of the newest unfinished response for a target. The
+ * artifact is not committed when an operation is recovered, so that response
+ * belongs to the recovered operation and is continued instead of duplicated.
+ */
+function findUnfinishedConversationId(
+  project: ProjectRecord,
+  target: GenerationTarget,
+): string | null {
+  let newest: { id: string; createdAt: string } | null = null
+  for (const conversation of project.projectAssistantState?.conversations ?? []) {
+    for (const message of conversation.messages) {
+      const generation = message.generation
+      if (generation?.kind !== 'completion' || generation.target !== target) continue
+      if (generation.status === undefined || generation.status === 'complete') continue
+      const id = ASSISTANT_MESSAGE_ID.exec(message.id)?.[1]
+      if (id && (!newest || message.createdAt >= newest.createdAt)) {
+        newest = { id, createdAt: message.createdAt }
+      }
+    }
+  }
+  return newest?.id ?? null
+}
+
+const GENERATION_CONTEXT_LABEL: Record<GenerationTarget, string> = {
+  prd: 'Reading project scope',
+  ac: 'Reading the specification',
+  design: 'Reading specification and criteria',
+  tasks: 'Reading specification and criteria',
 }
 
 const GENERATION_WRITE_LABEL: Record<GenerationTarget, string> = {
@@ -568,6 +589,16 @@ const GENERATION_WRITE_LABEL: Record<GenerationTarget, string> = {
   ac: 'Writing acceptance criteria',
   design: 'Designing screens',
   tasks: 'Planning build tasks',
+}
+
+const GENERATION_WRITE_KIND: Record<
+  GenerationTarget,
+  NonNullable<ProjectAssistantExecutionStep['kind']>
+> = {
+  prd: 'write',
+  ac: 'write',
+  design: 'design',
+  tasks: 'plan',
 }
 
 const GENERATION_SAVE_LABEL: Record<GenerationTarget, string> = {
@@ -578,46 +609,73 @@ const GENERATION_SAVE_LABEL: Record<GenerationTarget, string> = {
 }
 
 type GenerationPhase = 'preparing' | 'generating' | 'saving' | 'complete'
+type GenerationInterruption = 'error' | 'cancelled'
+
+function screenStepLabel(phase: GenerationPhase, completedScreens: number, totalScreens: number) {
+  const total = Math.max(1, totalScreens)
+  const completed = Math.max(0, Math.min(completedScreens, total))
+  const noun = total === 1 ? 'screen' : 'screens'
+  if (phase === 'complete') return `Generated ${total} ${noun}`
+  return completed >= total
+    ? `Validated ${total} ${noun}`
+    : `Generating screen ${completed + 1} of ${total}`
+}
 
 /**
  * Steps mirror real operation state. They are never simulated reasoning: each
- * label corresponds to a lifecycle phase the durable operation actually
- * reports.
+ * step corresponds to a lifecycle phase the operation has actually reached, and
+ * phases that have not started are not announced. Ids are stable for the whole
+ * operation while labels may gain detail.
  */
 export function generationSteps(
   target: GenerationTarget,
   phase: GenerationPhase,
-  failed = false,
+  options: {
+    interruption?: GenerationInterruption
+    /** Validated screen counts, known once the Design manifest was planned. */
+    screens?: Pick<DesignProvisionalDocument, 'completedScreens' | 'totalScreens'>
+  } = {},
 ): ProjectAssistantExecutionStep[] {
-  const order: Array<{ key: Exclude<GenerationPhase, 'complete'>; label: string }> = [
-    { key: 'preparing', label: 'Preparing request' },
-    { key: 'generating', label: GENERATION_WRITE_LABEL[target] },
-    { key: 'saving', label: GENERATION_SAVE_LABEL[target] },
+  const { interruption, screens } = options
+  const order: Array<Omit<ProjectAssistantExecutionStep, 'state'> & { phase: GenerationPhase }> = [
+    {
+      phase: 'preparing',
+      id: 'context',
+      kind: 'context',
+      label: GENERATION_CONTEXT_LABEL[target],
+    },
+    ...(screens
+      ? [{ phase: 'preparing', id: 'plan', kind: 'plan', label: 'Planning screens' } as const]
+      : []),
+    {
+      phase: 'generating',
+      id: 'write',
+      kind: GENERATION_WRITE_KIND[target],
+      label: screens
+        ? screenStepLabel(phase, screens.completedScreens, screens.totalScreens)
+        : GENERATION_WRITE_LABEL[target],
+    },
+    { phase: 'saving', id: 'save', kind: 'save', label: GENERATION_SAVE_LABEL[target] },
   ]
-  if (phase === 'complete') {
-    return order.map((step) => ({ label: step.label, state: 'complete' }))
-  }
-  const activeIndex = order.findIndex((step) => step.key === phase)
-  return order.map((step, index) => ({
-    label: step.label,
-    state:
-      index < activeIndex
-        ? 'complete'
-        : index === activeIndex
-          ? failed
-            ? 'error'
-            : 'active'
-          : 'pending',
-  }))
+  const phases: GenerationPhase[] = ['preparing', 'generating', 'saving', 'complete']
+  const reached = phases.indexOf(phase)
+  return order
+    .filter((step) => phases.indexOf(step.phase) <= reached)
+    .map(({ phase: stepPhase, ...step }) => ({
+      ...step,
+      state: stepPhase === phase ? (interruption ?? 'active') : 'complete',
+    }))
 }
 
 /**
  * Assistant streamed text is persisted from the provider-authored provisional
  * summary. Writes are coalesced so a token stream never becomes a database
- * write per token.
+ * write per token; the newest text is always remembered so the next event or
+ * phase change publishes it.
  */
-const ASSISTANT_TEXT_THROTTLE = new Map<string, { text: string; at: number }>()
+const ASSISTANT_TEXT_THROTTLE = new Map<string, { text: string; published: string; at: number }>()
 const ASSISTANT_TEXT_MIN_INTERVAL_MS = 1_200
+const GENERATION_STOPPED_MESSAGE = 'Generation stopped.'
 
 function lastAssistantText(projectId: string, operationId: string): string {
   return ASSISTANT_TEXT_THROTTLE.get(`${projectId}:${operationId}`)?.text ?? ''
@@ -767,6 +825,7 @@ function appendAssistantEvents(
 }
 
 function buildStartConversationEvents(
+  conversationId: string,
   operationId: string,
   target: GenerationTarget,
   projectId: string,
@@ -776,13 +835,13 @@ function buildStartConversationEvents(
   const revision = sourceRevision ? { sourceRevision } : {}
   return [
     {
-      id: `gen_${operationId}_request`,
+      id: `gen_${conversationId}_request`,
       role: 'user',
       content: start.instruction,
       generation: { kind: 'request', operationId, target, ...revision },
     },
     {
-      id: generationAssistantMessageId(operationId),
+      id: generationAssistantMessageId(conversationId),
       role: 'assistant',
       content: start.preparation,
       generation: {
@@ -798,78 +857,55 @@ function buildStartConversationEvents(
   ]
 }
 
-function buildAssistantProgressEvent(args: {
-  operationId: string
-  target: GenerationTarget
-  projectId: string
-  sourceRevision: string | undefined
-  content: string
-  status: 'thinking' | 'streaming'
-  phase: GenerationPhase
-  steps?: ProjectAssistantExecutionStep[]
-}): GenerationConversationEvent {
+/** Builds the current state of the operation's single evolving response. */
+function buildResponseEvent(
+  internal: InternalOperation,
+  args: {
+    content: string
+    status: 'thinking' | 'streaming' | 'error' | 'cancelled'
+    phase: Exclude<GenerationPhase, 'complete'>
+  },
+): GenerationConversationEvent {
+  const { operationId, target, projectId, sourceRevision, progress } = internal.snapshot
   return {
-    id: generationAssistantMessageId(args.operationId),
+    id: generationAssistantMessageId(internal.conversationId),
     role: 'assistant',
     content: args.content,
     generation: {
       kind: 'completion',
-      operationId: args.operationId,
-      target: args.target,
-      projectId: args.projectId,
+      operationId,
+      target,
+      projectId,
       status: args.status,
-      steps: args.steps ?? generationSteps(args.target, args.phase),
-      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
+      steps: generationSteps(target, args.phase, {
+        screens: progress?.design?.provisional,
+        ...(args.status === 'error' || args.status === 'cancelled'
+          ? { interruption: args.status }
+          : {}),
+      }),
+      ...(sourceRevision ? { sourceRevision } : {}),
     },
   }
 }
 
-function buildAssistantFailureEvent(args: {
-  operationId: string
-  target: GenerationTarget
-  projectId: string
-  sourceRevision: string | undefined
-  content: string
-  phase: Exclude<GenerationPhase, 'complete'>
-}): GenerationConversationEvent {
+function buildCompletionConversationEvent(
+  internal: InternalOperation,
+  args: { content: string; artifactRevision: string },
+): GenerationConversationEvent {
+  const { operationId, target, projectId, sourceRevision, progress } = internal.snapshot
   return {
-    id: generationAssistantMessageId(args.operationId),
+    id: generationAssistantMessageId(internal.conversationId),
     role: 'assistant',
     content: args.content,
     generation: {
       kind: 'completion',
-      operationId: args.operationId,
-      target: args.target,
-      projectId: args.projectId,
-      status: 'error',
-      steps: generationSteps(args.target, args.phase, true),
-      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
-    },
-  }
-}
-
-function buildCompletionConversationEvent(args: {
-  operationId: string
-  target: GenerationTarget
-  projectId: string
-  sourceRevision: string | undefined
-  content: string
-  artifactRevision: string
-  steps?: ProjectAssistantExecutionStep[]
-}): GenerationConversationEvent {
-  return {
-    id: generationAssistantMessageId(args.operationId),
-    role: 'assistant',
-    content: args.content,
-    generation: {
-      kind: 'completion',
-      operationId: args.operationId,
-      target: args.target,
-      projectId: args.projectId,
+      operationId,
+      target,
+      projectId,
       status: 'complete',
       artifactRevision: args.artifactRevision,
-      steps: args.steps ?? generationSteps(args.target, 'complete'),
-      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
+      steps: generationSteps(target, 'complete', { screens: progress?.design?.provisional }),
+      ...(sourceRevision ? { sourceRevision } : {}),
     },
   }
 }
@@ -899,6 +935,28 @@ function errorCode(error: unknown): unknown {
   return undefined
 }
 
+function phaseOf(internal: InternalOperation): Exclude<GenerationPhase, 'complete'> {
+  const { status } = internal.snapshot
+  return status === 'saving' || status === 'preparing' ? status : 'generating'
+}
+
+function publishActivePhase(
+  config: ResolvedGenerationProjectConfig,
+  internal: InternalOperation,
+): void {
+  if (!internal.startConversation) return
+  const { projectId, operationId } = internal.snapshot
+  const text = lastAssistantText(projectId, operationId)
+  const phase = phaseOf(internal)
+  void appendAssistantEvents(config, [
+    buildResponseEvent(internal, {
+      content: text,
+      status: phase === 'preparing' ? 'thinking' : 'streaming',
+      phase,
+    }),
+  ])
+}
+
 /**
  * Applies a progress snapshot to the live operation and, for Spec, publishes
  * the provider-authored summary into the single evolving assistant message.
@@ -910,10 +968,13 @@ function applyProgress(
   progress: GenerationProgress,
 ): void {
   const config = CONFIGS.get(projectId)
-  const state = getState(projectId)
-  const current = state.internals[target]
+  const current = getState(projectId).internals[target]
   if (!config || !current || current.snapshot.operationId !== operationId) return
-  updateOperation(projectId, target, { progress })
+  // Polling repeats the last snapshot while the provider is quiet. Subscribers
+  // are only notified when the received content actually changed.
+  if (JSON.stringify(current.snapshot.progress) !== JSON.stringify(progress)) {
+    updateOperation(projectId, target, { progress })
+  }
   const designProvisional = progress.design?.provisional
   if (designProvisional) {
     const key = `${projectId}:${operationId}:design-steps`
@@ -923,19 +984,10 @@ function applyProgress(
     if (previous?.signature !== signature && (!previous || now - previous.at >= 1200)) {
       DESIGN_STEPS_THROTTLE.set(key, { signature, at: now })
       void appendAssistantEvents(config, [
-        buildAssistantProgressEvent({
-          operationId,
-          target,
-          projectId,
-          sourceRevision: current.snapshot.sourceRevision,
+        buildResponseEvent(current, {
           content: lastAssistantText(projectId, operationId),
           status: 'streaming',
           phase: 'generating',
-          steps: designPipelineSteps(
-            'generating',
-            designProvisional.completedScreens,
-            designProvisional.totalScreens,
-          ),
         }),
       ])
     }
@@ -945,21 +997,26 @@ function applyProgress(
   if (!summary) return
   const key = `${projectId}:${operationId}`
   const previous = ASSISTANT_TEXT_THROTTLE.get(key)
-  if (previous?.text === summary) return
+  if (previous?.published === summary) return
   const now = Date.now()
-  if (previous && now - previous.at < ASSISTANT_TEXT_MIN_INTERVAL_MS) return
-  ASSISTANT_TEXT_THROTTLE.set(key, { text: summary, at: now })
+  if (previous && now - previous.at < ASSISTANT_TEXT_MIN_INTERVAL_MS) {
+    ASSISTANT_TEXT_THROTTLE.set(key, { ...previous, text: summary })
+    return
+  }
+  ASSISTANT_TEXT_THROTTLE.set(key, { text: summary, published: summary, at: now })
   void appendAssistantEvents(config, [
-    buildAssistantProgressEvent({
-      operationId,
-      target,
-      projectId,
-      sourceRevision: current.snapshot.sourceRevision,
-      content: summary,
-      status: 'streaming',
-      phase: 'generating',
-    }),
+    buildResponseEvent(current, { content: summary, status: 'streaming', phase: 'generating' }),
   ])
+}
+
+function requestServerCancellation(execution: GenerationExecution): void {
+  if (!execution.serverOperationId || execution.serverCancelSent) return
+  execution.serverCancelSent = true
+  // Explicit user cancellation of durable work; a mere navigation abort never
+  // reaches this path.
+  void cancelAiOperationFn({ data: { operationId: execution.serverOperationId } }).catch(
+    () => undefined,
+  )
 }
 
 async function executeOperation(
@@ -975,12 +1032,19 @@ async function executeOperation(
 
   const controller = new AbortController()
   internal.controller = controller
+  const execution: GenerationExecution = {
+    ...(internal.serverOperationId ? { serverOperationId: internal.serverOperationId } : {}),
+    cancelRequested: false,
+    serverCancelSent: false,
+  }
+  internal.execution = execution
 
-  // Start conversation is idempotent per operation id.
+  // Start conversation is idempotent per conversation id.
   if (internal.startConversation) {
     void appendAssistantEvents(
       config,
       buildStartConversationEvents(
+        internal.conversationId,
         operationId,
         target,
         config.projectId,
@@ -990,96 +1054,74 @@ async function executeOperation(
     )
   }
 
+  const isCurrent = () =>
+    !controller.signal.aborted &&
+    state.internals[target] === internal &&
+    internal.execution === execution
+
+  /** Moves between the queued and executing phases, publishing real changes. */
+  const setPhase = (status: 'preparing' | 'generating') => {
+    if (!isCurrent() || internal.snapshot.status === status) return
+    updateOperation(projectId, target, { status })
+    publishActivePhase(config, internal)
+  }
+
+  const onServerOperation: ServerOperationListener = ({ id, waiting }) => {
+    execution.serverOperationId = id
+    if (execution.cancelRequested) {
+      // Stopped while the server was still registering the operation.
+      requestServerCancellation(execution)
+    }
+    if (internal.execution === execution) internal.serverOperationId = id
+    setPhase(waiting ? 'preparing' : 'generating')
+  }
+
   const reportProgress = (progress: GenerationProgress) => {
-    if (controller.signal.aborted) return
+    if (!isCurrent()) return
+    setPhase('generating')
     applyProgress(projectId, target, operationId, progress)
   }
 
-  const currentPhase = (): Exclude<GenerationPhase, 'complete'> => {
-    const status = state.internals[target]?.snapshot.status
-    if (status === 'saving') return 'saving'
-    if (status === 'preparing') return 'preparing'
-    return 'generating'
-  }
-
-  const publishFailure = (message: string, phase = currentPhase()) => {
+  const publishInterruption = (
+    message: string,
+    status: 'error' | 'cancelled',
+    phase = phaseOf(internal),
+  ) => {
     clearAssistantText(projectId, operationId)
     if (!internal.startConversation) return
     void appendAssistantEvents(config, [
-      buildAssistantFailureEvent({
-        operationId,
-        target,
-        projectId,
-        sourceRevision: internal.snapshot.sourceRevision,
-        content: message,
-        phase,
-      }),
+      buildResponseEvent(internal, { content: message, status, phase }),
     ])
   }
 
   try {
     updateOperation(projectId, target, {
-      status: internal.waitingForWorker ? 'preparing' : 'generating',
+      status: 'preparing',
       error: undefined,
       failureKind: undefined,
       canUpgrade: undefined,
-      progress: internal.snapshot.progress,
     })
-    if (internal.startConversation && !internal.waitingForWorker) {
-      void appendAssistantEvents(config, [
-        buildAssistantProgressEvent({
-          operationId,
-          target,
-          projectId,
-          sourceRevision: internal.snapshot.sourceRevision,
-          content: lastAssistantText(projectId, operationId),
-          status: 'streaming',
-          phase: 'generating',
-        }),
-      ])
-    }
 
     let result: unknown
     if (internal.pendingResult !== undefined) {
       result = internal.pendingResult
     } else {
       if (!internal.retry) throw new Error('Generation request is unavailable.')
-      result = await internal.retry(operationId, controller.signal, reportProgress)
+      result = await internal.retry(
+        operationId,
+        controller.signal,
+        reportProgress,
+        onServerOperation,
+      )
     }
     if (isDurableHandle(result)) {
       internal.serverOperationId = result.operationId
     }
 
-    if (controller.signal.aborted) {
-      return
-    }
-    const current = state.internals[target]
-    if (!current || current.snapshot.operationId !== operationId) return
+    if (!isCurrent()) return
 
     updateOperation(projectId, target, { status: 'saving' })
-    if (internal.startConversation) {
-      const designProvisional = internal.snapshot.progress?.design?.provisional
-      void appendAssistantEvents(config, [
-        buildAssistantProgressEvent({
-          operationId,
-          target,
-          projectId,
-          sourceRevision: internal.snapshot.sourceRevision,
-          content: lastAssistantText(projectId, operationId),
-          status: 'streaming',
-          phase: 'saving',
-          ...(designProvisional
-            ? {
-                steps: designPipelineSteps(
-                  'saving',
-                  designProvisional.completedScreens,
-                  designProvisional.totalScreens,
-                ),
-              }
-            : {}),
-        }),
-      ])
-    }
+    publishActivePhase(config, internal)
     if (!internal.saveResult) throw new Error('Generation could not be saved.')
 
     let committedProject: ProjectRecord
@@ -1104,13 +1146,13 @@ async function executeOperation(
         failureKind: sourceConflict ? 'source-conflict' : 'save-failed',
         error: message,
       })
-      publishFailure(message, 'saving')
+      publishInterruption(message, 'error', 'saving')
       return
     }
 
-    if (controller.signal.aborted) return
-    const currentAfterSave = state.internals[target]
-    if (!currentAfterSave || currentAfterSave.snapshot.operationId !== operationId) return
+    // A stop that raced with a successful save does not undo the save: the
+    // artifact is committed, so the operation is reported as completed.
+    if (state.internals[target] !== internal) return
     internal.pendingResult = undefined
     const completion =
       internal.conversationContext && committedProject
@@ -1123,7 +1165,7 @@ async function executeOperation(
         failureKind: 'save-failed',
         error: message,
       })
-      publishFailure(message, 'saving')
+      publishInterruption(message, 'error', 'saving')
       return
     }
     clearAssistantText(projectId, operationId)
@@ -1134,63 +1176,34 @@ async function executeOperation(
     })
     if (!internal.completedAssistant) {
       internal.completedAssistant = true
-      const designProvisional = internal.snapshot.progress?.design?.provisional
-      await appendAssistantEvents(config, [
-        buildCompletionConversationEvent({
-          operationId,
-          target,
-          projectId: committedProject.id,
-          sourceRevision: internal.snapshot.sourceRevision,
-          content: completion.content,
-          artifactRevision: completion.artifactRevision,
-          ...(designProvisional
-            ? {
-                steps: designPipelineSteps(
-                  'complete',
-                  designProvisional.completedScreens,
-                  designProvisional.totalScreens,
-                ),
-              }
-            : {}),
-        }),
-      ])
+      await appendAssistantEvents(config, [buildCompletionConversationEvent(internal, completion)])
     }
   } catch (caught) {
-    if (controller.signal.aborted) {
-      if (state.internals[target]?.snapshot.operationId === operationId) {
-        updateOperation(projectId, target, {
-          status: 'cancelled',
-          failureKind: undefined,
-          error: 'Generation cancelled.',
-        })
-        publishFailure('Generation cancelled.')
-      }
-      return
-    }
-    if (state.internals[target]?.snapshot.operationId !== operationId) return
+    // An aborted attempt was already settled by whoever aborted it.
+    if (!isCurrent()) return
     const code = errorCode(caught)
+    const phase = phaseOf(internal)
     if (code === 'cancelled') {
       updateOperation(projectId, target, {
         status: 'cancelled',
         failureKind: undefined,
-        error: 'Generation cancelled.',
+        error: GENERATION_STOPPED_MESSAGE,
       })
-      publishFailure('Generation cancelled.')
+      publishInterruption(GENERATION_STOPPED_MESSAGE, 'cancelled', phase)
       return
     }
     const message =
       caught instanceof Error && caught.message ? caught.message : "Couldn't complete generation."
-    const failedPhase = currentPhase()
     updateOperation(projectId, target, {
       status: 'failed',
       failureKind: mapFailureKind(code),
       canUpgrade: errorCanUpgrade(caught),
       error: message,
     })
-    publishFailure(message, failedPhase)
+    publishInterruption(message, 'error', phase)
   } finally {
-    if (state.internals[target]?.controller === controller) {
-      state.internals[target]!.controller = undefined
+    if (internal.controller === controller) {
+      internal.controller = undefined
     }
   }
 }
@@ -1210,13 +1223,11 @@ function beginOperation(
     startConversation?: GenerationConversationStart
     sourceRevision?: string
     progress?: GenerationProgress
-    retry: (
-      operationId: string,
-      signal: AbortSignal,
-      reportProgress: GenerationReporter,
-    ) => Promise<unknown>
+    /** Present when this attempt replaces a failed or cancelled one. */
+    continuation?: GenerationContinuation
+    retry: GenerationExecutor
     saveResult: (result: unknown, operationId: string) => Promise<ProjectRecord>
-    restart?: () => StartGenerationResult
+    restart?: GenerationRestart
   },
 ): StartGenerationResult {
   const config = CONFIGS.get(projectId)
@@ -1240,7 +1251,7 @@ function beginOperation(
     operationId,
     status: 'preparing',
     sourceRevision: args.sourceRevision,
-    progress: args.progress,
+    progress: args.continuation?.progress ?? args.progress,
     startedAt: timestamp,
     updatedAt: timestamp,
   }
@@ -1249,13 +1260,33 @@ function beginOperation(
     conversationContext: args.conversationContext,
     startConversation:
       args.startConversation ?? buildGenerationStartMessages(args.conversationContext),
-    retry: async (opId, signal, reportProgress) => args.retry(opId, signal, reportProgress),
+    conversationId: args.continuation?.conversationId ?? operationId,
+    retry: args.retry,
     saveResult: args.saveResult,
     ...(args.restart ? { restart: args.restart } : {}),
   }
   setNewOperation(projectId, internal)
   void executeOperation(projectId, args.target, operationId)
   return { ok: true }
+}
+
+const CANCELLATION_SETTLE_ATTEMPTS = 20
+const CANCELLATION_SETTLE_INTERVAL_MS = 500
+
+/**
+ * Reads an operation, giving a cancellation in progress time to settle. The
+ * server reuses a nonterminal operation for the same source, so restarting
+ * before it is terminal would rejoin the generation that is being stopped.
+ */
+async function readSettledOperation(operationId: string): Promise<AiOperationPublicRecord | null> {
+  for (let attempt = 1; ; attempt += 1) {
+    const status = await getAiOperationStatusFn({ data: { operationId } }).catch(() => null)
+    const operation = status && status.ok ? status.operation : null
+    if (operation?.status !== 'cancellation_requested' || attempt >= CANCELLATION_SETTLE_ATTEMPTS) {
+      return operation
+    }
+    await new Promise((resolve) => setTimeout(resolve, CANCELLATION_SETTLE_INTERVAL_MS))
+  }
 }
 
 /**
@@ -1297,16 +1328,29 @@ export async function retryGeneration(
   }
 
   if (internal.serverOperationId) {
-    const status = await getAiOperationStatusFn({
-      data: { operationId: internal.serverOperationId },
-    }).catch(() => null)
-    const operation = status && status.ok ? status.operation : null
-    if (
-      operation &&
-      (operation.status === 'queued' ||
-        operation.status === 'running' ||
-        operation.status === 'cancellation_requested')
-    ) {
+    const { snapshot } = internal
+    const previous = {
+      status: snapshot.status,
+      error: snapshot.error,
+      failureKind: snapshot.failureKind,
+      canUpgrade: snapshot.canUpgrade,
+    }
+    updateOperation(projectId, target, {
+      status: 'preparing',
+      error: undefined,
+      failureKind: undefined,
+      canUpgrade: undefined,
+    })
+    const operation = await readSettledOperation(internal.serverOperationId)
+    // Stopped, replaced or signed out while the status was being read.
+    if (state.internals[target] !== internal || internal.snapshot.status !== 'preparing') {
+      return { ok: false, error: 'Generation was stopped.' }
+    }
+    if (operation?.status === 'cancellation_requested') {
+      updateOperation(projectId, target, previous)
+      return { ok: false, error: 'The previous generation is still stopping. Try again shortly.' }
+    }
+    if (operation && (operation.status === 'queued' || operation.status === 'running')) {
       return resume()
     }
     if (operation && operation.status === 'succeeded') {
@@ -1324,8 +1368,12 @@ export async function retryGeneration(
     const restart = internal.restart ?? buildRecoveredRestart(projectId, target)
     if (restart) {
       clearOperation(projectId, target)
-      return restart()
+      return restart({
+        conversationId: internal.conversationId,
+        ...(internal.snapshot.progress ? { progress: internal.snapshot.progress } : {}),
+      })
     }
+    updateOperation(projectId, target, previous)
     return {
       ok: false,
       error: 'Could not retrieve generation status. Open the workspace and start generation again.',
@@ -1342,56 +1390,73 @@ export async function retryGeneration(
 function buildRecoveredRestart(
   projectId: string,
   target: GenerationTarget,
-): (() => StartGenerationResult) | undefined {
+): GenerationRestart | undefined {
   const config = CONFIGS.get(projectId)
   const project = config ? getCachedProject(config) : null
   if (!project) return undefined
   if (target === 'prd') {
     const canvasState = project.featureCanvasState
     if (!canvasState) return undefined
-    return () => startSpecGeneration(projectId, { project, canvasState })
+    return (continuation) => startSpecGeneration(projectId, { project, canvasState, continuation })
   }
   const prdWorkspaceState = project.prdWorkspaceState
   if (!prdWorkspaceState) return undefined
   if (target === 'ac') {
-    return () => startAcGeneration(projectId, { project, prdWorkspaceState })
+    return (continuation) =>
+      startAcGeneration(projectId, { project, prdWorkspaceState, continuation })
   }
   const acWorkspaceState = project.acWorkspaceState
   if (!acWorkspaceState) return undefined
   if (target === 'design') {
-    return () =>
+    return (continuation) =>
       startDesignGeneration(projectId, {
         project,
         document: prdWorkspaceState.document,
         acWorkspace: acWorkspaceState,
+        continuation,
       })
   }
-  return () =>
+  return (continuation) =>
     startTaskGeneration(projectId, {
       project,
       workspace: acWorkspaceState,
       document: prdWorkspaceState.document,
+      continuation,
     })
 }
 
+/**
+ * Stops an active generation. The local consumer stops immediately and keeps
+ * the draft it already received; the durable server operation is asked to
+ * cancel, which aborts the provider request inside the worker.
+ */
 export function cancelGeneration(projectId: string, target: GenerationTarget): void {
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!internal) return
   if (!isActiveStatus(internal.snapshot.status)) return
-  internal.controller?.abort()
-  if (internal.serverOperationId) {
-    // Explicit user cancellation of durable work; a mere navigation abort
-    // never reaches this path.
-    void cancelAiOperationFn({ data: { operationId: internal.serverOperationId } }).catch(
-      () => undefined,
-    )
+  const phase = phaseOf(internal)
+  if (internal.execution) {
+    internal.execution.cancelRequested = true
+    requestServerCancellation(internal.execution)
   }
+  internal.controller?.abort()
   updateOperation(projectId, target, {
     status: 'cancelled',
     failureKind: undefined,
-    error: 'Generation cancelled.',
+    error: GENERATION_STOPPED_MESSAGE,
   })
+  clearAssistantText(projectId, internal.snapshot.operationId)
+  const config = CONFIGS.get(projectId)
+  if (config && internal.startConversation) {
+    void appendAssistantEvents(config, [
+      buildResponseEvent(internal, {
+        content: GENERATION_STOPPED_MESSAGE,
+        status: 'cancelled',
+        phase,
+      }),
+    ])
+  }
 }
 
 export function dismissGeneration(projectId: string, target: GenerationTarget): void {
@@ -1460,30 +1525,27 @@ function durableRetryFor(
   operationId: string,
   projectId: string,
   target: 'prd' | 'ac' | 'design' | 'tasks',
-): NonNullable<InternalOperation['retry']> {
-  return async (_operationId, signal) => {
+): GenerationExecutor {
+  return async (_operationId, signal, reportProgress, onServerOperation) => {
+    const reportDraft = (operation: AiOperationPublicRecord) => {
+      const mappedProgress = progressFromOperation(operation)
+      if (mappedProgress) reportProgress(mappedProgress)
+    }
     const state = await waitForDurableOperation({
       operationId,
       signal,
-      onPending: (operation) => {
-        const current = getState(projectId).internals[target]
-        if (!current || current.snapshot.operationId !== operationId) return
-        const waiting = operation.status !== 'running'
-        current.waitingForWorker = waiting
-        updateOperation(projectId, target, {
-          status: waiting ? 'preparing' : 'generating',
-        })
-        const mappedProgress = progressFromOperation(operation)
-        if (mappedProgress) {
-          applyProgress(projectId, target, operationId, mappedProgress)
-        }
-      },
+      ...(target === 'prd' || target === 'ac'
+        ? { intervalMs: DOCUMENT_GENERATION_POLL_INTERVAL_MS }
+        : {}),
+      onServerOperation,
+      onPending: reportDraft,
     })
     if (state.kind === 'failed') {
+      reportDraft(state.operation)
       const error = new Error(
         state.operation.errorMessage ??
           (state.operation.status === 'cancelled'
-            ? 'Generation cancelled.'
+            ? GENERATION_STOPPED_MESSAGE
             : 'Generation failed. Please try again.'),
       ) as Error & { code?: string }
       if (state.operation.errorCode) {
@@ -1554,6 +1616,7 @@ function adoptRecoveredOperation(
   const internal: InternalOperation = {
     snapshot,
     serverOperationId: operation.id,
+    conversationId: findUnfinishedConversationId(project, target) ?? operation.id,
     conversationContext,
     startConversation: buildGenerationStartMessages(conversationContext),
     saveResult: durableAcceptFor(target, project.id, config),
@@ -1570,14 +1633,13 @@ function adoptRecoveredOperation(
     operation.status === 'running' ||
     operation.status === 'cancellation_requested'
   ) {
-    internal.waitingForWorker = operation.status === 'queued'
     internal.retry = durableRetryFor(operation.id, project.id, target)
   } else {
     snapshot.status = operation.status === 'cancelled' ? 'cancelled' : 'failed'
     snapshot.failureKind = mapFailureKind(operation.errorCode)
     snapshot.error =
       operation.errorMessage ??
-      (operation.status === 'cancelled' ? 'Generation cancelled.' : 'Generation failed.')
+      (operation.status === 'cancelled' ? GENERATION_STOPPED_MESSAGE : 'Generation failed.')
     const restart = buildRecoveredRestart(project.id, target)
     if (restart) {
       internal.restart = restart
@@ -1585,6 +1647,17 @@ function adoptRecoveredOperation(
     state.internals[target] = internal
     state.operations = buildOperationsSnapshot(state)
     emit(project.id)
+    // The page may have closed before the interruption reached the
+    // conversation; settle its response instead of leaving it streaming.
+    if (internal.conversationId !== operation.id) {
+      void appendAssistantEvents(config, [
+        buildResponseEvent(internal, {
+          content: snapshot.error,
+          status: snapshot.status === 'cancelled' ? 'cancelled' : 'error',
+          phase: recoveredProgress ? 'generating' : 'preparing',
+        }),
+      ])
+    }
     return
   }
   state.internals[target] = internal
@@ -1613,10 +1686,10 @@ async function recoverTarget(
         : target === 'design'
           ? await recoverDesignGenerationFn({ data: { projectId: project.id } }).catch(() => null)
           : await recoverBuildGenerationFn({ data: { projectId: project.id } }).catch(() => null)
-  if (!recovered || !recovered.ok || !recovered.operationId) return
-  const status = await getAiOperationStatusFn({
-    data: { operationId: recovered.operationId },
-  }).catch(() => null)
+  if (!recovered || !recovered.ok) return
+  const operationId = recovered.operationId ?? recovered.partialOperationId
+  if (!operationId) return
+  const status = await getAiOperationStatusFn({ data: { operationId } }).catch(() => null)
   if (!status || !status.ok) return
   adoptRecoveredOperation(project, target, status.operation)
 }
@@ -1679,6 +1752,7 @@ export function deriveDesignSkeletonFrames(project: ProjectRecord): { id: string
 export interface StartSpecGenerationArgs {
   project: ProjectRecord
   canvasState: ProjectFeatureCanvasState
+  continuation?: GenerationContinuation
 }
 
 export function startSpecGeneration(
@@ -1704,8 +1778,10 @@ export function startSpecGeneration(
     conversationContext,
     startConversation,
     sourceRevision,
-    restart: () => startSpecGeneration(projectId, { project, canvasState }),
-    retry: async (_operationId, signal, reportProgress) => {
+    continuation: args.continuation,
+    restart: (continuation) =>
+      startSpecGeneration(projectId, { project, canvasState, continuation }),
+    retry: async (_operationId, signal, reportProgress, onServerOperation) => {
       // The project revision may have advanced with the just-persisted canvas.
       const latest = (await resolveLatestProject(config)) ?? project
       const outcome: PrdGenerationResult = await config.prdGenerationService.generateInitialPrd({
@@ -1715,6 +1791,7 @@ export function startSpecGeneration(
         planTier: config.planTier,
         signal,
         delayMs: config.prdDelayMs,
+        onServerOperation,
         simulateOutcome: config.simulatePrdOutcome,
         onProgress: (partial) => reportProgress({ prd: { handoff: partial } }),
         onProvisional: (provisional) => reportProgress({ prd: { provisional } }),
@@ -1785,6 +1862,7 @@ function isHandoffResult(value: unknown): value is { mode: 'handoff'; handoff: I
 export interface StartAcGenerationArgs {
   project: ProjectRecord
   prdWorkspaceState: ProjectPrdWorkspaceState
+  continuation?: GenerationContinuation
 }
 
 export function startAcGeneration(
@@ -1804,8 +1882,10 @@ export function startAcGeneration(
     conversationContext,
     startConversation,
     sourceRevision,
-    restart: () => startAcGeneration(projectId, { project: initialProject, prdWorkspaceState }),
-    retry: async (operationId, signal, reportProgress) => {
+    continuation: args.continuation,
+    restart: (continuation) =>
+      startAcGeneration(projectId, { project: initialProject, prdWorkspaceState, continuation }),
+    retry: async (operationId, signal, reportProgress, onServerOperation) => {
       const project = await resolveLatestProject(config)
       if (!project) throw new Error('Project no longer exists.')
       const outcome: AcGenerationServiceResult =
@@ -1817,6 +1897,7 @@ export function startAcGeneration(
           planTier: config.planTier,
           signal,
           delayMs: config.acDelayMs,
+          onServerOperation,
           simulateOutcome: config.simulateAcOutcome,
           onProgress: (partial) => reportProgress({ ac: { result: partial } }),
         })
@@ -1889,6 +1970,7 @@ export interface StartDesignGenerationArgs {
   project: ProjectRecord
   document: PrdDocument
   acWorkspace: AcWorkspaceState
+  continuation?: GenerationContinuation
 }
 
 export function startDesignGeneration(
@@ -1920,8 +2002,10 @@ export function startDesignGeneration(
     startConversation,
     sourceRevision,
     progress: { design: { frames: skeletonFrames } },
-    restart: () => startDesignGeneration(projectId, { project, document, acWorkspace }),
-    retry: async (operationId, signal, reportProgress) => {
+    continuation: args.continuation,
+    restart: (continuation) =>
+      startDesignGeneration(projectId, { project, document, acWorkspace, continuation }),
+    retry: async (operationId, signal, reportProgress, onServerOperation) => {
       let frames = skeletonFrames
       const result = await config.designGenerationService.generateDesign({
         operationId,
@@ -1931,6 +2015,7 @@ export function startDesignGeneration(
         instruction: startConversation.instruction,
         signal,
         delayMs: config.designGenerationDelayMs,
+        onServerOperation,
         onProgress: (progress) => {
           if (progress.screens && progress.screens.length > 0) {
             frames = progress.screens.map((screen) => ({ id: screen.id, name: screen.name }))
@@ -2045,6 +2130,7 @@ export interface StartTaskGenerationArgs {
   project: ProjectRecord
   workspace: AcWorkspaceState
   document: PrdDocument
+  continuation?: GenerationContinuation
 }
 
 export function startTaskGeneration(
@@ -2074,8 +2160,10 @@ export function startTaskGeneration(
     startConversation,
     sourceRevision: revisions.sourceAcRevision,
     progress: { tasks: {} },
-    restart: () => startTaskGeneration(projectId, { project, workspace, document }),
-    retry: async (operationId, signal, reportProgress) => {
+    continuation: args.continuation,
+    restart: (continuation) =>
+      startTaskGeneration(projectId, { project, workspace, document, continuation }),
+    retry: async (operationId, signal, reportProgress, onServerOperation) => {
       const result = await config.taskGenerationService.generateTasks({
         project,
         workspace,
@@ -2084,6 +2172,7 @@ export function startTaskGeneration(
         ...revisions,
         signal,
         delayMs: config.taskGenerationDelayMs,
+        onServerOperation,
         onProgress: (progress) => {
           reportProgress({
             tasks: {

@@ -6,7 +6,11 @@ import {
   type AcceptanceCriteriaGenerationService,
   type GenerateAcceptanceCriteriaRequest,
 } from './acceptance-criteria-generation'
-import { DurableGenerationAbortedError, waitForDurableOperation } from './workspace-generation'
+import {
+  DOCUMENT_GENERATION_POLL_INTERVAL_MS,
+  DurableGenerationAbortedError,
+  waitForDurableOperation,
+} from './workspace-generation'
 
 function acGenerationError(operation: AiOperationPublicRecord): AcGenerationError {
   const code = operation.errorCode
@@ -59,14 +63,17 @@ export function createServerAcGenerationService(): AcceptanceCriteriaGenerationS
           started.message,
         )
       }
+      const reportDraft = (operation: AiOperationPublicRecord) => {
+        if (operation.progress?.ac) request.onProgress?.(operation.progress.ac)
+      }
       let state
       try {
         state = await waitForDurableOperation({
           operationId: started.operationId,
           signal: request.signal,
-          onPending: (operation) => {
-            if (operation.progress?.ac) request.onProgress?.(operation.progress.ac)
-          },
+          intervalMs: DOCUMENT_GENERATION_POLL_INTERVAL_MS,
+          onPending: reportDraft,
+          onServerOperation: request.onServerOperation,
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {
@@ -82,6 +89,8 @@ export function createServerAcGenerationService(): AcceptanceCriteriaGenerationS
             )
       }
       if (state.kind === 'failed') {
+        // The terminal record can hold criteria no earlier poll has seen.
+        reportDraft(state.operation)
         throw acGenerationError(state.operation)
       }
       return {
