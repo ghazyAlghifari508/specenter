@@ -371,13 +371,13 @@ describe('streaming documents', () => {
     expect(selected()?.textContent).toBe('Overview')
 
     await update(specOperation([overview, budgets, section('Reports', 'Export')]))
-    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve())))
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     expect(selected()?.textContent).toBe('Overview')
 
     // The reader takes over again.
     scroller()?.dispatchEvent(new Event('wheel'))
     scroller()?.dispatchEvent(new Event('scroll'))
-    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve())))
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     expect(selected()?.textContent).toBe('Reports')
   })
 
