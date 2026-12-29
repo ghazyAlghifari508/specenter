@@ -3,10 +3,13 @@ import {
   DesignGenerationExecutableInputSchema,
   RecoverWorkspaceGenerationInputSchema,
   StartDesignGenerationInputSchema,
+  type DesignFrameRetry,
+  type DesignGenerationExecutableInput,
   type RecoverWorkspaceGenerationResult,
   type StartDesignGenerationInput,
   type StartDurableTechStackRecommendationResult,
 } from '@/schemas/ai'
+import { unfinishedDesignFrames } from '@/features/design/domain/generation/provisional-design'
 import { resolveDesignApplicability } from '@/features/projects/domain/artifact-availability'
 import { createServerLogger } from '@/server/logger'
 import {
@@ -19,10 +22,12 @@ import { persistDesignDirection } from '@/server/projects/design-store'
 import { enqueueAiOperation } from './queue'
 import {
   findRecoverableDurableOperation,
+  findRecoverableWorkspaceGeneration,
   registerAndEnqueueDurableOperation,
   type DurableEnqueue,
 } from './durable-operations'
 import { resolveAuthorizedWorkspaceProject, sha256Fingerprint } from './context'
+import { loadRetainedDesignDraft } from './design-drafts'
 import {
   resolveCanonicalDesignDirection,
   resolveDesignGenerationSource,
@@ -36,6 +41,23 @@ import type { AuthorizedAiProjectContext } from './context'
 const log = createServerLogger({ name: 'ai-design-operations' })
 
 const DESIGN_OPERATION_TYPE = 'design.generate-screens' as const
+
+/**
+ * Identity of the Design source being generated. The user instruction and a
+ * frame retry shape one run, not the source: leaving them out lets recovery find
+ * that run after a reload, and keeps one active operation per source.
+ */
+function designRequestFingerprint({
+  instruction: _instruction,
+  retry: _retry,
+  ...sourceInput
+}: DesignGenerationExecutableInput): string {
+  return sha256Fingerprint({
+    operationType: DESIGN_OPERATION_TYPE,
+    executionMode: 'worker',
+    executableInput: sourceInput,
+  })
+}
 
 interface DesignRegistrationSource {
   context: AuthorizedAiProjectContext
@@ -81,7 +103,11 @@ function executableInputFor(
   projectId: string,
   context: AuthorizedAiProjectContext,
   source: DesignGenerationSource,
-  options: { instruction?: string; expectedDesignWriteRevision?: number },
+  options: {
+    instruction?: string
+    expectedDesignWriteRevision?: number
+    retry?: DesignFrameRetry
+  },
 ) {
   return DesignGenerationExecutableInputSchema.parse({
     projectId,
@@ -102,7 +128,42 @@ function executableInputFor(
       ? { expectedDesignWriteRevision: options.expectedDesignWriteRevision }
       : {}),
     ...(options.instruction ? { instruction: options.instruction } : {}),
+    ...(options.retry ? { retry: options.retry } : {}),
   })
+}
+
+/**
+ * Checks that the referenced draft belongs to this owner and exact source, and
+ * that every requested frame is one of its planned frames without content.
+ */
+async function resolveFrameRetry(input: {
+  accountId: string
+  projectId: string
+  retry: DesignFrameRetry
+  fingerprint: string
+}): Promise<{ instruction?: string }> {
+  const draft = await loadRetainedDesignDraft({
+    accountId: input.accountId,
+    projectId: input.projectId,
+    operationId: input.retry.operationId,
+  })
+  if (!draft) {
+    throw new AiOperationError('invalid', 'The Design draft is not available.', {
+      retryable: false,
+    })
+  }
+  if (draft.requestFingerprint !== input.fingerprint) {
+    throw new AiOperationError('stale', 'The Design draft was created from an earlier source.', {
+      retryable: false,
+    })
+  }
+  const unfinished = new Set(unfinishedDesignFrames(draft.document).map((frame) => frame.id))
+  if (!input.retry.frameIds.every((frameId) => unfinished.has(frameId))) {
+    throw new AiOperationError('invalid', 'Only unfinished Design frames can be retried.', {
+      retryable: false,
+    })
+  }
+  return draft.instruction ? { instruction: draft.instruction } : {}
 }
 
 /**
@@ -162,19 +223,32 @@ export async function startDesignGenerationForAccount(
         { retryable: false },
       )
     }
-    const executableInput = executableInputFor(projectId, context, source, {
-      ...(data.instruction ? { instruction: data.instruction } : {}),
-    })
-    const requestFingerprint = sha256Fingerprint({
-      operationType: DESIGN_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
+    const requestFingerprint = designRequestFingerprint(
+      executableInputFor(projectId, context, source, {}),
+    )
     const sameSource = await findRecoverableDurableOperation({
       accountId,
       projectId,
       operationType: DESIGN_OPERATION_TYPE,
       fingerprint: requestFingerprint,
+    })
+    // A frame retry repeats the request the draft came from, so its original
+    // instruction applies again. An operation that already runs for this source
+    // is returned as is: a duplicate retry never starts a second one.
+    const instruction =
+      data.retry && !sameSource
+        ? (
+            await resolveFrameRetry({
+              accountId,
+              projectId,
+              retry: data.retry,
+              fingerprint: requestFingerprint,
+            })
+          ).instruction
+        : data.instruction
+    const executableInput = executableInputFor(projectId, context, source, {
+      ...(instruction ? { instruction } : {}),
+      ...(data.retry ? { retry: data.retry } : {}),
     })
     return await registerAndEnqueueDurableOperation({
       operationId: sameSource?.id ?? operationId,
@@ -241,18 +315,12 @@ export async function recoverDesignGenerationOperation(
     const executableInput = executableInputFor(data.projectId, context, source, {
       ...(existingArtifact ? { expectedDesignWriteRevision: existingArtifact.writeRevision } : {}),
     })
-    const fingerprint = sha256Fingerprint({
-      operationType: DESIGN_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
-    const operation = await findRecoverableDurableOperation({
+    return await findRecoverableWorkspaceGeneration({
       accountId,
       projectId: data.projectId,
       operationType: DESIGN_OPERATION_TYPE,
-      fingerprint,
+      fingerprint: designRequestFingerprint(executableInput),
     })
-    return { ok: true, operationId: operation?.id ?? null }
   } catch (error) {
     return toAiFailure(error)
   }

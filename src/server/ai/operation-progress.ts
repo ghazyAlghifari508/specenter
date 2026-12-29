@@ -1,5 +1,9 @@
 import '@tanstack/react-start/server-only'
 import { boundAcProvisional } from '@/features/ac/domain/generation/provisional-criteria'
+import {
+  boundDesignProvisional,
+  settleDesignFrames,
+} from '@/features/design/domain/generation/provisional-design'
 import { boundProvisionalScope } from '@/features/feature-canvas/domain/generation/provisional-scope'
 import { boundProvisionalSpec } from '@/features/prd/domain/generation/provisional-document'
 import { OperationProgressSchema, type AiOperationType, type OperationProgress } from '@/schemas/ai'
@@ -31,6 +35,10 @@ export function recoverableOperationProgress(
     case 'ac.generate-criteria': {
       const ac = parsed.data.ac ? boundAcProvisional(parsed.data.ac) : null
       return ac ? { ac } : null
+    }
+    case 'design.generate-screens': {
+      const design = parsed.data.design ? boundDesignProvisional(parsed.data.design) : null
+      return design ? { design: settleDesignFrames(design) } : null
     }
     default:
       return null

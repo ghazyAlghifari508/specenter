@@ -11,7 +11,10 @@ import { getOperationById } from '@/server/ai/operations-store'
 import { OperationProgressSchema } from '@/schemas/ai'
 import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
-import { startDesignGenerationForAccount } from '@/server/ai/design-operations'
+import {
+  recoverDesignGenerationOperation,
+  startDesignGenerationForAccount,
+} from '@/server/ai/design-operations'
 import {
   DESIGN_GENERATION_SYSTEM_PROMPT,
   DESIGN_SCREEN_SYSTEM_PROMPT,
@@ -799,7 +802,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     ])
   }, 180_000)
 
-  it('fails honestly when a canonical source changes during execution', async () => {
+  it('never accepts a Design whose canonical source changed during execution', async () => {
     const fixture = await createP09DesignProject(actor, 'source-change')
     const project = fixture.project
     let releaseScreen: () => void = () => {}
@@ -878,15 +881,140 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     )
     if (!changed.ok) throw new Error(changed.reason)
     releaseScreen()
-    const outcome = await job
-    expect(outcome.status).toBe('failed')
-    const row = await getOperationById(operationId)
-    expect(row?.status).toBe('failed')
-    expect(row?.errorCode).toBe('stale')
+    await job
+    // Acceptance owns the source check: the finished result stays on its
+    // operation and is rejected before it can become the Design.
+    expect(
+      await acceptDesignGeneration({ projectId: fixture.projectId, operationId }, actor.request),
+    ).toMatchObject({ ok: false, reason: 'stale' })
     const current = await getProject({ projectId: fixture.projectId }, actor.request)
     if (!current.ok) throw new Error(current.reason)
     expect(current.project.designGenerationResult).toBeUndefined()
   }, 120_000)
+
+  it('keeps ready frames when one fails and retries only that frame', async () => {
+    const fixture = await createP09DesignProject(actor, 'frame-retry')
+    const project = fixture.project
+    let failing = true
+    const generated: string[] = []
+    let plans = 0
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        plans += 1
+        return response({
+          screens: ['Overview', 'Detail', 'Settings'].map((name) => ({
+            key: name.toLowerCase(),
+            name,
+            purpose: `Show the ${name}.`,
+            screenType: 'application',
+            featureIds: [fixture.featureId],
+            acceptanceCriterionIds: [fixture.criterionId],
+            device: 'desktop',
+            interactions: [],
+          })),
+          sharedVisualDirection: 'Quiet surfaces with a teal accent.',
+        })
+      }
+      if (request.system !== DESIGN_SCREEN_SYSTEM_PROMPT) throw new Error('Unexpected prompt')
+      const { screen } = JSON.parse(
+        request.prompt.replace(/^<project_data>\n/, '').replace(/\n<\/project_data>[\s\S]*$/, ''),
+      ) as { screen: { key: string; name: string } }
+      generated.push(screen.key)
+      // HTML with a script is rejected by the canonical safety validator.
+      if (screen.key === 'detail' && failing) {
+        return response({ html: designHtml(screen.name, '<script>alert(1)</script>') })
+      }
+      return response({
+        html: designHtml(
+          screen.name,
+          `<section><h2>${screen.name} content</h2><p>Two plots are ready for planting this week.</p></section>`,
+        ),
+      })
+    })
+    const input = {
+      projectId: fixture.projectId,
+      expectedProjectRevision: project.revision ?? 0,
+      expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+      expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+      expectedSpecWriteRevision: project.prdWriteRevision!,
+      expectedAcRevision: project.acWorkspaceState!.revision,
+      expectedAcWriteRevision: project.acWriteRevision!,
+    }
+    const start = (
+      accountId: string,
+      operationId: string,
+      retry?: { operationId: string; frameIds: string[] },
+    ) =>
+      startDesignGenerationForAccount(
+        accountId,
+        { ...input, operationId, ...(retry ? { retry } : {}) },
+        overrides,
+        fakeEnqueue,
+      )
+
+    const firstId = globalThis.crypto.randomUUID()
+    expect(await start(actor.accountId, firstId)).toEqual({ ok: true, operationId: firstId })
+    const outcome = await runDurableAiOperationJob({ operationId: firstId }, { overrides })
+    expect(outcome.status).toBe('failed')
+
+    // The failed operation still owns the plan and both finished frames.
+    const draft = OperationProgressSchema.parse((await getOperationById(firstId))?.progress).design
+    expect(draft?.frames?.map((frame) => [frame.name, frame.status])).toEqual([
+      ['Overview', 'ready'],
+      ['Detail', 'failed'],
+      ['Settings', 'ready'],
+    ])
+    expect(draft?.screens.map((screen) => screen.name)).toEqual(['Overview', 'Settings'])
+    expect(
+      await acceptDesignGeneration(
+        { projectId: fixture.projectId, operationId: firstId },
+        actor.request,
+      ),
+    ).toMatchObject({ ok: false })
+    expect(
+      await recoverDesignGenerationOperation({ projectId: fixture.projectId }, actor.request),
+    ).toMatchObject({ partialOperationId: firstId })
+
+    const failedId = draft?.frames?.[1]?.id ?? ''
+    const readyId = draft?.frames?.[0]?.id ?? ''
+    const retryId = globalThis.crypto.randomUUID()
+    // A finished frame, and another account's draft, cannot be retried.
+    expect(
+      await start(actor.accountId, globalThis.crypto.randomUUID(), {
+        operationId: firstId,
+        frameIds: [readyId],
+      }),
+    ).toMatchObject({ ok: false })
+    expect(
+      await start(other.accountId, globalThis.crypto.randomUUID(), {
+        operationId: firstId,
+        frameIds: [failedId],
+      }),
+    ).toMatchObject({ ok: false })
+
+    failing = false
+    generated.length = 0
+    const retry = { operationId: firstId, frameIds: [failedId] }
+    expect(await start(actor.accountId, retryId, retry)).toEqual({ ok: true, operationId: retryId })
+    // A second request while the retry is active joins it.
+    expect(await start(actor.accountId, globalThis.crypto.randomUUID(), retry)).toEqual({
+      ok: true,
+      operationId: retryId,
+    })
+    await runJob(retryId)
+    expect(generated).toEqual(['detail'])
+    expect(plans).toBe(1)
+
+    const accepted = await acceptDesignGeneration(
+      { projectId: fixture.projectId, operationId: retryId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    const screens = accepted.project.designGenerationResult?.screens ?? []
+    expect(screens.map((screen) => screen.id)).toEqual(draft?.frames?.map((frame) => frame.id))
+    expect(screens[0]?.html).toBe(draft?.screens[0]?.html)
+    expect(screens[1]?.html).toContain('Detail content')
+  }, 180_000)
 
   it('streams validated Design screens progressively without writing canonical Design before acceptance', async () => {
     const fixture = await createP08PlanningProject(actor, 'design-progress')

@@ -7,6 +7,7 @@ import {
   FeatureGenerationExecutableInputSchema,
   SpecGenerationExecutableInputSchema,
   type AiOperationResultPayload,
+  type DesignFrameRetry,
 } from '@/schemas/ai'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, type TechStackBaseline } from '@/schemas/tech-stack'
@@ -41,6 +42,7 @@ import {
   provisionalAcSize,
   type AcProvisionalDocument,
 } from '@/features/ac/domain/generation/provisional-criteria'
+import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { ScopeProvisionalProgress } from '@/features/feature-canvas/domain/generation/provisional-scope'
 import {
   provisionalSpecSize,
@@ -60,6 +62,7 @@ import {
   resolveCanonicalDesignDirection,
   resolveDesignGenerationSource,
 } from './design-generation'
+import { loadRetainedDesignDraft } from './design-drafts'
 import {
   buildExecutableInput as buildBuildExecutableInput,
   executeBuildPlanGeneration,
@@ -389,7 +392,25 @@ async function prepareDesignGeneration(operation: AiOperationRow) {
       retryable: false,
     })
   }
-  return { context, source, instruction: expected.instruction }
+  const continuation = expected.retry
+    ? { draft: await loadRetryDraft(operation, expected.retry), frameIds: expected.retry.frameIds }
+    : null
+  return { context, source, instruction: expected.instruction, continuation }
+}
+
+/** The retained draft a targeted retry continues, scoped to the same owner and project. */
+async function loadRetryDraft(operation: AiOperationRow, retry: DesignFrameRetry) {
+  const draft = await loadRetainedDesignDraft({
+    accountId: operation.accountId,
+    projectId: operation.projectId,
+    operationId: retry.operationId,
+  })
+  if (!draft) {
+    throw new AiOperationError('stale', 'The Design draft is no longer available.', {
+      retryable: false,
+    })
+  }
+  return draft.document
 }
 
 type PreparedExecution = (
@@ -575,22 +596,30 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
-      const writeProgress = createProgressThrottle(async (provisional) => {
-        await hooks.onProgress?.(operation.id, { design: provisional })
-      })
-      const result = await executeDesignScreensGeneration({
-        operationId: operation.id,
-        context: prepared.context,
-        source: prepared.source,
-        runtime,
-        overrides,
-        hooks,
-        signal,
-        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
-        onProvisional: writeProgress,
-      })
-      await prepareDesignGeneration(operation)
-      return { operationType: 'design.generate-screens', result }
+      const progressWriter = createLatestProgressWriter<DesignProvisionalDocument>(
+        async (provisional) => {
+          await hooks.onProgress?.(operation.id, { design: provisional })
+        },
+      )
+      try {
+        const result = await executeDesignScreensGeneration({
+          operationId: operation.id,
+          context: prepared.context,
+          source: prepared.source,
+          runtime,
+          overrides,
+          hooks,
+          signal,
+          ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+          ...(prepared.continuation ? { continuation: prepared.continuation } : {}),
+          onProvisional: (provisional) => progressWriter.push(provisional),
+        })
+        // No post-execution source re-check: canonical acceptance re-verifies the
+        // captured source, so validated screens are never discarded here.
+        return { operationType: 'design.generate-screens', result }
+      } finally {
+        await progressWriter.flush()
+      }
     }
   }
   if (operation.operationType === 'build.generate-plan') {

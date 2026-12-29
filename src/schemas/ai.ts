@@ -11,6 +11,7 @@ import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
 import { AcProposalSchema } from './ac'
 import {
   DESIGN_MAX_INSTRUCTION_LENGTH,
+  DESIGN_MAX_SCREENS,
   DesignProposalSchema,
   DesignScreenSchema,
   ProjectDesignSourceReferencesSchema,
@@ -283,7 +284,7 @@ export type AiOperationResultPayload = z.infer<typeof AiOperationResultPayloadSc
 /**
  * Bounded provisional progress for streaming worker operations, namespaced by
  * artifact target. It is a preview only: success clears it, while a failed or
- * cancelled Scope, Spec or Acceptance Criteria operation keeps its validated
+ * cancelled Scope, Spec, Acceptance Criteria or Design operation keeps its validated
  * partial draft for recovery.
  */
 export const OperationProgressSchema = z.object({
@@ -504,6 +505,16 @@ export const StartAcGenerationInputSchema = z.strictObject({
 export type StartAcGenerationInput = z.infer<typeof StartAcGenerationInputSchema>
 
 /**
+ * Targeted retry: the plan, instruction and ready screens of the referenced
+ * draft are reused, and only these frames are generated.
+ */
+export const DesignFrameRetrySchema = z.strictObject({
+  operationId: AiOperationIdSchema,
+  frameIds: z.array(z.string().min(1).max(200)).min(1).max(DESIGN_MAX_SCREENS),
+})
+export type DesignFrameRetry = z.infer<typeof DesignFrameRetrySchema>
+
+/**
  * Trusted Design generation worker input. Every value is server-computed from
  * canonical PostgreSQL state (current Spec, AC, Feature Canvas and Design
  * Direction) plus bounded preconditions; no project snapshot, prompt,
@@ -528,6 +539,8 @@ export const DesignGenerationExecutableInputSchema = z.strictObject({
   expectedDesignWriteRevision: z.number().int().min(0).optional(),
   /** Bounded, validated user instruction captured at registration. */
   instruction: z.string().trim().min(1).max(DESIGN_MAX_INSTRUCTION_LENGTH).optional(),
+  /** Present only when frames of a retained draft are generated again. */
+  retry: DesignFrameRetrySchema.optional(),
 })
 export type DesignGenerationExecutableInput = z.infer<typeof DesignGenerationExecutableInputSchema>
 
@@ -543,6 +556,7 @@ export const StartDesignGenerationInputSchema = z.strictObject({
   /** Present only when regenerating an existing Design artifact. */
   expectedDesignWriteRevision: z.number().int().min(0).optional(),
   instruction: z.string().trim().min(1).max(DESIGN_MAX_INSTRUCTION_LENGTH).optional(),
+  retry: DesignFrameRetrySchema.optional(),
 })
 export type StartDesignGenerationInput = z.infer<typeof StartDesignGenerationInputSchema>
 

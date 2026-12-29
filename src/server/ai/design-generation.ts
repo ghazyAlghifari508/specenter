@@ -38,7 +38,11 @@ import {
 } from '@/features/design/domain/design-contract'
 import {
   boundDesignProvisional,
+  isDesignFramePending,
+  type DesignFrameFailure,
+  type DesignPlannedFrame,
   type DesignProvisionalDocument,
+  type DesignProvisionalScreen,
 } from '@/features/design/domain/generation/provisional-design'
 import type { AcceptanceCriterion } from '@/schemas/ac'
 import type {
@@ -49,23 +53,35 @@ import type {
 import type { DesignGenerationResultPayload } from '@/schemas/ai'
 import type { PrdJsonNode } from '@/schemas/prd'
 import { assertTransientPayloadWithinLimit, type AuthorizedAiProjectContext } from './context'
-import { AiOperationError } from './errors'
+import { AiOperationError, classifyProviderError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
 import { AI_OPERATION_LIMITS } from './operation-definitions'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
+import { createServerLogger } from '@/server/logger'
 import type { AcDocumentRow, PrdDocumentRow } from '@/server/projects/workspace-records'
 
 /** Bounded multi-call generation budgets (all share one durable operation). */
 export const DESIGN_MAX_GENERATED_SCREENS = DESIGN_MANIFEST_MAX_SCREENS
 export const DESIGN_MAX_PROVIDER_CALLS = 30
 export const DESIGN_SCREEN_CONCURRENCY = 2
-export const DESIGN_PER_CALL_TIMEOUT_MS = 150_000
-export const DESIGN_MANIFEST_MAX_OUTPUT_TOKENS = 6_000
-export const DESIGN_SCREEN_MAX_OUTPUT_TOKENS = 16_000
+export const DESIGN_MANIFEST_MAX_ATTEMPTS = 3
+export const DESIGN_SCREEN_MAX_ATTEMPTS = 4
+/** Limit of one provider response; the operation deadline bounds all of them. */
+export const DESIGN_ATTEMPT_TIMEOUT_MS = 120_000
+export const DESIGN_TRANSPORT_BACKOFF_MS = 1_500
+/** Reasoning tokens count against these budgets on reasoning-enabled routes. */
+export const DESIGN_MANIFEST_MAX_OUTPUT_TOKENS = 12_000
+export const DESIGN_SCREEN_MAX_OUTPUT_TOKENS = 24_000
+/** Frames in a row lost to the provider before the remaining ones are not sent. */
+export const DESIGN_PROVIDER_FAILURE_LIMIT = 2
 
 const MAX_PROMPT_FEATURES = 200
 const MAX_PROMPT_CRITERIA = 80
 const MAX_PROMPT_SPEC_CHARS = 9_000
+const MAX_PROMPT_DISCOVERY_ANSWERS = 40
+const MAX_PROMPT_DISCOVERY_CHARS = 400
+
+const log = createServerLogger({ name: 'ai-design-generation' })
 
 export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   'You are a senior product designer planning screens for one real software project.',
@@ -75,7 +91,7 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   'Every screen needs a lowercase slug key, a concise name, a purpose, a screen type, feature ids from the provided capabilities, acceptance criterion ids from the provided criteria, a device, and the important interactions it represents.',
   'Use only ids that appear in the provided data. featureIds may be empty for project-wide screens. acceptanceCriterionIds may be empty when no criterion applies.',
   'Respect the provided Design Direction; do not invent a different visual identity.',
-  'Respect the confirmed project platform in project_data (web or mobile) and design for it consistently with the resolved design contract.',
+  'Respect the confirmed project platform in project_data (web or mobile) and design for it consistently with the resolved design contract. Every screen of a mobile project uses device "mobile". Screens of a web project use device "desktop" unless the project explicitly asks for a smaller viewport.',
   `Keep the plan small enough to build well: prefer 3-7 screens and never exceed ${DESIGN_MAX_GENERATED_SCREENS} screens.`,
   'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
   'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, device and interactions. Use [] for empty lists.',
@@ -210,6 +226,8 @@ export function resolveCanonicalDesignDirection(
 
 export interface DesignPromptContext {
   project: { name: string; description: string; platform: string }
+  /** Confirmed Discovery answers: users, goals and constraints of the product. */
+  discovery: Array<{ topic: string; question: string; answer: string }>
   techStack: ConfirmedTechnologyContext | null
   designDirection: ProjectDesignDirection
   spec: { documentRevision: string; meaningfulRevision: string; text: string }
@@ -265,6 +283,13 @@ export function buildDesignPromptContext(
       description: context.row.description,
       platform,
     },
+    discovery: (context.confirmedDiscovery?.items ?? [])
+      .slice(0, MAX_PROMPT_DISCOVERY_ANSWERS)
+      .map((item) => ({
+        topic: item.sectionTitle,
+        question: item.prompt.slice(0, MAX_PROMPT_DISCOVERY_CHARS),
+        answer: item.displayValue.slice(0, MAX_PROMPT_DISCOVERY_CHARS),
+      })),
     techStack: resolveConfirmedTechnologyContext({
       techStackDraft: context.techStackDraft,
       featureCanvasState: source.canvas,
@@ -382,14 +407,35 @@ function remainingTimeout(budget: DesignCallBudget): number {
       retryable: false,
     })
   }
-  return Math.min(remaining, DESIGN_PER_CALL_TIMEOUT_MS)
+  return remaining
 }
 
-/** Shared attempt hooks enforcing the global provider-request budget. */
-function budgetedHooks(hooks: ExecutionHooks, budget: DesignCallBudget): ExecutionHooks {
+function attemptLimits(budget: DesignCallBudget, overrides: AiExecutionOverrides | undefined) {
+  return {
+    timeoutMs: remainingTimeout(budget),
+    attemptTimeoutMs: DESIGN_ATTEMPT_TIMEOUT_MS,
+    transportBackoffMs: overrides?.limits?.backoffBaseMs ?? DESIGN_TRANSPORT_BACKOFF_MS,
+    ...(overrides?.limits?.backoffBaseMs !== undefined
+      ? { backoffBaseMs: overrides.limits.backoffBaseMs }
+      : {}),
+  }
+}
+
+/**
+ * Attempt hooks for one stage of the pipeline. They enforce the global
+ * provider-request budget, report the start of each attempt, and leave one
+ * structured record per unsuccessful attempt.
+ */
+function stageHooks(
+  input: ExecuteDesignGenerationInput,
+  budget: DesignCallBudget,
+  stage: { stage: 'plan' } | { stage: 'frame'; frameId: string },
+  onAttempt?: (attemptId: string | null) => void,
+): ExecutionHooks {
+  const { hooks } = input
   return {
     ...hooks,
-    beginAttempt: async (input) => {
+    beginAttempt: async (attempt) => {
       budget.calls += 1
       if (budget.calls > DESIGN_MAX_PROVIDER_CALLS) {
         throw new AiOperationError(
@@ -398,7 +444,27 @@ function budgetedHooks(hooks: ExecutionHooks, budget: DesignCallBudget): Executi
           { retryable: false },
         )
       }
-      return hooks.beginAttempt(input)
+      const descriptor = await hooks.beginAttempt(attempt)
+      onAttempt?.(descriptor.attemptId)
+      return descriptor
+    },
+    finishAttempt: async (attempt) => {
+      if (attempt.status !== 'succeeded') {
+        log.warn(
+          {
+            projectId: input.source.canvas.projectId,
+            operationId: input.operationId,
+            ...stage,
+            attemptId: attempt.attempt.attemptId,
+            outcome: attempt.status,
+            reason: attempt.errorCode,
+            durationMs: attempt.durationMs,
+            outputTokens: attempt.usage.outputTokens,
+          },
+          'Design generation attempt did not succeed',
+        )
+      }
+      await hooks.finishAttempt(attempt)
     },
   }
 }
@@ -413,11 +479,16 @@ export interface ExecuteDesignGenerationInput {
   signal: AbortSignal
   instruction?: string
   /**
-   * Optional observer called after each screen's HTML passes the canonical
-   * safety validator. The snapshot is a read-only preview and never becomes
-   * canonical Design state.
+   * Retained draft of an earlier operation for the same source. Its plan and
+   * ready screens are reused, and only `frameIds` are generated.
    */
-  onProvisional?: (provisional: DesignProvisionalDocument) => void | Promise<void>
+  continuation?: { draft: DesignProvisionalDocument; frameIds: readonly string[] }
+  /**
+   * Optional observer called when the plan exists and after every frame state
+   * change. The snapshot is a read-only preview and never becomes canonical
+   * Design state.
+   */
+  onProvisional?: (provisional: DesignProvisionalDocument) => void
 }
 
 function sourceReferences(
@@ -463,6 +534,7 @@ function screenPrompt(
   )
   const data = {
     project: promptContext.project,
+    techStack: promptContext.techStack,
     designDirection: promptContext.designDirection,
     spec: promptContext.spec,
     designContract: {
@@ -668,21 +740,300 @@ function escapeHtmlText(value: string): string {
     .replace(/"/gu, '&quot;')
 }
 
+/** Plans the screen set with one bounded structured call. */
+async function planDesignScreens(
+  input: ExecuteDesignGenerationInput,
+  promptContext: DesignPromptContext,
+  budget: DesignCallBudget,
+  signal: AbortSignal,
+): Promise<DesignScreenManifest> {
+  const execution = await executeStructured<unknown, DesignScreenManifest>({
+    operationId: input.operationId,
+    operationType: 'design.generate-screens',
+    model: input.runtime.model,
+    modelId: input.runtime.modelId,
+    system: DESIGN_GENERATION_SYSTEM_PROMPT,
+    prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
+    // The provider occasionally returns the screen array at the root even
+    // when asked for `{ screens: [...] }`. Accept either shape and validate
+    // with the canonical manifest schema below instead of discarding a
+    // structurally complete plan.
+    outputSchema: z.unknown(),
+    validate: (raw) => {
+      const parsed = DesignScreenManifestSchema.safeParse(
+        normalizeDesignScreenManifestCandidate(raw),
+      )
+      if (!parsed.success) {
+        return {
+          ok: false,
+          errors: parsed.error.issues.slice(0, 12).map((issue) => {
+            const path = issue.path.map(String).join('.')
+            return path.length > 0 ? `${path}: ${issue.message}` : issue.message
+          }),
+        }
+      }
+      // The contract is resolved from the accepted manifest afterwards, so
+      // layout-group membership is validated there rather than here.
+      const validated = validateManifest(
+        sanitizeManifestReferences(parsed.data, input.source),
+        input.source,
+        null,
+      )
+      return 'errors' in validated
+        ? { ok: false, errors: validated.errors }
+        : { ok: true, value: validated.manifest }
+    },
+    ...(input.overrides?.structuredGenerator
+      ? { generate: input.overrides.structuredGenerator }
+      : {}),
+    limits: {
+      ...attemptLimits(budget, input.overrides),
+      maxOutputTokens: DESIGN_MANIFEST_MAX_OUTPUT_TOKENS,
+      maxAttempts: DESIGN_MANIFEST_MAX_ATTEMPTS,
+    },
+    signal,
+    hooks: stageHooks(input, budget, { stage: 'plan' }),
+  })
+  return execution.value
+}
+
+/** Restores the original plan of a retained draft instead of planning again. */
+function manifestFromDraft(
+  draft: DesignProvisionalDocument,
+  source: DesignGenerationSource,
+): DesignScreenManifest {
+  const parsed = DesignScreenManifestSchema.safeParse({
+    screens: (draft.frames ?? []).map((frame) => ({
+      key: frame.key,
+      name: frame.name,
+      purpose: frame.description,
+      screenType: frame.screenType,
+      featureIds: frame.featureIds,
+      acceptanceCriterionIds: frame.acceptanceCriterionIds,
+      device: frame.device,
+      interactions: frame.interactions,
+    })),
+    ...(draft.sharedVisualDirection ? { sharedVisualDirection: draft.sharedVisualDirection } : {}),
+  })
+  const validated = parsed.success ? validateManifest(parsed.data, source, null) : null
+  if (!validated || 'errors' in validated) {
+    throw new AiOperationError('stale', 'The Design draft no longer matches this project.', {
+      retryable: false,
+    })
+  }
+  return validated.manifest
+}
+
+/**
+ * Frame sizes follow the canonical project platform. A mobile project never
+ * receives desktop frames; a web project keeps the planned responsive device.
+ */
+function applyProjectPlatform(
+  manifest: DesignScreenManifest,
+  platform: 'mobile' | 'desktop',
+): DesignScreenManifest {
+  if (platform !== 'mobile') return manifest
+  return {
+    ...manifest,
+    screens: manifest.screens.map((screen) => ({ ...screen, device: 'mobile' })),
+  }
+}
+
+function frameFailure(error: AiOperationError): DesignFrameFailure {
+  switch (error.reason) {
+    case 'invalid-output':
+      return 'invalid-output'
+    case 'timeout':
+      return 'timeout'
+    case 'configuration':
+      return 'configuration'
+    default:
+      return 'provider'
+  }
+}
+
+/** One HTML call for one planned screen, validated and composed with its shell. */
+async function generateScreenHtml(input: {
+  request: ExecuteDesignGenerationInput
+  promptContext: DesignPromptContext
+  manifest: DesignScreenManifest
+  screen: DesignScreenManifestItem
+  contract: DesignContract
+  budget: DesignCallBudget
+  signal: AbortSignal
+  frameId: string
+  onAttempt: (attemptId: string | null) => void
+  onValidating: () => void
+}): Promise<string> {
+  const { request, manifest, screen, contract } = input
+  const group = layoutGroupForScreen(contract, screen.key)
+  const execution = await executeStructured<unknown, DesignScreenHtml>({
+    operationId: request.operationId,
+    operationType: 'design.generate-screens',
+    model: request.runtime.model,
+    modelId: request.runtime.modelId,
+    system: DESIGN_SCREEN_SYSTEM_PROMPT,
+    prompt: screenPrompt(
+      input.promptContext,
+      screen,
+      manifest,
+      contract.navigationVocabulary,
+      contract,
+      group,
+    ),
+    outputSchema: z.unknown(),
+    validate: (raw) => {
+      input.onValidating()
+      const extracted = extractDesignScreenHtml(raw)
+      if (!extracted) {
+        return { ok: false, errors: ['Return one object with a single "html" string field.'] }
+      }
+      let html = normalizeGeneratedDesignHtml(extracted)
+      if (group.kind === 'application') {
+        html = repairGeneratedApplicationScreenHtml(html)
+      }
+      const result = validateDesignScreenHtml(html)
+      if (!result.ok) {
+        return { ok: false, errors: result.issues ?? [result.error] }
+      }
+      // S03 layered completeness: a syntactically valid document that
+      // contains only a shell and an empty content region is rejected,
+      // while a deliberate empty-state screen keeps real content.
+      const completeness = validateScreenCompleteness(html, group)
+      if (!completeness.ok) {
+        return { ok: false, errors: completeness.errors }
+      }
+      return { ok: true, value: { html } }
+    },
+    ...(request.overrides?.structuredGenerator
+      ? { generate: request.overrides.structuredGenerator }
+      : {}),
+    limits: {
+      ...attemptLimits(input.budget, request.overrides),
+      maxOutputTokens: DESIGN_SCREEN_MAX_OUTPUT_TOKENS,
+      maxAttempts: DESIGN_SCREEN_MAX_ATTEMPTS,
+    },
+    signal: input.signal,
+    hooks: stageHooks(
+      request,
+      input.budget,
+      { stage: 'frame', frameId: input.frameId },
+      input.onAttempt,
+    ),
+  })
+  return composeScreenWithShell({
+    contract,
+    group,
+    activeScreenKey: screen.key,
+    html: execution.value.html,
+  })
+}
+
+/**
+ * Current state of every planned frame. Each change publishes one snapshot in
+ * which a ready frame always comes with its validated HTML, and unchanged
+ * screens keep their original timestamps.
+ */
+class DesignFrameBoard {
+  private readonly screens = new Map<string, DesignProvisionalScreen>()
+  readonly frames: DesignPlannedFrame[]
+
+  constructor(
+    frames: DesignPlannedFrame[],
+    screens: readonly DesignProvisionalScreen[],
+    private readonly sharedVisualDirection: string | undefined,
+    private readonly observe: ((provisional: DesignProvisionalDocument) => void) | undefined,
+  ) {
+    this.frames = frames
+    for (const screen of screens) this.screens.set(screen.id, screen)
+  }
+
+  update(ids: readonly string[], patch: Partial<Pick<DesignPlannedFrame, 'status' | 'attemptId'>>) {
+    this.change(ids, (frame) => {
+      const { failure: _failure, ...rest } = frame
+      return { ...rest, ...patch }
+    })
+  }
+
+  fail(ids: readonly string[], failure: DesignFrameFailure) {
+    this.change(ids, (frame) => ({ ...frame, status: 'failed', failure }))
+  }
+
+  complete(id: string, html: string) {
+    const frame = this.frames.find((candidate) => candidate.id === id)
+    if (!frame) return
+    const completedAt = new Date().toISOString()
+    this.screens.set(id, {
+      id,
+      name: frame.name,
+      description: frame.description,
+      featureIds: frame.featureIds,
+      acceptanceCriterionIds: frame.acceptanceCriterionIds,
+      screenType: frame.screenType,
+      viewport: frame.viewport,
+      html,
+      device: frame.device,
+      createdAt: completedAt,
+      updatedAt: completedAt,
+    })
+    this.update([id], { status: 'ready' })
+  }
+
+  pendingIds(): string[] {
+    return this.frames
+      .filter((frame) => isDesignFramePending(frame.status))
+      .map((frame) => frame.id)
+  }
+
+  /** Completed screens in canvas order, never in completion order. */
+  readyScreens(): DesignProvisionalScreen[] {
+    return this.frames.flatMap((frame) => {
+      const screen = this.screens.get(frame.id)
+      return screen ? [screen] : []
+    })
+  }
+
+  publish() {
+    const screens = this.readyScreens()
+    const bounded = boundDesignProvisional({
+      screens,
+      frames: [...this.frames],
+      ...(this.sharedVisualDirection ? { sharedVisualDirection: this.sharedVisualDirection } : {}),
+      totalScreens: this.frames.length,
+      completedScreens: screens.length,
+      updatedAt: new Date().toISOString(),
+    })
+    if (bounded) this.observe?.(bounded)
+  }
+
+  private change(
+    ids: readonly string[],
+    next: (frame: DesignPlannedFrame) => DesignPlannedFrame,
+  ): void {
+    if (ids.length === 0) return
+    this.frames.forEach((frame, index) => {
+      if (ids.includes(frame.id)) this.frames[index] = next(frame)
+    })
+    this.publish()
+  }
+}
+
 /**
  * Executes the bounded multi-call Design pipeline: one screen-manifest call,
  * then one HTML call per planned screen with bounded concurrency. Every call
  * shares the durable parent operation, its hooks/usage records, deadline,
  * cancellation signal and global provider-request budget.
+ *
+ * Frames settle independently. The operation succeeds only when every planned
+ * frame is ready; otherwise it fails after the remaining frames settled, and the
+ * published snapshot stays available as a draft for a targeted retry.
  */
 export async function executeDesignScreensGeneration(
   input: ExecuteDesignGenerationInput,
 ): Promise<DesignGenerationResultPayload> {
   const limits = AI_OPERATION_LIMITS['design.generate-screens']
-  const budget: DesignCallBudget = {
-    calls: 0,
-    deadline: Date.now() + limits.timeoutMs,
-  }
-  const hooks = budgetedHooks(input.hooks, budget)
+  const startedAt = Date.now()
+  const budget: DesignCallBudget = { calls: 0, deadline: startedAt + limits.timeoutMs }
   const sharedDeadline = new AbortController()
   const deadlineTimer = setTimeout(() => {
     sharedDeadline.abort(
@@ -690,251 +1041,237 @@ export async function executeDesignScreensGeneration(
     )
   }, limits.timeoutMs)
   const signal = AbortSignal.any([sharedDeadline.signal, input.signal])
+  const projectId = input.source.canvas.projectId
+  const operationLog = { projectId, operationId: input.operationId }
 
   const promptContext = buildDesignPromptContext(input.context, input.source, input.instruction)
   assertTransientPayloadWithinLimit(promptContext)
 
   try {
-    const manifestExecution = await executeStructured<unknown, DesignScreenManifest>({
-      operationId: input.operationId,
-      operationType: 'design.generate-screens',
-      model: input.runtime.model,
-      modelId: input.runtime.modelId,
-      system: DESIGN_GENERATION_SYSTEM_PROMPT,
-      prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
-      // The provider occasionally returns the screen array at the root even
-      // when asked for `{ screens: [...] }`. Accept either shape and validate
-      // with the canonical manifest schema below instead of discarding a
-      // structurally complete plan.
-      outputSchema: z.unknown(),
-      validate: (raw) => {
-        const parsed = DesignScreenManifestSchema.safeParse(
-          normalizeDesignScreenManifestCandidate(raw),
-        )
-        if (!parsed.success) {
-          return {
-            ok: false,
-            errors: parsed.error.issues.slice(0, 12).map((issue) => {
-              const path = issue.path.map(String).join('.')
-              return path.length > 0 ? `${path}: ${issue.message}` : issue.message
-            }),
-          }
-        }
-        // The contract is resolved from the accepted manifest afterwards, so
-        // layout-group membership is validated there rather than here.
-        const validated = validateManifest(
-          sanitizeManifestReferences(parsed.data, input.source),
-          input.source,
-          null,
-        )
-        return 'errors' in validated
-          ? { ok: false, errors: validated.errors }
-          : { ok: true, value: validated.manifest }
-      },
-      ...(input.overrides?.structuredGenerator
-        ? { generate: input.overrides.structuredGenerator }
-        : {}),
-      limits: {
-        timeoutMs: remainingTimeout(budget),
-        maxOutputTokens: DESIGN_MANIFEST_MAX_OUTPUT_TOKENS,
-        maxAttempts: 2,
-      },
-      signal,
-      hooks,
-    })
-    const manifest = manifestExecution.value
+    const platform =
+      resolveContextProjectPlatform(input.context) === 'mobile' ? 'mobile' : 'desktop'
+    const draft = input.continuation?.draft
+    const manifest = applyProjectPlatform(
+      draft
+        ? manifestFromDraft(draft, input.source)
+        : await planDesignScreens(input, promptContext, budget, signal),
+      platform,
+    )
     // S03 — one shared design contract for the whole screen set, resolved from
     // the accepted manifest so every screen call consumes the same branding,
-    // navigation vocabulary, sample identity and shell assignment. The shell
-    // platform comes from the confirmed technology stack: a native mobile
-    // stack gets the mobile tabbar shell; web products use the responsive
-    // application shell whose sidebar collapses at narrow viewports.
-    const designPlatform =
-      resolveContextProjectPlatform(input.context) === 'mobile' ? 'mobile' : 'desktop'
+    // navigation vocabulary, sample identity and shell assignment. The same
+    // manifest always resolves the same contract, so a retried frame receives
+    // the design system of the frames generated before it.
     const contract = resolveDesignContract({
-      projectId: input.source.canvas.projectId,
+      projectId,
       projectName: input.context.row.name,
       direction: input.source.direction,
       canvas: input.source.canvas,
       criteria: input.source.acCriteria,
-      platform: designPlatform,
+      platform,
       screens: manifest.screens.map((screen) => ({
         key: screen.key,
         name: screen.name,
         featureIds: screen.featureIds,
       })),
     })
-    // The server assigns each screen its layout group; a model-supplied group
-    // is honored only when it matches the deterministic assignment.
-    const screensWithGroups = manifest.screens.map((screen) => ({
-      ...screen,
-      layoutGroup: contract.screenLayouts[screen.key] ?? contract.layoutGroups[0]!.id,
-    }))
-    const navigation = contract.navigationVocabulary
 
-    const generated = new Map<string, string>()
-    const queue = [...manifest.screens]
-    const pipelineAbort = new AbortController()
-    const pipelineSignal = AbortSignal.any([signal, pipelineAbort.signal])
-    let firstError: unknown = null
-    const workers = Array.from(
-      { length: Math.min(DESIGN_SCREEN_CONCURRENCY, queue.length) },
-      async () => {
-        for (;;) {
-          if (pipelineSignal.aborted) {
-            if (firstError) throw firstError
-            throw new AiOperationError('cancelled', 'The AI request was cancelled.', {
-              retryable: false,
-            })
-          }
-          const screen = queue.shift()
-          if (!screen) return
-          try {
-            const group = layoutGroupForScreen(contract, screen.key)
-            const execution = await executeStructured<unknown, DesignScreenHtml>({
-              operationId: input.operationId,
-              operationType: 'design.generate-screens',
-              model: input.runtime.model,
-              modelId: input.runtime.modelId,
-              system: DESIGN_SCREEN_SYSTEM_PROMPT,
-              prompt: screenPrompt(promptContext, screen, manifest, navigation, contract, group),
-              outputSchema: z.unknown(),
-              validate: (raw) => {
-                const extracted = extractDesignScreenHtml(raw)
-                if (!extracted) {
-                  return {
-                    ok: false,
-                    errors: ['Return one object with a single "html" string field.'],
-                  }
-                }
-                let html = normalizeGeneratedDesignHtml(extracted)
-                if (group.kind === 'application') {
-                  html = repairGeneratedApplicationScreenHtml(html)
-                }
-                const result = validateDesignScreenHtml(html)
-                if (!result.ok) {
-                  return { ok: false, errors: result.issues ?? [result.error] }
-                }
-                // S03 layered completeness: a syntactically valid document that
-                // contains only a shell and an empty content region is rejected,
-                // while a deliberate empty-state screen keeps real content.
-                const completeness = validateScreenCompleteness(html, group)
-                if (!completeness.ok) {
-                  return { ok: false, errors: completeness.errors }
-                }
-                return { ok: true, value: { html } }
-              },
-              ...(input.overrides?.structuredGenerator
-                ? { generate: input.overrides.structuredGenerator }
-                : {}),
-              limits: {
-                timeoutMs: remainingTimeout(budget),
-                maxOutputTokens: DESIGN_SCREEN_MAX_OUTPUT_TOKENS,
-                maxAttempts: 6,
-              },
-              signal: pipelineSignal,
-              hooks,
-            })
-            generated.set(
-              screen.key,
-              composeScreenWithShell({
-                contract,
-                group,
-                activeScreenKey: screen.key,
-                html: execution.value.html,
-              }),
-            )
-            if (input.onProvisional) {
-              const completedAt = new Date().toISOString()
-              const completedScreens = screensWithGroups.flatMap((item) => {
-                const html = generated.get(item.key)
-                if (!html) return []
-                return [
-                  {
-                    id: assignDesignScreenId(input.source.canvas.projectId, item.key),
-                    name: item.name,
-                    description: item.purpose,
-                    featureIds: [...new Set(item.featureIds)],
-                    acceptanceCriterionIds: [...new Set(item.acceptanceCriterionIds)],
-                    screenType: item.screenType,
-                    viewport: DESIGN_DEVICE_VIEWPORTS[item.device],
-                    html,
-                    device: item.device,
-                    createdAt: completedAt,
-                    updatedAt: completedAt,
-                  },
-                ]
-              })
-              const bounded = boundDesignProvisional({
-                screens: completedScreens,
-                totalScreens: manifest.screens.length,
-                completedScreens: generated.size,
-                updatedAt: completedAt,
-              })
-              if (bounded) {
-                try {
-                  await input.onProvisional(bounded)
-                } catch {
-                  // Progress observation must never fail generation.
-                }
-              }
-            }
-          } catch (error) {
-            // One failed screen aborts sibling calls; the operation can never
-            // be reported successful with partial output.
-            if (!firstError) {
-              firstError = error
-              pipelineAbort.abort(error instanceof AiOperationError ? error : undefined)
-            }
-            throw error
-          }
-        }
-      },
-    )
-    // Wait for every in-flight provider call to settle so no late attempt
-    // outlives the operation's terminal state.
-    const settled = await Promise.allSettled(workers)
-    if (firstError) throw firstError
-    const rejected = settled.find((entry) => entry.status === 'rejected')
-    if (rejected && rejected.status === 'rejected') throw rejected.reason
-
-    const generatedAt = new Date().toISOString()
-    const screens: DesignScreen[] = screensWithGroups.map((screen) => {
-      const html = generated.get(screen.key)
-      if (!html) {
-        throw new AiOperationError(
-          'invalid-output',
-          'A required Design screen was not generated.',
-          { retryable: false },
-        )
-      }
+    const draftFrames = new Map(draft?.frames?.map((frame) => [frame.id, frame]) ?? [])
+    const draftScreens = new Map(draft?.screens.map((screen) => [screen.id, screen]) ?? [])
+    const requested = input.continuation ? new Set(input.continuation.frameIds) : null
+    const frames = manifest.screens.map((screen): DesignPlannedFrame => {
+      const id = assignDesignScreenId(projectId, screen.key)
+      const previous = draftFrames.get(id)
+      const generate = !draftScreens.has(id) && (requested === null || requested.has(id))
       return {
-        id: assignDesignScreenId(input.source.canvas.projectId, screen.key),
+        id,
+        key: screen.key,
         name: screen.name,
         description: screen.purpose,
+        screenType: screen.screenType,
         featureIds: [...new Set(screen.featureIds)],
         acceptanceCriterionIds: [...new Set(screen.acceptanceCriterionIds)],
-        screenType: screen.screenType,
-        viewport: DESIGN_DEVICE_VIEWPORTS[screen.device],
-        html,
+        interactions: screen.interactions,
         device: screen.device,
-        createdAt: generatedAt,
-        updatedAt: generatedAt,
+        viewport: DESIGN_DEVICE_VIEWPORTS[screen.device],
+        ...(generate || !previous
+          ? { status: 'queued' }
+          : {
+              status: draftScreens.has(id) ? 'ready' : previous.status,
+              ...(previous.attemptId ? { attemptId: previous.attemptId } : {}),
+              ...(previous.failure ? { failure: previous.failure } : {}),
+            }),
       }
     })
+    const board = new DesignFrameBoard(
+      frames,
+      draft?.screens ?? [],
+      manifest.sharedVisualDirection,
+      input.onProvisional,
+    )
+    board.publish()
+    log.info(
+      {
+        ...operationLog,
+        stage: 'plan',
+        frames: frames.length,
+        requestedFrames: board.pendingIds().length,
+        continued: Boolean(draft),
+        durationMs: Date.now() - startedAt,
+      },
+      'Design frames registered',
+    )
+
+    const queue = manifest.screens.flatMap((screen) => {
+      const id = assignDesignScreenId(projectId, screen.key)
+      return board.pendingIds().includes(id) ? [{ id, screen }] : []
+    })
+    // Set once no further frame may start: cancellation, the operation deadline,
+    // or a failure that every remaining frame would repeat.
+    const halt: { error: AiOperationError | null } = { error: null }
+    let providerFailures = 0
+    const runFrames = async (): Promise<void> => {
+      for (;;) {
+        const next = halt.error || signal.aborted ? undefined : queue.shift()
+        if (!next) return
+        const frameStartedAt = Date.now()
+        let attempts = 0
+        let attemptId: string | null = null
+        try {
+          const html = await generateScreenHtml({
+            request: input,
+            promptContext,
+            manifest,
+            screen: next.screen,
+            contract,
+            budget,
+            signal,
+            frameId: next.id,
+            onAttempt: (id) => {
+              attempts += 1
+              attemptId = id
+              board.update([next.id], { status: 'generating', ...(id ? { attemptId: id } : {}) })
+            },
+            onValidating: () => board.update([next.id], { status: 'validating' }),
+          })
+          board.complete(next.id, html)
+          providerFailures = 0
+          log.info(
+            {
+              ...operationLog,
+              stage: 'frame',
+              frameId: next.id,
+              attemptId,
+              attempts,
+              outcome: 'ready',
+              durationMs: Date.now() - frameStartedAt,
+            },
+            'Design frame settled',
+          )
+        } catch (error) {
+          const classified = classifyProviderError(error)
+          const cancelled = classified.reason === 'cancelled' || input.signal.aborted
+          if (cancelled) {
+            halt.error ??= classified
+            board.update([next.id], { status: 'cancelled' })
+          } else {
+            const failure = frameFailure(classified)
+            board.fail([next.id], failure)
+            providerFailures = failure === 'provider' ? providerFailures + 1 : 0
+            if (
+              failure === 'configuration' ||
+              sharedDeadline.signal.aborted ||
+              providerFailures >= DESIGN_PROVIDER_FAILURE_LIMIT
+            ) {
+              halt.error ??= classified
+            }
+          }
+          log.warn(
+            {
+              ...operationLog,
+              stage: 'frame',
+              frameId: next.id,
+              attemptId,
+              attempts,
+              outcome: cancelled ? 'cancelled' : 'failed',
+              reason: classified.reason,
+              detail: classified.detail,
+              retryable: !cancelled && classified.reason !== 'configuration',
+              durationMs: Date.now() - frameStartedAt,
+            },
+            'Design frame settled',
+          )
+        }
+      }
+    }
+    // Every in-flight provider call settles here, so no late attempt outlives
+    // the operation's terminal state.
+    await Promise.all(
+      Array.from({ length: Math.min(DESIGN_SCREEN_CONCURRENCY, queue.length) }, runFrames),
+    )
+
+    if (input.signal.aborted || halt.error?.reason === 'cancelled') {
+      board.update(board.pendingIds(), { status: 'cancelled' })
+      const reason: unknown = input.signal.reason
+      throw reason instanceof AiOperationError
+        ? reason
+        : (halt.error ??
+            new AiOperationError('cancelled', 'The AI request was cancelled.', {
+              retryable: false,
+            }))
+    }
+    board.fail(
+      board.pendingIds(),
+      halt.error && !sharedDeadline.signal.aborted ? frameFailure(halt.error) : 'timeout',
+    )
+
+    const screens: DesignScreen[] = board.readyScreens()
+    log.info(
+      {
+        ...operationLog,
+        stage: 'frames',
+        ready: screens.length,
+        total: board.frames.length,
+        providerCalls: budget.calls,
+        durationMs: Date.now() - startedAt,
+      },
+      'Design frames settled',
+    )
+    if (screens.length < board.frames.length) {
+      throw incompleteDesignError(board.frames, screens.length)
+    }
     const screenSet = validateDesignScreenSet(screens)
     if (!screenSet.ok) {
       throw new AiOperationError('invalid-output', screenSet.error, { retryable: false })
     }
     return {
-      projectId: input.source.canvas.projectId,
+      projectId,
       directionId: input.source.direction.id,
       directionRevision: input.source.directionRevision,
       sourceReferences: sourceReferences(input.source, contract),
       screens,
-      generatedAt,
+      generatedAt: new Date().toISOString(),
     }
   } finally {
     clearTimeout(deadlineTimer)
   }
+}
+
+/** Operation-level failure for a plan that still has frames without content. */
+function incompleteDesignError(
+  frames: readonly DesignPlannedFrame[],
+  readyCount: number,
+): AiOperationError {
+  const failures = frames.flatMap((frame) => (frame.failure ? [frame.failure] : []))
+  const reason = failures.includes('configuration') ? 'configuration' : failures[0]
+  return new AiOperationError(
+    reason ?? 'interrupted',
+    'Some Design frames could not be generated.',
+    {
+      retryable: false,
+      detail: `frames ready ${readyCount}/${frames.length}${
+        failures.length > 0 ? `; failed: ${failures.join(', ')}` : ''
+      }`,
+    },
+  )
 }
