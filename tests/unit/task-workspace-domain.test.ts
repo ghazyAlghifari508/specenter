@@ -489,7 +489,9 @@ describe('F16 task management transactions', () => {
     const state = makeWorkspace()
     const options = getInvalidPrerequisiteChoices(state.tasks, 'task_002')
     expect(options.get('task_002')).toMatch(/itself/)
-    expect(options.get('task_001')).toMatch(/cycle/)
+    // task_003 waits for task_002; task_001 is already its valid prerequisite.
+    expect(options.get('task_003')).toMatch(/cycle/)
+    expect(options.get('task_001')).toBeUndefined()
     expect(options.get('task_004')).toBeUndefined()
 
     const rejected = setTaskPrerequisites(state, 'task_002', ['task_002'], NOW)

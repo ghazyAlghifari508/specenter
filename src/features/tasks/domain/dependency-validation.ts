@@ -60,7 +60,10 @@ export function findDependencyCycle(tasks: readonly ImplementationTask[]): strin
   return null
 }
 
-/** True when adding prerequisiteId as a prerequisite of taskId closes a cycle. */
+/**
+ * True when adding prerequisiteId as a prerequisite of taskId closes a cycle:
+ * the prerequisite already waits, directly or not, for the task.
+ */
 export function wouldCreateCycle(
   tasks: readonly ImplementationTask[],
   taskId: string,
@@ -70,11 +73,11 @@ export function wouldCreateCycle(
     return true
   }
   const byId = new Map(tasks.map((task) => [task.id, task]))
-  const pending = [taskId]
+  const pending = [prerequisiteId]
   const seen = new Set<string>()
   while (pending.length > 0) {
     const current = pending.pop()!
-    if (current === prerequisiteId) {
+    if (current === taskId) {
       return true
     }
     if (seen.has(current)) {
