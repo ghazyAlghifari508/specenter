@@ -80,7 +80,7 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 | PRD (Spec) generation              | Feature graph / instruction              | PRD document                                          | Progressive (persisted provisional sections, polled) | R03 durable `spec.generate-document`: server-authoritative registration, captured Features Map source snapshot, progressive read-only preview, canonical acceptance with drift detail, editable accepted Spec   |
 | AC generation                      | PRD document / instruction               | AC document                                           | Progressive (validated criteria, polled)             | P08 durable `ac.generate-criteria`; R03 progressive validated criteria, canonical acceptance with drift detail                                                                                                  |
 | Design generation                  | PRD + AC / instruction                   | Screens                                               | Progressive (validated screens, polled)              | P09 durable `design.generate-screens` (multi-call); R03 progressive sandboxed screens, canonical acceptance with drift detail                                                                                   |
-| Build plan generation              | AC + features + Design / instruction     | Build plan                                            | Progressive (validated phases/tasks, polled)         | P10 durable `build.generate-plan`; R03 progressive dependency-closed phases/tasks, canonical acceptance with drift detail                                                                                       |
+| Build plan generation              | AC + features + Design / instruction     | Build plan                                            | Progressive (validated tasks per feature, polled)    | P10 durable `build.generate-plan`; one unit per confirmed feature with retained drafts and targeted retry, canonical acceptance with drift detail                                                               |
 
 Workspace Assistant chat responses are served by the configured provider
 (`workspace.assist`); structured proposals still require explicit approval and
@@ -211,8 +211,9 @@ Layout:   lock project → Build artifact; check layout revision; validate
 2. Resolve canonical Spec, AC, Feature Canvas, Tech Stack and applicable Design;
    enforce AC freshness/validity/coverage and Design prerequisite
 3. Register durable build.generate-plan operation with server-computed revisions
-4. Worker: claim → execute one bounded structured call with repair → validate
-   references/graph → re-check sources → persist result/usage → finalize
+4. Worker: claim → publish the confirmed hierarchy → generate and validate each
+   feature independently → persist each finished feature → finalize; an unfinished
+   plan keeps its draft and only its missing features are retried
 5. Acceptance (separate transaction): lock project → Spec → AC → Design → Build;
    verify stored successful operation + all source revisions; reject an existing
    artifact unless this exact operation was already accepted; insert artifact,

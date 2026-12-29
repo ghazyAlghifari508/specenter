@@ -104,45 +104,62 @@ load tasks or version history.
     committed, non-stale Design is required; non-UI projects skip Design;
   - an existing Build artifact is a `conflict` (no regenerate-all workflow).
 - Executable input: `BuildGenerationExecutableInputSchema` stores only
-  server-computed revisions plus an optional bounded instruction. It contains
+  server-computed revisions plus an optional bounded instruction and, for a
+  retry, the operation and features it continues. It contains
   no prompt, provider setting, project copy or generated task.
 - Worker dispatch: `prepareBuildGeneration` in
   `src/server/ai/worker-handler.ts` revalidates ownership/access, the canonical
   source chain, executable preconditions and the absence of an artifact before
-  claiming, and revalidates after execution so a changed source fails the
-  operation instead of persisting stale output.
+  claiming. A source that changes while the plan is generated is found by
+  acceptance, which compares every captured revision and rejects a stale plan.
 - Trusted prompt: `BUILD_GENERATION_SYSTEM_PROMPT`; project material is
-  serialized inside `<project_data>` as untrusted data.
+  serialized inside `<project_data>` and `<feature_data>` as untrusted data.
 
-### Structured output contract
+### Hierarchy and generation units
 
-`BuildModelPlanSchema` (`src/features/tasks/domain/generation/model-plan.ts`) is
-the bounded model-facing contract: summary, phases with temporary keys/titles,
-and tasks with temporary keys, phase key, title, objective, implementation
-scope, verification requirements, optional priority, feature/subfeature/
-requirement/criterion/Design-screen references and dependency keys.
-The model never emits a persisted `TaskWorkspaceState`.
+The confirmed Scope is the only source of the plan's hierarchy.
+`resolveBuildScope` (`provisional-plan.ts`) reads areas, features and subfeatures
+from the Feature Canvas; an area with features becomes one phase. The hierarchy is
+published before the first provider call and is never part of a model response.
 
-The server constructs canonical task/phase identities, display ids, project
-identity, ordering, initial `To do` status, review state, timestamps, source
-references, initial layout and the initial version.
+One canonical feature is one unit: one structured call that returns only tasks.
+Two units run at a time. A unit is `queued`, `generating`, `ready`, `failed` or
+`cancelled`, settles independently, and is published only when every subfeature (or
+the feature itself, when it has none) has a valid task.
 
-### Semantic validation and traceability
+`planFeatureTasks` (`feature-tasks.ts`) validates each task on its own. A task whose
+parent is missing, unknown, in another feature, an area or the project is rejected
+and reported to the next attempt; valid neighbours are kept. A title is never used to
+guess a parent. Unknown requirement, criterion, screen and dependency ids are removed
+from the task and counted in the log. A dependency that closes a cycle is rejected.
 
-`validateAndBuildBuildPlan` (`src/features/tasks/domain/generation/build-plan.ts`)
-validates beyond the Zod shape:
+Task ids are derived from the feature id and the task key, so a repeated response or
+a retry cannot create a second copy of a task.
 
-- unique phase/task keys and unique task titles;
-- every task belongs to a declared phase; empty phases are pruned;
-- feature references exist (module/project ids are rejected);
-- subfeature references exist and their owning feature is referenced (or is
-  unambiguously added from the canonical parent);
-- requirement references resolve to committed Spec heading ids, or to one
-  unique heading text (ambiguous text is rejected);
-- criterion references exist in the committed AC;
-- Design screen references exist in the committed Design and use its captured
-  version; references are rejected when no Design is committed;
-- dependencies reference real task keys, are deduplicated and never self-refer.
+### Drafts, retry and cancellation
+
+- Progress is stored in `execution_operations.progress.build` with the feature
+  hierarchy revision it belongs to. It is a draft and never an artifact.
+- A failed or cancelled operation keeps its draft. Recovery returns it as
+  `partialOperationId`; reading it starts no generation.
+- A retry names the retained operation and its unfinished features
+  (`BuildFeatureRetrySchema`). The server loads the draft by owner, project and
+  source revisions, refuses finished features, and generates only the requested ones.
+  A second request while the retry is active joins it.
+- The plan can be accepted only when every feature is ready.
+- Status, selection, view and viewport changes on an unsaved plan are kept in
+  `sessionStorage` (`specenter:build-draft-changes:*`). They are written through the
+  ordinary progress and layout mutations right after acceptance, before the saved
+  plan is shown.
+- `ArtifactRouteGuard` looks up a generation once before it leaves an address whose
+  artifact is not committed, so a reload keeps the Build address.
+
+### Assistant plan contract
+
+`BuildModelPlanSchema` (`model-plan.ts`) and `validateAndBuildBuildPlan`
+(`build-plan.ts`) are the contract of Workspace Assistant revisions of a whole plan:
+unique phase and task keys, declared phases, existing feature, subfeature,
+requirement, criterion and screen references, and a valid dependency graph.
 
 `validateCanonicalBuildTasks` re-checks a canonical plan after every mutation:
 identity/display uniqueness, phase membership, all references, cross-project
@@ -154,12 +171,15 @@ tasks and the complete dependency graph (reusing `collectDependencyIssues`).
 
 | Limit                            | Value                                           |
 | -------------------------------- | ----------------------------------------------- |
-| Operation deadline               | 300 s                                           |
-| Output tokens                    | 16,000                                          |
-| Provider attempts (incl. repair) | 3                                               |
+| Operation deadline               | 420 s                                           |
+| Deadline per attempt             | 120 s                                           |
+| Output tokens per feature        | 12,000                                          |
+| Provider attempts per feature    | 3                                               |
+| Repeated attempts per plan       | 16                                              |
+| Features generated at a time     | 2                                               |
 | Queue expiration                 | 480 s (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`) |
-| Maximum model phases             | 12                                              |
-| Maximum model tasks              | 80                                              |
+| Maximum model phases             | 24                                              |
+| Maximum model tasks              | 200                                             |
 | Maximum dependencies per task    | 8                                               |
 | Maximum references per kind      | 40                                              |
 | Maximum scope/verification items | 12 per task                                     |
@@ -168,8 +188,9 @@ tasks and the complete dependency graph (reusing `collectDependencyIssues`).
 
 There is one coordinated attempt budget: AI SDK retries are disabled and
 pg-boss retries are disabled, so repair attempts cannot multiply into an
-unbounded chain. An over-limit plan is an explicit generation failure, never a
-silently truncated plan.
+unbounded chain. After two consecutive features fail on the provider, the remaining
+features are not tried. A Scope with more subfeatures than one plan can hold is an
+explicit failure, never a silently truncated plan.
 
 ## Dependency graph integrity
 
@@ -198,7 +219,8 @@ owner-scoped transaction:
    edits, progress, layout and history.
 6. Verify the executable input and the result's source references against
    current canonical Spec, AC, Feature Canvas, Tech Stack and applicable Design.
-7. Validate phases/tasks, references, display numbers, dependencies and bounds.
+7. Validate phases/tasks, references, display numbers, dependencies and bounds,
+   and reject a task that is not attached to one valid parent of the Scope.
 8. Insert the artifact (write revisions 1/1/1, deterministic map layout,
    initial board order) and the initial immutable generated version atomically.
 9. Advance the project metadata revision and commit.
@@ -217,7 +239,8 @@ Transport: `src/schemas/build.ts` → `src/services/project-functions.ts` →
   entries and map positions; added tasks receive valid identities, initial
   status, board placement and deterministic map positions.
 - `mutateBuildProgressRow` supports `set-status` (manual provenance, server
-  timestamp, dependency warning) and `reorder-board` with
+  timestamp; completing a task before its prerequisites is a conflict unless
+  `acknowledgeWarning` is set) and `reorder-board` with
   `expectedProgressWriteRevision`. Board entries must reference canonical tasks
   in their actual status column; missing tasks are appended deterministically.
 - `saveBuildLayoutRow` accepts positions, viewport, viewport initialization,

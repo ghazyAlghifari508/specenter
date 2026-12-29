@@ -107,7 +107,7 @@ the browser reads them through the existing authenticated, polled operation
 status request. Provider execution is independent of the browser connection.
 `executeStructuredStream()` and `executeTextStream()` remain the reusable
 streaming primitives and were live-verified; `executeStructured()` also accepts
-an opt-in `stream` option used by Spec, AC and Build generation.
+an opt-in `stream` option used by Spec and AC generation.
 
 ## Operation definitions, classification, and budgets
 
@@ -125,7 +125,7 @@ an opt-in `stream` option used by Spec, AC and Build generation.
 | `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000                        | 3                                    |
 | `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000                        | 3                                    |
 | `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 plan, 24000 per screen | 3 plan, 4 per screen, 30 calls total |
-| `build.generate-plan`                    | worker, project-scoped                | 300s    | 16000                        | 3                                    |
+| `build.generate-plan`                    | worker, project-scoped (multi-call)   | 420s    | 12000 per feature            | 3 per feature, 16 repeats total      |
 | `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000                        | 2                                    |
 | `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500                         | 3                                    |
 
@@ -133,7 +133,7 @@ Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
 operation safeguard 3; maximum transient input snapshot 256 KiB; queue
 expiration 480 seconds (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`), above the
-longest operation deadline (420s Design).
+longest operation deadline (420s Design and Build).
 
 Classification (D23):
 
@@ -141,7 +141,8 @@ Classification (D23):
 - Durable worker-backed generation: `tech-stack.recommend-stack`,
   `tech-stack.generate-features` (P07), `spec.generate-document` /
   `ac.generate-criteria` (P08), `design.generate-screens` (P09, a bounded
-  multi-call pipeline sharing one operation) and `build.generate-plan` (P10)
+  multi-call pipeline sharing one operation) and `build.generate-plan` (P10, one
+  call per canonical feature sharing one operation)
   via `pnpm worker` and their start operations in `durable-operations.ts`,
   `spec-operations.ts`, `ac-operations.ts`, `design-operations.ts` and
   `build-operations.ts`.
@@ -180,7 +181,7 @@ questions in the current phase (no second follow-up recommendation call).
 Two optional limits exist for multi-call operations: `attemptTimeoutMs` ends one
 stalled attempt without using the time of the next one, and `transportBackoffMs`
 replaces the linear backoff with an exponential one for provider and network
-failures. Only Design sets them. A response that ends before its output is
+failures. Design and Build set them. A response that ends before its output is
 complete is retryable `invalid-output` with detail `output-truncated`, and the
 repair prompt asks for a more compact object.
 
@@ -189,10 +190,10 @@ with the same attempt/cancellation/usage hooks; partial text is never treated
 as a completed structured artifact. `executeStructured()` additionally accepts
 an opt-in `stream: { generate?, onPartial }` option that preserves the same
 bounded attempt loop, deadline, cancellation, usage accounting and validation.
-It is enabled for Spec, AC and Build only when a provider model or an injected
+It is enabled for Spec and AC only when a provider model or an injected
 stream generator exists, so deterministic non-streaming test overrides keep the
-existing path. Design is a multi-call pipeline whose progressive progress is
-emitted per validated screen rather than by token streaming.
+existing path. Design and Build are multi-call pipelines whose progress is emitted
+per validated screen or feature rather than by token streaming.
 
 ## Progress and streaming contract
 
@@ -202,7 +203,7 @@ emitted per validated screen rather than by token streaming.
 - `progress` (JSONB): namespaced provisional snapshots
   `{ prd?, ac?, design?, build? }`. Each namespace is validated by its schema
   and bounded before persistence: Spec ≤ 64 KiB, AC ≤ 40 criteria / 64 KiB,
-  Build ≤ 24 phases / 200 tasks / 64 KiB (dependency-closed), Design ≤ 8
+  Build ≤ 24 phases / 200 tasks / 2 MB (one state per feature), Design ≤ 8
   frames / 1.6 MB, above the canonical total HTML limit so an acceptable set is
   never cut. Writes are fenced by execution authority, require
   `status = 'running'`, and are coalesced by the worker (first snapshot
@@ -214,7 +215,9 @@ emitted per validated screen rather than by token streaming.
 Progress is a preview only and is never accepted as an artifact. Success clears
 it. A failed or cancelled operation keeps the draft that belongs to its type
 (`recoverableOperationProgress`); for Design that is the plan, the state of every
-frame and the finished screens, which a frame retry continues from. The public
+frame and the finished screens, which a frame retry continues from. For Build it
+is the state of every feature and the finished tasks, which a feature retry continues
+from. The public
 record parses it at the boundary and omits invalid data. Acceptance always
 re-validates the canonical source; a stale result is rejected with named drift
 fields where available.
