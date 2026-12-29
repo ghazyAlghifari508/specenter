@@ -99,6 +99,47 @@ function createProgressThrottle<T>(
   }
 }
 
+/**
+ * Coalesces streamed Scope snapshots into bounded writes while retaining the
+ * newest snapshot so `flush()` can persist the latest validated entities before
+ * a failure or completion transition closes the operation.
+ */
+function createFlushableProgressWriter<T>(
+  write: (value: T) => Promise<void>,
+  minIntervalMs = 450,
+): { push(value: T): Promise<void>; flush(): Promise<void> } {
+  let lastWriteAt = 0
+  let activeWrite: Promise<void> | null = null
+  let pending: { value: T } | null = null
+
+  const drain = async (): Promise<void> => {
+    if (activeWrite) {
+      await activeWrite
+    }
+    if (!pending) return
+    const next = pending.value
+    pending = null
+    lastWriteAt = Date.now()
+    activeWrite = write(next).finally(() => {
+      activeWrite = null
+    })
+    await activeWrite
+  }
+
+  return {
+    async push(value) {
+      pending = { value }
+      if (activeWrite) return
+      const now = Date.now()
+      if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
+      await drain()
+    },
+    async flush() {
+      await drain()
+    },
+  }
+}
+
 export interface DurableJobRunOptions {
   overrides?: AiExecutionOverrides
   /** Outer abort signal (pg-boss job signal / worker shutdown). */
@@ -457,16 +498,24 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
-      const result = await executeFeatureGeneration({
-        operationId: operation.id,
-        context,
-        runtime,
-        overrides,
-        hooks,
-        signal,
+      const progressWriter = createFlushableProgressWriter(async (provisional) => {
+        await hooks.onProgress?.(operation.id, { features: provisional })
       })
-      await prepareFeatureGeneration(operation)
-      return { operationType: 'tech-stack.generate-features', result }
+      try {
+        const result = await executeFeatureGeneration({
+          operationId: operation.id,
+          context,
+          runtime,
+          overrides,
+          hooks,
+          signal,
+          onProvisional: (provisional) => progressWriter.push(provisional),
+        })
+        await prepareFeatureGeneration(operation)
+        return { operationType: 'tech-stack.generate-features', result }
+      } finally {
+        await progressWriter.flush()
+      }
     }
   }
   if (operation.operationType === 'spec.generate-document') {

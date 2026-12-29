@@ -54,14 +54,26 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     ? parsedErrorCodeResult.data
     : null
 
-  // Provisional progress is only meaningful while the operation can still
-  // advance; terminal rows never expose a preview.
-  const terminal =
-    row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled'
-  const parsedProgress =
-    !terminal && row.progress !== null && row.progress !== undefined
+  // Provisional progress is exposed while running. For failed/cancelled Scope
+  // generations, retained validated partial nodes remain readable so users can
+  // recover them after an interruption or page reload; succeeded operations and
+  // other terminal operation types never expose a preview.
+  const canExposeProgress =
+    row.status !== 'succeeded' &&
+    (row.status !== 'failed' && row.status !== 'cancelled'
+      ? true
+      : row.operationType === 'tech-stack.generate-features')
+  const rawProgress =
+    canExposeProgress && row.progress !== null && row.progress !== undefined
       ? OperationProgressSchema.safeParse(row.progress)
       : null
+  const exposedProgress = rawProgress?.success
+    ? row.status === 'failed' || row.status === 'cancelled'
+      ? rawProgress.data.features
+        ? { features: rawProgress.data.features }
+        : null
+      : rawProgress.data
+    : null
 
   return AiOperationPublicRecordSchema.parse({
     id: row.id,
@@ -72,7 +84,7 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     modelId: row.modelId,
     attemptCount: row.attemptCount,
     result: validatedResult,
-    ...(parsedProgress?.success ? { progress: parsedProgress.data } : {}),
+    ...(exposedProgress ? { progress: exposedProgress } : {}),
     errorCode: parsedErrorCode,
     errorMessage: parsedErrorCode ? safeFailureMessage(parsedErrorCode) : null,
     errorDetail: row.errorDetail ?? null,

@@ -15,6 +15,7 @@ import { boundProvisionalSpec } from '@/features/prd/domain/generation/provision
 import { boundAcProvisional } from '@/features/ac/domain/generation/provisional-criteria'
 import { boundBuildProvisional } from '@/features/tasks/domain/generation/provisional-plan'
 import { boundDesignProvisional } from '@/features/design/domain/generation/provisional-design'
+import { boundProvisionalScope } from '@/features/feature-canvas/domain/generation/provisional-scope'
 import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
@@ -635,6 +636,26 @@ export async function finalizeOperationSuccess(
 }
 
 /**
+ * Retains validated partial Scope progress on failed/cancelled Scope operations
+ * so users can recover generated nodes after interruption or reload. All other
+ * operation types clear progress on terminal states to match existing contracts.
+ */
+function retainRecoverableFailureProgress(
+  operationType: AiOperationType,
+  progress: unknown,
+): OperationProgress | null {
+  if (operationType !== 'tech-stack.generate-features' || !progress) {
+    return null
+  }
+  const parsed = OperationProgressSchema.safeParse(progress)
+  if (!parsed.success || !parsed.data.features) {
+    return null
+  }
+  const bounded = boundProvisionalScope(parsed.data.features)
+  return bounded ? { features: bounded } : null
+}
+
+/**
  * Finalizes a non-success terminal state atomically:
  * - `queued` or `running` -> `failed`
  * - `cancellation_requested` -> `cancelled` (cancellation wins)
@@ -656,6 +677,8 @@ export async function finalizeOperationFailure(
         status: schema.executionOperations.status,
         owner: schema.executionOperations.executionOwner,
         generation: schema.executionOperations.executionGeneration,
+        operationType: schema.executionOperations.operationType,
+        progress: schema.executionOperations.progress,
       })
       .from(schema.executionOperations)
       .where(eq(schema.executionOperations.id, operationId))
@@ -675,6 +698,7 @@ export async function finalizeOperationFailure(
     }
 
     const now = new Date()
+    const retainedProgress = retainRecoverableFailureProgress(locked.operationType, locked.progress)
     const terminalPatch = {
       completedAt: now,
       executionOwner: null,
@@ -687,8 +711,8 @@ export async function finalizeOperationFailure(
           ...terminalPatch,
           status: 'cancelled',
           cancelledAt: now,
-          progress: null,
-          progressUpdatedAt: null,
+          progress: retainedProgress,
+          progressUpdatedAt: retainedProgress ? now : null,
           errorCode: 'cancelled',
           errorMessage: null,
           errorDetail: null,
@@ -710,8 +734,8 @@ export async function finalizeOperationFailure(
       .set({
         ...terminalPatch,
         status: 'failed',
-        progress: null,
-        progressUpdatedAt: null,
+        progress: retainedProgress,
+        progressUpdatedAt: retainedProgress ? now : null,
         errorCode: failure.code,
         errorMessage: failure.message,
         errorDetail: failure.detail?.slice(0, 200) ?? null,
@@ -732,30 +756,61 @@ export async function finalizeOperationCancelled(
   operationId: string,
   authority?: ExecutionAuthority,
 ): Promise<AiOperationRow | null> {
-  const now = new Date()
-  const [row] = await getDatabase()
-    .update(schema.executionOperations)
-    .set({
-      status: 'cancelled',
-      completedAt: now,
-      cancelledAt: now,
-      progress: null,
-      progressUpdatedAt: null,
-      errorCode: 'cancelled',
-      errorMessage: null,
-      errorDetail: null,
-      executionOwner: null,
-      leaseExpiresAt: null,
-    })
-    .where(
-      and(
-        eq(schema.executionOperations.id, operationId),
-        inArray(schema.executionOperations.status, ['queued', 'cancellation_requested']),
-        executionAuthorityCondition(authority),
-      ),
-    )
-    .returning()
-  return row ?? null
+  const db = getDatabase()
+  return db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({
+        status: schema.executionOperations.status,
+        owner: schema.executionOperations.executionOwner,
+        generation: schema.executionOperations.executionGeneration,
+        operationType: schema.executionOperations.operationType,
+        progress: schema.executionOperations.progress,
+      })
+      .from(schema.executionOperations)
+      .where(eq(schema.executionOperations.id, operationId))
+      .limit(1)
+      .for('update')
+    if (!locked) return null
+    if (locked.status !== 'queued' && locked.status !== 'cancellation_requested') {
+      return null
+    }
+    if (locked.owner !== null) {
+      if (
+        !authority ||
+        locked.owner !== authority.owner ||
+        locked.generation !== authority.generation
+      ) {
+        return null
+      }
+    } else if (authority) {
+      return null
+    }
+    const now = new Date()
+    const retainedProgress = retainRecoverableFailureProgress(locked.operationType, locked.progress)
+    const [row] = await tx
+      .update(schema.executionOperations)
+      .set({
+        status: 'cancelled',
+        completedAt: now,
+        cancelledAt: now,
+        progress: retainedProgress,
+        progressUpdatedAt: retainedProgress ? now : null,
+        errorCode: 'cancelled',
+        errorMessage: null,
+        errorDetail: null,
+        executionOwner: null,
+        leaseExpiresAt: null,
+      })
+      .where(
+        and(
+          eq(schema.executionOperations.id, operationId),
+          inArray(schema.executionOperations.status, ['queued', 'cancellation_requested']),
+          executionAuthorityCondition(authority),
+        ),
+      )
+      .returning()
+    return row ?? null
+  })
 }
 
 /**
@@ -860,6 +915,10 @@ export async function updateOperationProgress(
   const parsed = OperationProgressSchema.safeParse(progress)
   if (!parsed.success) return false
   const bounded: OperationProgress = {}
+  if (parsed.data.features) {
+    const features = boundProvisionalScope(parsed.data.features)
+    if (features) bounded.features = features
+  }
   if (parsed.data.prd) {
     const spec = boundProvisionalSpec(parsed.data.prd)
     if (spec) bounded.prd = spec
@@ -876,7 +935,8 @@ export async function updateOperationProgress(
     const build = boundBuildProvisional(parsed.data.build)
     if (build) bounded.build = build
   }
-  if (!bounded.prd && !bounded.ac && !bounded.design && !bounded.build) return false
+  if (!bounded.features && !bounded.prd && !bounded.ac && !bounded.design && !bounded.build)
+    return false
   const [row] = await getDatabase()
     .update(schema.executionOperations)
     .set({ progress: bounded, progressUpdatedAt: new Date() })

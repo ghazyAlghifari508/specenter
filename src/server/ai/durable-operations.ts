@@ -1,10 +1,11 @@
 import '@tanstack/react-start/server-only'
 import type { z } from 'zod'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import { executionOperations } from '@/db/schema'
 import {
   AiFailureReasonSchema,
+  OperationProgressSchema,
   StartFeatureGenerationInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   StartDurableTechStackRecommendationInputSchema,
@@ -376,6 +377,35 @@ export async function findRecoverableDurableOperation(input: {
   return operation ?? null
 }
 
+async function findPartialFeatureGeneration(
+  accountId: string,
+  projectId: string,
+  fingerprint: string,
+): Promise<{ id: string } | null> {
+  const candidates = await getDatabase()
+    .select({ id: executionOperations.id, progress: executionOperations.progress })
+    .from(executionOperations)
+    .where(
+      and(
+        eq(executionOperations.accountId, accountId),
+        eq(executionOperations.projectId, projectId),
+        eq(executionOperations.operationType, 'tech-stack.generate-features'),
+        eq(executionOperations.requestFingerprint, fingerprint),
+        inArray(executionOperations.status, ['failed', 'cancelled']),
+        isNotNull(executionOperations.progress),
+      ),
+    )
+    .orderBy(desc(executionOperations.createdAt))
+    .limit(5)
+  for (const candidate of candidates) {
+    const parsed = OperationProgressSchema.safeParse(candidate.progress)
+    if (parsed.success && parsed.data.features?.nodes.some((node) => node.kind === 'module')) {
+      return { id: candidate.id }
+    }
+  }
+  return null
+}
+
 export async function recoverFeatureGenerationOperation(input: unknown, request?: Request) {
   const authenticated = await authenticateAiInput(
     input,
@@ -395,7 +425,14 @@ export async function recoverFeatureGenerationOperation(input: unknown, request?
       revisions,
     })
     const operation = await findRecoverableFeatureGeneration(accountId, projectId, fingerprint)
-    return { ok: true as const, operationId: operation?.id ?? null }
+    if (operation) {
+      return { ok: true as const, operationId: operation.id }
+    }
+    const partial = await findPartialFeatureGeneration(accountId, projectId, fingerprint)
+    if (partial) {
+      return { ok: true as const, operationId: null, partialOperationId: partial.id }
+    }
+    return { ok: true as const, operationId: null }
   } catch (error) {
     return toAiFailure(error)
   }
