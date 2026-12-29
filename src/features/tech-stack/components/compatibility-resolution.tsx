@@ -13,28 +13,35 @@ import {
   type ConflictResolutionOption,
 } from '@/features/tech-stack/compatibility-rules'
 import { cn } from '@/lib/cn'
-import type { StackSelectionItem, TechnologyDefinition } from '@/schemas/tech-stack'
+import type {
+  CompatibilityIssue,
+  StackSelectionItem,
+  TechnologyDefinition,
+} from '@/schemas/tech-stack'
 
 export interface CompatibilityResolutionDialogProps {
   open: boolean
   selections: readonly StackSelectionItem[]
   customTechnologies: Record<string, TechnologyDefinition>
+  issues?: readonly CompatibilityIssue[]
   onOpenChange: (open: boolean) => void
-  onApplyChanges: (changes: { categoryId: string; technologyId: string }[]) => void
-  onChooseAnotherFramework: () => void
+  onApplyChanges: (changes: { categoryId: string; technologyId: string | null }[]) => void
+  onChooseCategory: (categoryId: string) => void
 }
 
 export function CompatibilityResolutionDialog({
   open,
   selections,
   customTechnologies,
+  issues,
   onOpenChange,
   onApplyChanges,
-  onChooseAnotherFramework,
+  onChooseCategory,
 }: CompatibilityResolutionDialogProps) {
   const { subtitle, choices } = buildResolutionOptions({
     selections,
     customTechnologies,
+    issues,
   })
   const [selectedChoiceId, setSelectedChoiceId] = useState<ConflictResolutionOption['id']>(
     choices[0]?.id ?? 'keep-frontend',
@@ -47,8 +54,11 @@ export function CompatibilityResolutionDialog({
       return
     }
     if (activeChoice.id === 'choose-framework') {
+      const targetCategory =
+        issues?.find((issue) => (issue.severity ?? 'hard') === 'hard')?.affectedCategoryIds[0] ??
+        'framework'
       onOpenChange(false)
-      onChooseAnotherFramework()
+      onChooseCategory(targetCategory)
       return
     }
     if (activeChoice.applyChanges) {

@@ -9,6 +9,7 @@ import {
   getSelectorDialogTitle,
   resolveTechnology,
   searchCatalogTechnologies,
+  type SearchCatalogOptions,
 } from '@/features/tech-stack/content/technology-catalog'
 import { cn } from '@/lib/cn'
 import type { StackCategoryDefinition, TechnologyDefinition } from '@/schemas/tech-stack'
@@ -23,6 +24,7 @@ export interface TechnologySelectionDialogProps {
   committedTechId: string | null
   recommendedTechId: string | null
   customTechnologies: Record<string, TechnologyDefinition>
+  catalogContext?: SearchCatalogOptions
   isFintrackProject: boolean
   isSaving?: boolean
   onOpenChange: (open: boolean) => void
@@ -44,6 +46,7 @@ function SelectorBody({
   committedTechId,
   recommendedTechId,
   customTechnologies,
+  catalogContext,
   isFintrackProject,
   isSaving,
   onClose,
@@ -53,6 +56,7 @@ function SelectorBody({
   committedTechId: string | null
   recommendedTechId: string | null
   customTechnologies: Record<string, TechnologyDefinition>
+  catalogContext?: SearchCatalogOptions
   isFintrackProject: boolean
   isSaving: boolean
   onClose: () => void
@@ -61,6 +65,7 @@ function SelectorBody({
   const [pendingTechId, setPendingTechId] = useState<string | null>(committedTechId)
   const [stagedCustomMap, setStagedCustomMap] = useState<Record<string, TechnologyDefinition>>({})
   const [searchQuery, setSearchQuery] = useState('')
+  const [showAllOptions, setShowAllOptions] = useState(false)
   const [subView, setSubView] = useState<SelectorSubView>({ kind: 'list' })
 
   const mergedCustomMap = useMemo(
@@ -68,16 +73,30 @@ function SelectorBody({
     [customTechnologies, stagedCustomMap],
   )
 
-  const filteredTechs = useMemo(
-    () => searchCatalogTechnologies(category.id, searchQuery, mergedCustomMap),
+  const contextualTechs = useMemo(
+    () =>
+      searchCatalogTechnologies(
+        category.id,
+        searchQuery,
+        mergedCustomMap,
+        showAllOptions ? undefined : catalogContext,
+      ),
+    [catalogContext, category.id, mergedCustomMap, searchQuery, showAllOptions],
+  )
+
+  const unfilteredCount = useMemo(
+    () => searchCatalogTechnologies(category.id, searchQuery, mergedCustomMap).length,
     [category.id, mergedCustomMap, searchQuery],
   )
 
+  const hasHiddenByContext =
+    Boolean(catalogContext) && !showAllOptions && contextualTechs.length < unfilteredCount
+
   const recommendedTech = recommendedTechId
-    ? (filteredTechs.find((t) => t.id === recommendedTechId) ?? null)
+    ? (contextualTechs.find((t) => t.id === recommendedTechId) ?? null)
     : null
 
-  const alternativeTechs = filteredTechs.filter((t) => t.id !== recommendedTechId)
+  const alternativeTechs = contextualTechs.filter((t) => t.id !== recommendedTechId)
 
   const comparisonAvailable =
     getCategoryComparisonTable({ categoryId: category.id, isFintrackProject }) !== null
@@ -233,12 +252,16 @@ function SelectorBody({
       </div>
 
       <div className="max-h-[340px] space-y-4 overflow-y-auto pr-0.5">
-        {filteredTechs.length === 0 ? (
+        {contextualTechs.length === 0 ? (
           <EmptyState
             size="inline"
             className="px-4 py-6"
             title="No matching technologies"
-            description="Try another search or add it as a custom technology."
+            description={
+              hasHiddenByContext
+                ? 'Try showing all options for this category or add a custom technology.'
+                : 'Try another search or add it as a custom technology.'
+            }
           />
         ) : (
           <>
@@ -263,20 +286,39 @@ function SelectorBody({
             ) : null}
           </>
         )}
+      </div>
 
-        <div>
+      {/* Compact actions outside the technology selection grid */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => setSubView({ kind: 'custom' })}
+          className="text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          + Add custom technology
+        </button>
+
+        {hasHiddenByContext ? (
           <button
             type="button"
-            onClick={() => setSubView({ kind: 'custom' })}
-            className="text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() => setShowAllOptions(true)}
+            className="text-[12px] font-medium text-foreground-secondary hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            + Add custom technology
+            Show all ({unfilteredCount})
           </button>
-        </div>
+        ) : showAllOptions && catalogContext ? (
+          <button
+            type="button"
+            onClick={() => setShowAllOptions(false)}
+            className="text-[12px] font-medium text-foreground-secondary hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Show compatible only
+          </button>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <div>
+        <div className="flex items-center gap-2">
           {comparisonAvailable ? (
             <Button
               type="button"
@@ -285,6 +327,11 @@ function SelectorBody({
               onClick={() => setSubView({ kind: 'comparison' })}
             >
               Compare technologies
+            </Button>
+          ) : null}
+          {!category.required && (committedTechId !== null || pendingTechId !== null) ? (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setPendingTechId(null)}>
+              Clear selection
             </Button>
           ) : null}
         </div>
@@ -321,6 +368,7 @@ export function TechnologySelectionDialog({
   committedTechId,
   recommendedTechId,
   customTechnologies,
+  catalogContext,
   isFintrackProject,
   isSaving = false,
   onOpenChange,
@@ -336,6 +384,7 @@ export function TechnologySelectionDialog({
             committedTechId={committedTechId}
             recommendedTechId={recommendedTechId}
             customTechnologies={customTechnologies}
+            catalogContext={catalogContext}
             isFintrackProject={isFintrackProject}
             isSaving={isSaving}
             onClose={() => onOpenChange(false)}

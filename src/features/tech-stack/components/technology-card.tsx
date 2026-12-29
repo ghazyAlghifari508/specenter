@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type {
   CompatibilityIssue,
@@ -6,6 +6,7 @@ import type {
   StackSelectionItem,
   TechnologyDefinition,
 } from '@/schemas/tech-stack'
+import type { CategoryRequirementStatus } from '../domain/stack-capabilities'
 import { TechnologyLogo } from './technology-logo'
 
 export interface TechnologyCardProps {
@@ -13,8 +14,11 @@ export interface TechnologyCardProps {
   selection: StackSelectionItem
   technology: TechnologyDefinition | null
   isModified: boolean
+  requirementStatus?: CategoryRequirementStatus
+  providerName?: string
   conflictIssue?: CompatibilityIssue
   onChooseTechnology: () => void
+  onClearSelection?: () => void
   onRetryCategory?: () => void
   isRetryingCategory?: boolean
   /** Reference mode: keep the original card but block every selection mutation. */
@@ -26,8 +30,11 @@ export function TechnologyCard({
   selection,
   technology,
   isModified,
+  requirementStatus,
+  providerName,
   conflictIssue,
   onChooseTechnology,
+  onClearSelection,
   onRetryCategory,
   isRetryingCategory = false,
   disabled = false,
@@ -36,6 +43,8 @@ export function TechnologyCard({
   const isCustom = Boolean(technology?.isCustom)
   const isUnavailable = !technology && selection.recommendationStatus === 'unavailable'
   const isUnselected = !technology && !isUnavailable
+  const isOptional = !category.required
+  const canClear = Boolean(technology && isOptional && onClearSelection && !disabled)
 
   const statusBadge = isConflict
     ? { label: 'Conflict', tone: 'danger' as const }
@@ -44,6 +53,20 @@ export function TechnologyCard({
       : isModified
         ? { label: 'Modified', tone: 'neutral' as const }
         : null
+
+  const metaHint =
+    !statusBadge && !technology && requirementStatus === 'satisfied-by-baas' && providerName
+      ? `Provided by ${providerName}`
+      : !statusBadge && !technology && requirementStatus === 'implied' && providerName
+        ? `Implied by ${providerName}`
+        : !statusBadge && isOptional && isUnselected
+          ? 'Optional'
+          : null
+
+  const baasCapabilitiesLabel =
+    technology?.baasCapabilities && technology.baasCapabilities.length > 0
+      ? `Provides: ${technology.baasCapabilities.join(', ')}`
+      : null
 
   return (
     <article
@@ -71,6 +94,8 @@ export function TechnologyCard({
             >
               {statusBadge.label}
             </span>
+          ) : metaHint ? (
+            <span className="text-[11px] text-foreground-muted">{metaHint}</span>
           ) : null}
         </div>
 
@@ -95,7 +120,7 @@ export function TechnologyCard({
                   ? technology.customContext ||
                     selection.customContext ||
                     'Custom technology selected for this category.'
-                  : selection.rationale || technology.shortDescription}
+                  : baasCapabilitiesLabel || selection.rationale || technology.shortDescription}
             </p>
           </>
         ) : isUnavailable ? (
@@ -110,7 +135,11 @@ export function TechnologyCard({
           <>
             <p className="text-[15px] font-medium text-foreground">No technology selected</p>
             <p className="text-[13px] leading-[1.5] text-foreground-secondary">
-              {selection.rationale || category.description}
+              {requirementStatus === 'satisfied-by-baas' && providerName
+                ? `${providerName} covers this capability. Override with a dedicated provider only if needed.`
+                : requirementStatus === 'implied' && providerName
+                  ? `Already implied by ${providerName}. Override only if targeting a different runtime.`
+                  : selection.rationale || category.description}
             </p>
           </>
         )}
@@ -137,20 +166,33 @@ export function TechnologyCard({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={onChooseTechnology}
-          disabled={disabled}
-          aria-label={
-            isUnselected
-              ? `Choose technology for ${category.name}`
-              : `Change technology for ${category.name}`
-          }
-          className="flex h-[38px] w-full items-center justify-between border-t border-border/80 px-4 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-foreground-secondary"
-        >
-          <span>{isUnselected ? 'Choose technology' : 'Change technology'}</span>
-          <ChevronDown className="size-3.5" aria-hidden="true" />
-        </button>
+        <div className="flex h-[38px] items-center border-t border-border/80">
+          <button
+            type="button"
+            onClick={onChooseTechnology}
+            disabled={disabled}
+            aria-label={
+              isUnselected
+                ? `Choose technology for ${category.name}`
+                : `Change technology for ${category.name}`
+            }
+            className="flex h-full min-w-0 flex-1 items-center justify-between px-4 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-foreground-secondary"
+          >
+            <span>{isUnselected ? 'Choose technology' : 'Change technology'}</span>
+            <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+          </button>
+          {canClear ? (
+            <button
+              type="button"
+              onClick={onClearSelection}
+              aria-label={`Clear ${category.name} selection`}
+              className="inline-flex h-full shrink-0 items-center gap-1 border-l border-border/80 px-3 text-[12px] font-medium text-foreground-muted transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            >
+              <X className="size-3" aria-hidden="true" />
+              <span>Clear</span>
+            </button>
+          ) : null}
+        </div>
       )}
     </article>
   )

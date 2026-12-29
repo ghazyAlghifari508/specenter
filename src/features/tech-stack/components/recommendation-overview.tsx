@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
+import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-logo-map'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { RecommendationReasoning } from './recommendation-reasoning'
 import { TechnologyLogo } from './technology-logo'
@@ -27,9 +28,12 @@ export function RecommendationOverview({
     return null
   }
 
-  const currentTechnologies = draft.selections
+  const currentTechnologiesWithLogos = draft.selections
     .map((sel) => resolveTechnology(sel.technologyId, draft.customTechnologies))
-    .filter((tech): tech is NonNullable<typeof tech> => tech !== null)
+    .filter(
+      (tech): tech is NonNullable<typeof tech> =>
+        tech !== null && !tech.isCustom && Boolean(tech.logoKey && TECH_LOGO_MAP[tech.logoKey]),
+    )
 
   const originalNames = baseline.items
     .map((item) => resolveTechnology(item.technologyId, draft.customTechnologies)?.name)
@@ -62,9 +66,9 @@ export function RecommendationOverview({
         ) : null}
       </div>
 
-      {currentTechnologies.length > 0 ? (
+      {currentTechnologiesWithLogos.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {currentTechnologies.map((tech, index) => (
+          {currentTechnologiesWithLogos.map((tech, index) => (
             <TechnologyLogo key={`${tech.id}-${index}`} technology={tech} size={36} />
           ))}
         </div>

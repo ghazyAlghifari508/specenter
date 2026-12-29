@@ -61,7 +61,12 @@ export function TechnologyComparison({
                   className="px-3 py-3 font-medium text-foreground"
                 >
                   <div className="flex items-center gap-2">
-                    <TechnologyLogo logoKey={col.logoKey} name={col.name} size={28} />
+                    <TechnologyLogo
+                      logoKey={col.logoKey}
+                      darkLogoKey={col.darkLogoKey}
+                      name={col.name}
+                      size={28}
+                    />
                     <span>{col.name}</span>
                   </div>
                 </th>

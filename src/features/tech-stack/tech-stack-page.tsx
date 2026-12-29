@@ -33,8 +33,9 @@ import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
 import { serverTechStackService } from '@/services/tech-stack-client'
 import { useSessionStore } from '@/stores/session'
-import { evaluateStackCompatibility } from './compatibility-rules'
+import { evaluateStackCompatibility, collectActiveEcosystems } from './compatibility-rules'
 import { AddCategoryDialog } from './components/add-category-dialog'
+import { ArchitectureSelector } from './components/architecture-selector'
 import { CompatibilityPanel } from './components/compatibility-panel'
 import { CompatibilityResolutionDialog } from './components/compatibility-resolution'
 import {
@@ -51,7 +52,23 @@ import {
   createDraftFromBaseline,
   mergeStackAfterRequirementsRefresh,
 } from './content/recommendation-fixtures'
-import { resolveTechnology } from './content/technology-catalog'
+import {
+  CORE_CATEGORY_DEFINITIONS,
+  CATALOG_BY_ID,
+  CATALOG_LEGACY_ALIASES,
+  resolveTechnology,
+  supportsCategory,
+  type SearchCatalogOptions,
+} from './content/technology-catalog'
+import {
+  getCoreCategoryIdsForArchitecture,
+  isSimpleInformationalProject,
+  resolveArchitectureMode,
+  resolvePlatformForArchitecture,
+  switchArchitectureMode,
+} from './domain/architecture'
+import { resolveCategoryRequirementStatus } from './domain/stack-capabilities'
+import type { ArchitectureMode } from '@/schemas/tech-stack'
 
 export interface TechStackPageProps {
   projectId: string
@@ -127,6 +144,8 @@ function TechStackWorkspaceSession({
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
   const [isGenerationStateVisible, setIsGenerationStateVisible] = useState(false)
+  const [generationStatusLabel, setGenerationStatusLabel] = useState('Preparing your tech stack')
+  const [architectureNotice, setArchitectureNotice] = useState<string | null>(null)
 
   const [activeSelectorCategoryId, setActiveSelectorCategoryId] = useState<string | null>(null)
   const [addCategoryOpen, setAddCategoryOpen] = useState(false)
@@ -265,6 +284,7 @@ function TechStackWorkspaceSession({
   }
 
   const executeRecommendationAsync = async () => {
+    setGenerationStatusLabel('Preparing your tech stack')
     startDelayedGenerationVisibility()
     recommendAbortRef.current?.abort()
     const controller = new AbortController()
@@ -276,6 +296,7 @@ function TechStackWorkspaceSession({
         projectId: project.id,
         projectName: project.name,
         confirmedDiscovery,
+        ...(project.platform ? { platform: project.platform } : {}),
         signal: controller.signal,
       })
 
@@ -287,6 +308,7 @@ function TechStackWorkspaceSession({
         return
       }
 
+      setGenerationStatusLabel('Validating recommendations')
       const initialDraft = createDraftFromBaseline({
         projectId: project.id,
         baseline,
@@ -460,6 +482,7 @@ function TechStackWorkspaceSession({
     })
 
     const nextRevision = computeStackRevision({
+      architectureMode: current.architectureMode,
       categories: current.categories,
       selections: nextSelections,
       customTechnologies: nextCustomMap,
@@ -478,8 +501,47 @@ function TechStackWorkspaceSession({
       updatedAt: new Date().toISOString(),
     }
 
+    setArchitectureNotice(null)
     setActiveSelectorCategoryId(null)
     commitDraftUpdate(nextDraft)
+  }
+
+  const handleClearSelection = (categoryId: string) => {
+    if (isReference) return
+    const current = draftRef.current
+    if (!current) return
+    const category = current.categories.find((c) => c.id === categoryId)
+    if (!category || category.required) return
+    handleApplySelection({ categoryId, technologyId: null })
+  }
+
+  const handleSwitchArchitecture = (nextMode: ArchitectureMode) => {
+    if (isReference) return
+    const current = draftRef.current
+    if (!current) return
+    const result = switchArchitectureMode({
+      draft: current,
+      nextMode,
+      categoryCatalog: CORE_CATEGORY_DEFINITIONS,
+      resolveTechSupportsCategory: (technologyId, categoryId) => {
+        const direct = CATALOG_BY_ID[technologyId]
+        const mapped = CATALOG_LEGACY_ALIASES[technologyId]
+        const tech = direct ?? (mapped ? CATALOG_BY_ID[mapped] : undefined)
+        return tech ? supportsCategory(tech, categoryId) : false
+      },
+      evaluateCompatibility: evaluateStackCompatibility,
+      isSimpleProject: isSimpleInformationalProject(confirmedDiscovery),
+    })
+
+    if (result.removedCategoryNames.length > 0) {
+      setArchitectureNotice(
+        `Switched architecture. Removed incompatible selections: ${result.removedCategoryNames.join(', ')}. Compatible selections were preserved.`,
+      )
+    } else {
+      setArchitectureNotice(null)
+    }
+
+    commitDraftUpdate(result.draft)
   }
 
   const handleAddCategory = (category: StackCategoryDefinition) => {
@@ -507,6 +569,7 @@ function TechStackWorkspaceSession({
     ]
 
     const nextRevision = computeStackRevision({
+      architectureMode: current.architectureMode,
       categories: nextCategories,
       selections: nextSelections,
       customTechnologies: current.customTechnologies,
@@ -542,7 +605,7 @@ function TechStackWorkspaceSession({
   }
 
   const handleApplyResolutionChanges = (
-    changes: { categoryId: string; technologyId: string }[],
+    changes: { categoryId: string; technologyId: string | null }[],
   ) => {
     if (isReference) {
       return
@@ -553,9 +616,18 @@ function TechStackWorkspaceSession({
     }
     const changeMap = new Map(changes.map((c) => [c.categoryId, c.technologyId]))
     const nextSelections = current.selections.map((sel) => {
-      const nextTechId = changeMap.get(sel.categoryId)
-      if (!nextTechId) {
+      if (!changeMap.has(sel.categoryId)) {
         return sel
+      }
+      const nextTechId = changeMap.get(sel.categoryId) ?? null
+      if (nextTechId === null) {
+        const cat = current.categories.find((c) => c.id === sel.categoryId)
+        return {
+          ...sel,
+          technologyId: null,
+          customContext: undefined,
+          rationale: cat?.description ?? sel.rationale,
+        }
       }
       const baseItem = current.baseline?.items.find((b) => b.categoryId === sel.categoryId)
       const resolved = resolveTechnology(nextTechId, current.customTechnologies)
@@ -570,6 +642,7 @@ function TechStackWorkspaceSession({
     })
 
     const nextRevision = computeStackRevision({
+      architectureMode: current.architectureMode,
       categories: current.categories,
       selections: nextSelections,
       customTechnologies: current.customTechnologies,
@@ -609,6 +682,8 @@ function TechStackWorkspaceSession({
         projectName: project.name,
         confirmedDiscovery,
         categoryId,
+        ...(project.platform ? { platform: project.platform } : {}),
+        architectureMode: resolveArchitectureMode(current, project.platform),
       })
 
       const latest = draftRef.current
@@ -627,6 +702,7 @@ function TechStackWorkspaceSession({
           }
         : null
       const nextRevision = computeStackRevision({
+        architectureMode: latest.architectureMode,
         categories: latest.categories,
         selections: nextSelections,
         customTechnologies: latest.customTechnologies,
@@ -679,6 +755,9 @@ function TechStackWorkspaceSession({
         projectId: project.id,
         projectName: project.name,
         confirmedDiscovery,
+        ...(project.platform ? { platform: project.platform } : {}),
+        architectureMode: resolveArchitectureMode(current, project.platform),
+        existingSelections: current.selections,
         signal: controller.signal,
       })
 
@@ -848,6 +927,7 @@ function TechStackWorkspaceSession({
         confirmedDiscovery,
         draft: evaluatedDraft,
         operationId: globalThis.crypto.randomUUID(),
+        ...(project.platform ? { platform: project.platform } : {}),
         expectedStackWriteRevision: techStackWriteRevisionRef.current,
         signal: controller.signal,
       })
@@ -989,6 +1069,87 @@ function TechStackWorkspaceSession({
   }
 
   const isFintrackProject = draft?.baseline?.templateKey === 'fintrack-web'
+  const effectiveArchitectureMode = draft
+    ? resolveArchitectureMode(draft, project.platform)
+    : 'full-stack-framework'
+  const effectivePlatform = resolvePlatformForArchitecture(
+    effectiveArchitectureMode,
+    project.platform ?? 'web',
+  )
+  const coreCategoryIdSet = new Set(getCoreCategoryIdsForArchitecture(effectiveArchitectureMode))
+  const coreCategories = draft
+    ? draft.categories.filter((cat) => cat.required || coreCategoryIdSet.has(cat.id))
+    : []
+  const optionalCategories = draft
+    ? draft.categories.filter((cat) => !cat.required && !coreCategoryIdSet.has(cat.id))
+    : []
+
+  const selectorCatalogContext: SearchCatalogOptions | undefined = draft
+    ? (() => {
+        const dbSel = draft.selections.find((sel) => sel.categoryId === 'database')?.technologyId
+        const dbTech = dbSel ? resolveTechnology(dbSel, draft.customTechnologies) : null
+        const activeFrameworkIds = new Set(
+          draft.selections
+            .filter(
+              (sel) =>
+                sel.technologyId !== null &&
+                (sel.categoryId === 'frontend' ||
+                  sel.categoryId === 'framework' ||
+                  sel.categoryId === 'backend-framework' ||
+                  sel.categoryId === 'mobile-framework'),
+            )
+            .map((sel) => sel.technologyId!),
+        )
+        return {
+          platform: effectiveArchitectureMode === 'backend-only' ? 'backend' : effectivePlatform,
+          activeEcosystems: collectActiveEcosystems(draft, {
+            includeUi:
+              activeSelectorCategoryId === 'ui-library' ||
+              activeSelectorCategoryId === 'styling' ||
+              activeSelectorCategoryId === 'package-manager' ||
+              activeSelectorCategoryId === 'authentication',
+            includeBackend:
+              activeSelectorCategoryId === 'orm' ||
+              activeSelectorCategoryId === 'package-manager' ||
+              activeSelectorCategoryId === 'authentication',
+          }),
+          databaseKind: dbTech?.databaseKind ?? null,
+          activeFrameworkIds,
+        }
+      })()
+    : undefined
+
+  const renderCategoryCard = (category: StackCategoryDefinition) => {
+    if (!draft) return null
+    const selection = draft.selections.find((item) => item.categoryId === category.id) ?? {
+      categoryId: category.id,
+      technologyId: null,
+      recommendationStatus: 'manual' as const,
+      rationale: category.description,
+    }
+    const technology = resolveTechnology(selection.technologyId, draft.customTechnologies)
+    const requirementInfo = resolveCategoryRequirementStatus(category, draft)
+
+    return (
+      <TechnologyCard
+        key={category.id}
+        category={category}
+        selection={selection}
+        technology={technology}
+        isModified={modifiedCategoryIds.has(category.id)}
+        requirementStatus={requirementInfo.status}
+        providerName={requirementInfo.providerName}
+        conflictIssue={conflictMap.get(category.id)}
+        isRetryingCategory={retryingCategoryId === category.id}
+        disabled={isReference}
+        onChooseTechnology={() => setActiveSelectorCategoryId(category.id)}
+        onClearSelection={() => handleClearSelection(category.id)}
+        onRetryCategory={() => {
+          void handleRetryCategory(category.id)
+        }}
+      />
+    )
+  }
 
   return (
     <PreWorkspaceLayout
@@ -1020,7 +1181,7 @@ function TechStackWorkspaceSession({
       mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
     >
       {phase === 'preparing' && isGenerationStateVisible ? (
-        <GenerationState operation="tech-stack" />
+        <GenerationState operation="tech-stack" label={generationStatusLabel} />
       ) : null}
 
       {phase === 'recommend-failed' ? (
@@ -1096,6 +1257,16 @@ function TechStackWorkspaceSession({
             <TechStackRecoveryBanner kind="insufficient-usage" planTier={planTier} />
           ) : null}
 
+          {/* Compact architecture selection control */}
+          <ArchitectureSelector
+            platform={effectivePlatform}
+            value={effectiveArchitectureMode}
+            disabled={isReference || isRefreshing}
+            notice={architectureNotice}
+            onDismissNotice={() => setArchitectureNotice(null)}
+            onChange={handleSwitchArchitecture}
+          />
+
           {/* Recommendation overview (omitted cleanly in manual-only mode) */}
           <RecommendationOverview
             draft={draft}
@@ -1104,37 +1275,29 @@ function TechStackWorkspaceSession({
             isResetDisabled={isReference}
           />
 
-          {/* Responsive two-column Desktop/Tablet, single-column Mobile card grid */}
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {draft.categories.map((category) => {
-              const selection = draft.selections.find(
-                (item) => item.categoryId === category.id,
-              ) ?? {
-                categoryId: category.id,
-                technologyId: null,
-                recommendationStatus: 'manual' as const,
-                rationale: category.description,
-              }
-              const technology = resolveTechnology(selection.technologyId, draft.customTechnologies)
+          {/* Core stack grid */}
+          <section aria-label="Core stack" className="space-y-3">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {coreCategories.map(renderCategoryCard)}
+            </div>
+          </section>
 
-              return (
-                <TechnologyCard
-                  key={category.id}
-                  category={category}
-                  selection={selection}
-                  technology={technology}
-                  isModified={modifiedCategoryIds.has(category.id)}
-                  conflictIssue={conflictMap.get(category.id)}
-                  isRetryingCategory={retryingCategoryId === category.id}
-                  disabled={isReference}
-                  onChooseTechnology={() => setActiveSelectorCategoryId(category.id)}
-                  onRetryCategory={() => {
-                    void handleRetryCategory(category.id)
-                  }}
-                />
-              )
-            })}
-          </div>
+          {/* First-class optional capabilities (BaaS, Auth, UI, Package Manager, Deployment) */}
+          {optionalCategories.length > 0 ? (
+            <section aria-label="Optional capabilities" className="space-y-3 pt-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[13px] font-medium text-foreground-secondary">
+                  Optional capabilities
+                </h2>
+                <span className="text-[12px] text-foreground-muted">
+                  Leave unselected when unnecessary
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                {optionalCategories.map(renderCategoryCard)}
+              </div>
+            </section>
+          ) : null}
 
           {/* Add technology action */}
           <div>
@@ -1200,6 +1363,7 @@ function TechStackWorkspaceSession({
             committedTechId={activeSelectorSelection?.technologyId ?? null}
             recommendedTechId={activeRecommendedId}
             customTechnologies={draft.customTechnologies}
+            catalogContext={selectorCatalogContext}
             isFintrackProject={Boolean(isFintrackProject)}
             isSaving={saveDraftMutation.isPending}
             onOpenChange={(open) => {
@@ -1219,12 +1383,12 @@ function TechStackWorkspaceSession({
             open={resolutionOpen}
             selections={draft.selections}
             customTechnologies={draft.customTechnologies}
+            issues={draft.compatibility.issues}
             onOpenChange={setResolutionOpen}
             onApplyChanges={handleApplyResolutionChanges}
-            onChooseAnotherFramework={() => {
-              const hasFramework = draft.categories.some((c) => c.id === 'framework')
-              if (hasFramework) {
-                setActiveSelectorCategoryId('framework')
+            onChooseCategory={(categoryId) => {
+              if (draft.categories.some((c) => c.id === categoryId)) {
+                setActiveSelectorCategoryId(categoryId)
               }
             }}
           />
