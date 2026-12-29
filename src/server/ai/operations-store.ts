@@ -19,6 +19,7 @@ import { boundProvisionalScope } from '@/features/feature-canvas/domain/generati
 import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
+import { recoverableOperationProgress } from './operation-progress'
 import type { NormalizedUsage } from './usage'
 
 export type AiOperationRow = typeof schema.executionOperations.$inferSelect
@@ -636,26 +637,6 @@ export async function finalizeOperationSuccess(
 }
 
 /**
- * Retains validated partial Scope progress on failed/cancelled Scope operations
- * so users can recover generated nodes after interruption or reload. All other
- * operation types clear progress on terminal states to match existing contracts.
- */
-function retainRecoverableFailureProgress(
-  operationType: AiOperationType,
-  progress: unknown,
-): OperationProgress | null {
-  if (operationType !== 'tech-stack.generate-features' || !progress) {
-    return null
-  }
-  const parsed = OperationProgressSchema.safeParse(progress)
-  if (!parsed.success || !parsed.data.features) {
-    return null
-  }
-  const bounded = boundProvisionalScope(parsed.data.features)
-  return bounded ? { features: bounded } : null
-}
-
-/**
  * Finalizes a non-success terminal state atomically:
  * - `queued` or `running` -> `failed`
  * - `cancellation_requested` -> `cancelled` (cancellation wins)
@@ -698,7 +679,7 @@ export async function finalizeOperationFailure(
     }
 
     const now = new Date()
-    const retainedProgress = retainRecoverableFailureProgress(locked.operationType, locked.progress)
+    const retainedProgress = recoverableOperationProgress(locked.operationType, locked.progress)
     const terminalPatch = {
       completedAt: now,
       executionOwner: null,
@@ -786,7 +767,7 @@ export async function finalizeOperationCancelled(
       return null
     }
     const now = new Date()
-    const retainedProgress = retainRecoverableFailureProgress(locked.operationType, locked.progress)
+    const retainedProgress = recoverableOperationProgress(locked.operationType, locked.progress)
     const [row] = await tx
       .update(schema.executionOperations)
       .set({

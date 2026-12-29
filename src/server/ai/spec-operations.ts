@@ -11,7 +11,7 @@ import {
 } from '@/schemas/ai'
 import { enqueueAiOperation } from './queue'
 import {
-  findRecoverableDurableOperation,
+  findRecoverableWorkspaceGeneration,
   registerAndEnqueueDurableOperation,
   type DurableEnqueue,
 } from './durable-operations'
@@ -176,13 +176,12 @@ export async function recoverSpecGenerationOperation(
     const existingDocument = await loadSpecDocument(data.projectId)
     const sourceInput = buildSpecSourceInput(source, existingDocument)
     const fingerprint = specRequestFingerprint(sourceInput)
-    const operation = await findRecoverableDurableOperation({
+    return await findRecoverableWorkspaceGeneration({
       accountId,
       projectId: data.projectId,
       operationType: SPEC_OPERATION_TYPE,
       fingerprint,
     })
-    return { ok: true, operationId: operation?.id ?? null }
   } catch (error) {
     return toAiFailure(error) as AiOperationFailure
   }

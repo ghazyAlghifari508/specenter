@@ -10,6 +10,7 @@ import {
   type AiOperationPublicRecord,
   type AiOperationResultPayload,
   type AiOperationType,
+  type OperationProgress,
 } from '@/schemas/ai'
 import { assertAiOperationAccess } from './access-policy'
 import { trackActiveOperation } from './cancellation'
@@ -17,6 +18,7 @@ import { safeFailureMessage, toAiFailure, classifyProviderError } from './errors
 import { createExecutionOwnerId, type ExecutionAuthority } from './execution-authority'
 import type { ExecutionHooks } from './execution'
 import { AI_OPERATION_LIMITS } from './operation-definitions'
+import { recoverableOperationProgress } from './operation-progress'
 import {
   createPersistentExecutionHooks,
   finalizeOperationFailure,
@@ -54,26 +56,17 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     ? parsedErrorCodeResult.data
     : null
 
-  // Provisional progress is exposed while running. For failed/cancelled Scope
-  // generations, retained validated partial nodes remain readable so users can
-  // recover them after an interruption or page reload; succeeded operations and
-  // other terminal operation types never expose a preview.
-  const canExposeProgress =
-    row.status !== 'succeeded' &&
-    (row.status !== 'failed' && row.status !== 'cancelled'
-      ? true
-      : row.operationType === 'tech-stack.generate-features')
-  const rawProgress =
-    canExposeProgress && row.progress !== null && row.progress !== undefined
-      ? OperationProgressSchema.safeParse(row.progress)
-      : null
-  const exposedProgress = rawProgress?.success
-    ? row.status === 'failed' || row.status === 'cancelled'
-      ? rawProgress.data.features
-        ? { features: rawProgress.data.features }
-        : null
-      : rawProgress.data
-    : null
+  // Provisional progress is exposed while the operation is nonterminal. After a
+  // failure or cancellation only the retained, validated partial draft of the
+  // operation's own artifact stays readable; a succeeded operation never
+  // exposes a preview.
+  let exposedProgress: OperationProgress | null = null
+  if (row.status === 'failed' || row.status === 'cancelled') {
+    exposedProgress = recoverableOperationProgress(row.operationType, row.progress)
+  } else if (row.status !== 'succeeded' && row.progress) {
+    const parsed = OperationProgressSchema.safeParse(row.progress)
+    exposedProgress = parsed.success ? parsed.data : null
+  }
 
   return AiOperationPublicRecordSchema.parse({
     id: row.id,

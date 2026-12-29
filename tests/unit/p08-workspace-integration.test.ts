@@ -9,7 +9,10 @@ import {
   getAiOperationStatusOperation,
 } from '@/server/ai/operation-control'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
-import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
+import {
+  recoverSpecGenerationOperation,
+  startSpecGenerationForAccount,
+} from '@/server/ai/spec-operations'
 import { getOperationById, listUsageRecordsForOperation } from '@/server/ai/operations-store'
 import { OperationProgressSchema } from '@/schemas/ai'
 import { mutatePlanningArtifact } from '@/server/projects/planning-artifacts'
@@ -613,7 +616,8 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     const second = criterion('List plantings', 'The planting is listed under the plot.')
     const gate = deferred()
     const partials: unknown[] = [
-      { criteria: [first] },
+      // The start of the next element is what closes the previous criterion.
+      { criteria: [first, {}] },
       { criteria: [first, second, { title: '' }] },
     ]
     const stream: StructuredStreamGenerator = () => ({
@@ -680,6 +684,125 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       'Record a planting',
       'List plantings',
     ])
+  }, 300_000)
+
+  it('keeps an interrupted Spec draft recoverable without ever committing it', async () => {
+    const fixture = await createP08PlanningProject(actor, 'spec-partial')
+    const projectId = fixture.projectId
+    const section = (heading: string, text: string) => ({
+      heading,
+      level: 2,
+      featureRefs: [],
+      blocks: [{ kind: 'paragraph', text }],
+    })
+    const overview = section('Product overview', 'Gardeners plan plots.')
+    const start = async (stream: StructuredStreamGenerator) => {
+      const streamOverrides = {
+        structuredStreamGenerator: stream,
+        limits: { timeoutMs: 15_000, backoffBaseMs: 0, maxAttempts: 1 },
+      }
+      const started = await startSpecGenerationForAccount(
+        actor.accountId,
+        { projectId, instruction: 'Generate the Spec.' },
+        streamOverrides,
+        fakeEnqueue,
+      )
+      if (!started.ok) throw new Error(started.reason)
+      return {
+        operationId: started.operationId,
+        job: runDurableAiOperationJob(
+          { operationId: started.operationId },
+          { overrides: streamOverrides },
+        ),
+      }
+    }
+
+    // The provider dies in a burst: the newest received text must not be lost.
+    const failing = await start(() => {
+      const failure = Promise.reject(new Error('provider connection lost'))
+      failure.catch(() => undefined)
+      return {
+        partials: (async function* () {
+          yield { sections: [overview] }
+          yield { sections: [overview, section('Planting', 'Users rec')] }
+          yield { sections: [overview, section('Planting', 'Users record plantings.')] }
+          throw new Error('provider connection lost')
+        })(),
+        completed: failure,
+      }
+    })
+    expect((await failing.job).status).toBe('failed')
+    const recovered = await recoverSpecGenerationOperation({ projectId }, actor.request)
+    expect(recovered).toEqual({
+      ok: true,
+      operationId: null,
+      partialOperationId: failing.operationId,
+    })
+    const status = await getAiOperationStatusOperation(
+      { operationId: failing.operationId },
+      actor.request,
+    )
+    if (!status.ok) throw new Error(status.reason)
+    expect(status.operation.status).toBe('failed')
+    expect(status.operation.result).toBeNull()
+    expect(status.operation.progress?.prd?.sections.at(-1)?.blocks).toEqual([
+      { kind: 'paragraph', text: 'Users record plantings.' },
+    ])
+    // The draft is readable by its owner only and is never a canonical Spec.
+    const foreign = await getAiOperationStatusOperation(
+      { operationId: failing.operationId },
+      other.request,
+    )
+    expect(foreign.ok).toBe(false)
+    const rejected = await acceptSpecGeneration(
+      { projectId, operationId: failing.operationId },
+      actor.request,
+    )
+    expect(rejected.ok).toBe(false)
+    const project = await getProject({ projectId }, actor.request)
+    if (!project.ok) throw new Error(project.reason)
+    expect(project.project.prdWorkspaceState ?? null).toBeNull()
+
+    // Cancelling a running retry stops provider work and keeps its own draft.
+    let providerAborted = false
+    const cancelling = await start((request) => {
+      const aborted = new Promise<never>((_resolve, reject) => {
+        request.abortSignal.addEventListener('abort', () => {
+          providerAborted = true
+          reject(new Error('aborted'))
+        })
+      })
+      aborted.catch(() => undefined)
+      return {
+        partials: (async function* () {
+          yield { sections: [section('Fresh overview', 'A new attempt.')] }
+          await aborted
+        })(),
+        completed: aborted,
+      }
+    })
+    expect(cancelling.operationId).not.toBe(failing.operationId)
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(cancelling.operationId)
+        expect(OperationProgressSchema.parse(row?.progress).prd?.sections).toHaveLength(1)
+      },
+      { interval: 50, timeout: 10_000 },
+    )
+    const cancelled = await cancelAiOperationOperation(
+      { operationId: cancelling.operationId },
+      actor.request,
+    )
+    expect(cancelled.ok).toBe(true)
+    await cancelling.job
+    expect(providerAborted).toBe(true)
+    const row = await getOperationById(cancelling.operationId)
+    expect(row?.status).toBe('cancelled')
+    expect(OperationProgressSchema.parse(row?.progress).prd?.sections[0]?.heading).toBe(
+      'Fresh overview',
+    )
+    const afterCancel = await recoverSpecGenerationOperation({ projectId }, actor.request)
+    expect(afterCancel).toMatchObject({ partialOperationId: cancelling.operationId })
   }, 300_000)
 
   it('keeps a validated Spec result when a source changes before acceptance and reuses it on retry', async () => {

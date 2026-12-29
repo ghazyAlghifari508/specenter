@@ -3,6 +3,7 @@ import {
   AcGenerationExecutableInputSchema,
   RecoverWorkspaceGenerationInputSchema,
   StartAcGenerationInputSchema,
+  type AcGenerationExecutableInput,
   type RecoverWorkspaceGenerationResult,
   type StartAcGenerationInput,
   type StartDurableTechStackRecommendationResult,
@@ -12,6 +13,7 @@ import { loadAcDocument, loadSpecDocument } from '@/server/projects/workspace-re
 import { enqueueAiOperation } from './queue'
 import {
   findRecoverableDurableOperation,
+  findRecoverableWorkspaceGeneration,
   registerAndEnqueueDurableOperation,
   type DurableEnqueue,
 } from './durable-operations'
@@ -28,6 +30,22 @@ import { authenticateAiInput } from './transport-helpers'
 const log = createServerLogger({ name: 'ai-ac-operations' })
 
 const AC_OPERATION_TYPE = 'ac.generate-criteria' as const
+
+/**
+ * Request identity covers the canonical sources only. Recovery cannot know the
+ * instruction a generation was started with, so including it would make every
+ * in-flight or partially drafted operation unrecoverable after a reload.
+ */
+export function acRequestFingerprint({
+  instruction: _instruction,
+  ...sourceInput
+}: AcGenerationExecutableInput): string {
+  return sha256Fingerprint({
+    operationType: AC_OPERATION_TYPE,
+    executionMode: 'worker',
+    executableInput: sourceInput,
+  })
+}
 
 async function resolveAcSource(accountId: string, projectId: string) {
   const context = await resolveAuthorizedWorkspaceProject(accountId, projectId)
@@ -82,11 +100,7 @@ export async function startAcGenerationForAccount(
       expectedFeatureRevision: source.canvas.hierarchyRevision,
       ...(data.instruction ? { instruction: data.instruction } : {}),
     })
-    const requestFingerprint = sha256Fingerprint({
-      operationType: AC_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
+    const requestFingerprint = acRequestFingerprint(executableInput)
     const sameSource = await findRecoverableDurableOperation({
       accountId,
       projectId,
@@ -151,18 +165,13 @@ export async function recoverAcGenerationOperation(
       expectedFeatureRevision: source.canvas.hierarchyRevision,
       ...(existingAc ? { expectedAcWriteRevision: existingAc.writeRevision } : {}),
     })
-    const fingerprint = sha256Fingerprint({
-      operationType: AC_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
-    const operation = await findRecoverableDurableOperation({
+    const fingerprint = acRequestFingerprint(executableInput)
+    return await findRecoverableWorkspaceGeneration({
       accountId,
       projectId: data.projectId,
       operationType: AC_OPERATION_TYPE,
       fingerprint,
     })
-    return { ok: true, operationId: operation?.id ?? null }
   } catch (error) {
     return toAiFailure(error)
   }

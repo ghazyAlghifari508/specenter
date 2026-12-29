@@ -5,7 +5,7 @@ import { getDatabase } from '@/db'
 import { executionOperations } from '@/db/schema'
 import {
   AiFailureReasonSchema,
-  OperationProgressSchema,
+  type OperationProgress,
   StartFeatureGenerationInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   StartDurableTechStackRecommendationInputSchema,
@@ -34,6 +34,7 @@ import {
 } from './feature-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
 import { resolveIdempotentOperationId } from './operation-identity'
+import { recoverableOperationProgress } from './operation-progress'
 import {
   finalizeOperationFailure,
   getOperationById,
@@ -377,20 +378,27 @@ export async function findRecoverableDurableOperation(input: {
   return operation ?? null
 }
 
-async function findPartialFeatureGeneration(
-  accountId: string,
-  projectId: string,
-  fingerprint: string,
-): Promise<{ id: string } | null> {
+/**
+ * Newest failed or cancelled operation for the exact owner/project/type/
+ * fingerprint that retained a usable partial draft. It is readable only: the
+ * draft is never accepted, and continuing always starts a new operation.
+ */
+export async function findPartialDurableOperation(input: {
+  accountId: string
+  projectId: string
+  operationType: AiOperationType
+  fingerprint: string
+  isUsable?: (progress: OperationProgress) => boolean
+}): Promise<{ id: string } | null> {
   const candidates = await getDatabase()
     .select({ id: executionOperations.id, progress: executionOperations.progress })
     .from(executionOperations)
     .where(
       and(
-        eq(executionOperations.accountId, accountId),
-        eq(executionOperations.projectId, projectId),
-        eq(executionOperations.operationType, 'tech-stack.generate-features'),
-        eq(executionOperations.requestFingerprint, fingerprint),
+        eq(executionOperations.accountId, input.accountId),
+        eq(executionOperations.projectId, input.projectId),
+        eq(executionOperations.operationType, input.operationType),
+        eq(executionOperations.requestFingerprint, input.fingerprint),
         inArray(executionOperations.status, ['failed', 'cancelled']),
         isNotNull(executionOperations.progress),
       ),
@@ -398,12 +406,23 @@ async function findPartialFeatureGeneration(
     .orderBy(desc(executionOperations.createdAt))
     .limit(5)
   for (const candidate of candidates) {
-    const parsed = OperationProgressSchema.safeParse(candidate.progress)
-    if (parsed.success && parsed.data.features?.nodes.some((node) => node.kind === 'module')) {
-      return { id: candidate.id }
-    }
+    const progress = recoverableOperationProgress(input.operationType, candidate.progress)
+    if (progress && (input.isUsable?.(progress) ?? true)) return { id: candidate.id }
   }
   return null
+}
+
+/** Recovery lookup shared by the workspace documents that retain drafts. */
+export async function findRecoverableWorkspaceGeneration(input: {
+  accountId: string
+  projectId: string
+  operationType: AiOperationType
+  fingerprint: string
+}): Promise<{ ok: true; operationId: string | null; partialOperationId?: string }> {
+  const operation = await findRecoverableDurableOperation(input)
+  if (operation) return { ok: true, operationId: operation.id }
+  const partial = await findPartialDurableOperation(input)
+  return { ok: true, operationId: null, ...(partial ? { partialOperationId: partial.id } : {}) }
 }
 
 export async function recoverFeatureGenerationOperation(input: unknown, request?: Request) {
@@ -428,7 +447,14 @@ export async function recoverFeatureGenerationOperation(input: unknown, request?
     if (operation) {
       return { ok: true as const, operationId: operation.id }
     }
-    const partial = await findPartialFeatureGeneration(accountId, projectId, fingerprint)
+    const partial = await findPartialDurableOperation({
+      accountId,
+      projectId,
+      operationType: 'tech-stack.generate-features',
+      fingerprint,
+      isUsable: (progress) =>
+        progress.features?.nodes.some((node) => node.kind === 'module') ?? false,
+    })
     if (partial) {
       return { ok: true as const, operationId: null, partialOperationId: partial.id }
     }

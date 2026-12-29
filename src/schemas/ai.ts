@@ -282,7 +282,9 @@ export type AiOperationResultPayload = z.infer<typeof AiOperationResultPayloadSc
 
 /**
  * Bounded provisional progress for streaming worker operations, namespaced by
- * artifact target. It is a preview only and is cleared on terminal states.
+ * artifact target. It is a preview only: success clears it, while a failed or
+ * cancelled Scope, Spec or Acceptance Criteria operation keeps its validated
+ * partial draft for recovery.
  */
 export const OperationProgressSchema = z.object({
   features: ScopeProvisionalProgressSchema.optional(),
@@ -303,8 +305,8 @@ export const AiOperationPublicRecordSchema = z.object({
   attemptCount: z.number().int().min(0),
   result: AiOperationResultPayloadSchema.nullable(),
   /**
-   * Bounded provisional progress for streaming worker operations. It is
-   * present only while the operation is nonterminal and never becomes an
+   * Bounded provisional progress for streaming worker operations, or the
+   * retained partial draft of a failed/cancelled one. It never becomes an
    * artifact.
    */
   progress: OperationProgressSchema.nullable().optional(),
@@ -592,7 +594,12 @@ export const RecoverWorkspaceGenerationInputSchema = z.strictObject({
 export type RecoverWorkspaceGenerationInput = z.infer<typeof RecoverWorkspaceGenerationInputSchema>
 
 export type RecoverWorkspaceGenerationResult =
-  | { ok: true; operationId: string | null }
+  | {
+      ok: true
+      operationId: string | null
+      /** Failed or cancelled operation whose validated partial draft is readable. */
+      partialOperationId?: string
+    }
   | AiOperationFailure
 
 export const GetAiOperationStatusInputSchema = z
