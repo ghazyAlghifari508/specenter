@@ -244,18 +244,35 @@ export function getOptionalCategoryIdsForArchitecture(mode: ArchitectureMode): s
   }
 }
 
+export function isRuntimeCompatibleWithFramework(
+  runtimeId: string,
+  frameworkId: string,
+  impliedRuntime: string,
+): boolean {
+  if (runtimeId === impliedRuntime) return true
+  const jsRuntimes = new Set(['nodejs', 'bun', 'deno'])
+  // Elysia targets Bun specifically; other JS/TS frameworks run across Node/Bun/Deno.
+  if (frameworkId === 'elysia') {
+    return runtimeId === 'bun'
+  }
+  return jsRuntimes.has(runtimeId) && jsRuntimes.has(impliedRuntime)
+}
+
 export interface ArchitectureSwitchResult {
   draft: ProjectTechStackDraft
   removedCategoryIds: string[]
   removedCategoryNames: string[]
+  migratedCategoryNames: string[]
   preservedCategoryIds: string[]
 }
 
 /**
  * Transitions a Tech Stack draft between architecture modes explicitly:
+ * - Migrates multi-role technologies (e.g., Laravel, Django, Rails) between
+ *   `framework` and `backend-framework` instead of discarding them.
  * - Preserves every compatible category selection, optional addition, custom
  *   category, and custom technology.
- * - Drops only categories incompatible with the target architecture mode
+ * - Drops incompatible categories and incompatible runtimes explicitly
  *   (never retaining invalid hidden selections).
  * - Does not reset compatible selections or trigger AI regeneration.
  */
@@ -264,6 +281,7 @@ export function switchArchitectureMode(options: {
   nextMode: ArchitectureMode
   categoryCatalog: Readonly<Record<string, StackCategoryDefinition>>
   resolveTechSupportsCategory: (technologyId: string, categoryId: string) => boolean
+  resolveTechImpliedRuntime?: (technologyId: string) => string | undefined
   evaluateCompatibility: (draft: ProjectTechStackDraft) => ProjectTechStackDraft['compatibility']
   isSimpleProject?: boolean
 }): ArchitectureSwitchResult {
@@ -274,6 +292,7 @@ export function switchArchitectureMode(options: {
       draft,
       removedCategoryIds: [],
       removedCategoryNames: [],
+      migratedCategoryNames: [],
       preservedCategoryIds: draft.categories.map((cat) => cat.id),
     }
   }
@@ -283,6 +302,40 @@ export function switchArchitectureMode(options: {
   const allowedIds = new Set([...coreIds, ...optionalIds])
   const prevCategoryById = new Map(draft.categories.map((cat) => [cat.id, cat]))
   const prevSelectionById = new Map(draft.selections.map((sel) => [sel.categoryId, sel]))
+
+  // Identify multi-role framework migrations before dropping exclusive slots.
+  const migratedSelections = new Map<string, StackSelectionItem>()
+  const migratedCategoryNames: string[] = []
+  const consumedPrevCategoryIds = new Set<string>()
+  if (nextMode === 'separate-frontend-backend') {
+    const prevFrameworkSel = prevSelectionById.get('framework')
+    if (
+      prevFrameworkSel?.technologyId &&
+      !draft.customTechnologies[prevFrameworkSel.technologyId] &&
+      options.resolveTechSupportsCategory(prevFrameworkSel.technologyId, 'backend-framework')
+    ) {
+      migratedSelections.set('backend-framework', {
+        ...prevFrameworkSel,
+        categoryId: 'backend-framework',
+      })
+      consumedPrevCategoryIds.add('framework')
+      migratedCategoryNames.push('Framework → Backend framework')
+    }
+  } else if (nextMode === 'full-stack-framework') {
+    const prevBackendSel = prevSelectionById.get('backend-framework')
+    if (
+      prevBackendSel?.technologyId &&
+      !draft.customTechnologies[prevBackendSel.technologyId] &&
+      options.resolveTechSupportsCategory(prevBackendSel.technologyId, 'framework')
+    ) {
+      migratedSelections.set('framework', {
+        ...prevBackendSel,
+        categoryId: 'framework',
+      })
+      consumedPrevCategoryIds.add('backend-framework')
+      migratedCategoryNames.push('Backend framework → Framework')
+    }
+  }
 
   const nextCategories: StackCategoryDefinition[] = []
   const seenCategoryIds = new Set<string>()
@@ -334,7 +387,10 @@ export function switchArchitectureMode(options: {
     exclusiveIncompatible.add('frontend')
     exclusiveIncompatible.add('framework')
   } else if (isMobileArchitectureMode(nextMode)) {
-    exclusiveIncompatible.add('frontend')
+    const mobileTechId = prevSelectionById.get('mobile-framework')?.technologyId
+    if (mobileTechId !== 'capacitor') {
+      exclusiveIncompatible.add('frontend')
+    }
     exclusiveIncompatible.add('framework')
     if (nextMode === 'mobile-baas') {
       exclusiveIncompatible.add('backend-framework')
@@ -342,7 +398,7 @@ export function switchArchitectureMode(options: {
   }
 
   for (const prevCat of draft.categories) {
-    if (seenCategoryIds.has(prevCat.id)) continue
+    if (seenCategoryIds.has(prevCat.id) || consumedPrevCategoryIds.has(prevCat.id)) continue
     if (exclusiveIncompatible.has(prevCat.id)) {
       const prevSel = prevSelectionById.get(prevCat.id)
       if (prevSel?.technologyId) {
@@ -363,7 +419,12 @@ export function switchArchitectureMode(options: {
   }
 
   const preservedCategoryIds: string[] = []
-  const nextSelections: StackSelectionItem[] = nextCategories.map((cat) => {
+  let nextSelections: StackSelectionItem[] = nextCategories.map((cat) => {
+    const migrated = migratedSelections.get(cat.id)
+    if (migrated) {
+      preservedCategoryIds.push(cat.id)
+      return migrated
+    }
     const prevSel = prevSelectionById.get(cat.id)
     if (prevSel) {
       if (
@@ -393,6 +454,40 @@ export function switchArchitectureMode(options: {
     }
   })
 
+  // Drop incompatible backend-runtime explicitly when the surviving/migrated
+  // backend or full-stack framework requires a different runtime.
+  if (options.resolveTechImpliedRuntime) {
+    const runtimeSel = nextSelections.find((sel) => sel.categoryId === 'backend-runtime')
+    const ownerSel =
+      nextSelections.find(
+        (sel) => sel.categoryId === 'backend-framework' && sel.technologyId !== null,
+      ) ?? nextSelections.find((sel) => sel.categoryId === 'framework' && sel.technologyId !== null)
+    const implied = ownerSel?.technologyId
+      ? options.resolveTechImpliedRuntime(ownerSel.technologyId)
+      : undefined
+    if (
+      runtimeSel?.technologyId &&
+      ownerSel?.technologyId &&
+      implied &&
+      !draft.customTechnologies[runtimeSel.technologyId] &&
+      !isRuntimeCompatibleWithFramework(runtimeSel.technologyId, ownerSel.technologyId, implied)
+    ) {
+      const runtimeCat = nextCategories.find((cat) => cat.id === 'backend-runtime')
+      removedCategoryIds.push('backend-runtime')
+      removedCategoryNames.push(runtimeCat?.name ?? 'Backend runtime')
+      nextSelections = nextSelections.map((sel) =>
+        sel.categoryId === 'backend-runtime'
+          ? {
+              categoryId: 'backend-runtime',
+              technologyId: null,
+              recommendationStatus: 'manual',
+              rationale: runtimeCat?.description ?? sel.rationale,
+            }
+          : sel,
+      )
+    }
+  }
+
   // Keep custom technologies referenced by remaining selections or compatible categories.
   const keptCategoryIds = new Set(nextCategories.map((cat) => cat.id))
   const nextCustomTechnologies = Object.fromEntries(
@@ -402,7 +497,6 @@ export function switchArchitectureMode(options: {
   )
 
   const stackRevision = computeStackRevision({
-    architectureMode: nextMode,
     categories: nextCategories,
     selections: nextSelections,
     customTechnologies: nextCustomTechnologies,
@@ -430,6 +524,7 @@ export function switchArchitectureMode(options: {
     },
     removedCategoryIds,
     removedCategoryNames,
+    migratedCategoryNames,
     preservedCategoryIds,
   }
 }

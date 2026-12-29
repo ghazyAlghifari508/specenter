@@ -7,10 +7,11 @@ import {
   type StackSelectionItem,
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
-import { resolveTechnology } from './content/technology-catalog'
+import { INTEGRATED_VIEW_FULLSTACK_IDS, resolveTechnology } from './content/technology-catalog'
+import { isRuntimeCompatibleWithFramework } from './domain/architecture'
 
 export interface ConflictResolutionOption {
-  id: 'keep-frontend' | 'keep-framework' | 'choose-framework' | 'clear-secondary'
+  id: 'keep-frontend' | 'keep-framework' | 'choose-framework' | 'clear-secondary' | 'switch-runtime'
   title: string
   description: string
   applyChanges?: { categoryId: string; technologyId: string | null }[]
@@ -106,20 +107,6 @@ export function collectActiveEcosystems(
   return ecosystems
 }
 
-function collectBackendEcosystems(
-  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
-): Set<StackEcosystem> {
-  const ecosystems = collectActiveEcosystems(draft, { includeUi: false, includeBackend: true })
-  // If no explicit backend/framework is chosen yet, fall back to active JS/TS UI check only for full-stack clarity.
-  return ecosystems
-}
-
-function collectUiEcosystems(
-  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
-): Set<StackEcosystem> {
-  return collectActiveEcosystems(draft, { includeUi: true, includeBackend: false })
-}
-
 function hasAnyEcosystemOverlap(
   required: readonly StackEcosystem[],
   active: ReadonlySet<StackEcosystem>,
@@ -135,7 +122,6 @@ function hasAnyEcosystemOverlap(
 
 export function evaluateStackCompatibility(draft: ProjectTechStackDraft): CompatibilityResult {
   const stackRevision = computeStackRevision({
-    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: draft.selections,
     customTechnologies: draft.customTechnologies,
@@ -151,6 +137,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
   const framework = resolveSel('framework')
   const mobileFramework = resolveSel('mobile-framework')
   const backendFramework = resolveSel('backend-framework')
+  const backendRuntime = resolveSel('backend-runtime')
   const database = resolveSel('database')
   const orm = resolveSel('orm')
   const uiLibrary = resolveSel('ui-library')
@@ -201,15 +188,50 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     }
   }
 
-  const backendEcosystems = collectBackendEcosystems(draft)
-  const uiEcosystems = collectUiEcosystems(draft)
+  // 3. Backend runtime <-> backend/full-stack framework check (hard conflict)
+  const runtimeOwner =
+    backendFramework && !backendFramework.isCustom
+      ? backendFramework
+      : framework && !framework.isCustom
+        ? framework
+        : null
+  if (
+    backendRuntime &&
+    !backendRuntime.isCustom &&
+    runtimeOwner?.impliedRuntime &&
+    !isRuntimeCompatibleWithFramework(
+      backendRuntime.id,
+      runtimeOwner.id,
+      runtimeOwner.impliedRuntime,
+    )
+  ) {
+    const impliedName =
+      resolveTechnology(runtimeOwner.impliedRuntime)?.name ?? runtimeOwner.impliedRuntime
+    hardIssues.push({
+      id: `issue_runtime_${backendRuntime.id}_${runtimeOwner.id}`,
+      title: 'Incompatible backend runtime',
+      message: `${backendRuntime.name} does not match ${runtimeOwner.name} (expected ${impliedName}). Clear Backend runtime or switch it to ${impliedName}.`,
+      affectedCategoryIds: [
+        'backend-runtime',
+        backendFramework ? 'backend-framework' : 'framework',
+      ],
+      severity: 'hard',
+      resolutionKind: 'ecosystem-mismatch',
+    })
+  }
+
+  const backendEcosystems = collectActiveEcosystems(draft, {
+    includeUi: false,
+    includeBackend: true,
+  })
+  const uiEcosystems = collectActiveEcosystems(draft, { includeUi: true, includeBackend: false })
   const activeFrameworkIds = new Set<string>(
     [frontend?.id, framework?.id, mobileFramework?.id, backendFramework?.id].filter(
       (id): id is string => Boolean(id),
     ),
   )
 
-  // 3. ORM <-> backend/full-stack ecosystem compatibility (hard conflict)
+  // 4. ORM <-> backend/full-stack ecosystem compatibility (hard conflict)
   if (orm && !orm.isCustom) {
     if (
       orm.requiresFrameworkIds &&
@@ -242,7 +264,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
       })
     }
 
-    // 4. ORM <-> database kind compatibility (hard conflict)
+    // 5. ORM <-> database kind compatibility (hard conflict)
     if (
       database &&
       !database.isCustom &&
@@ -262,7 +284,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     }
   }
 
-  // 5. UI Component Library <-> UI ecosystem compatibility (hard conflict)
+  // 6. UI Component Library <-> UI ecosystem compatibility (hard conflict)
   if (
     uiLibrary &&
     !uiLibrary.isCustom &&
@@ -285,7 +307,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     })
   }
 
-  // 6. Framework-coupled Authentication compatibility (hard conflict)
+  // 7. Framework-coupled Authentication compatibility (hard conflict)
   if (authentication && !authentication.isCustom) {
     if (
       authentication.requiresFrameworkIds &&
@@ -324,7 +346,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     }
   }
 
-  // 7. Package manager <-> active project ecosystems (hard conflict)
+  // 8. Package manager <-> active project ecosystems (hard conflict)
   const combinedEcosystems = new Set<StackEcosystem>([...backendEcosystems, ...uiEcosystems])
   if (
     packageManager &&
@@ -352,7 +374,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     }
   }
 
-  // 8. Context-dependent BaaS advisories (valid overrides, never blocking!)
+  // 9. Context-dependent BaaS advisories (valid overrides, never blocking)
   if (baas && !baas.isCustom && baas.baasCapabilities && baas.baasCapabilities.length > 0) {
     if (backendFramework && !backendFramework.isCustom) {
       advisories.push({
@@ -381,7 +403,19 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     }
   }
 
-  // 9. Custom technologies or custom categories cannot be proven compatible locally
+  // Integrated server-rendered frameworks note (informational, non-blocking)
+  if (framework && INTEGRATED_VIEW_FULLSTACK_IDS.has(framework.id) && !frontend) {
+    advisories.push({
+      id: `context_integrated_view_${framework.id}`,
+      title: 'Integrated server-rendered views',
+      message: `${framework.name} renders views directly without requiring a separate JS frontend library.`,
+      affectedCategoryIds: ['framework', 'frontend'],
+      severity: 'context',
+      resolutionKind: 'baas-overlap',
+    })
+  }
+
+  // 10. Custom technologies or custom categories cannot be proven compatible locally
   const hasCustomOrUnverified = draft.selections.some((sel) => {
     if (!sel.technologyId) {
       return false
@@ -427,10 +461,12 @@ export function buildResolutionOptions(options: {
   const selMap = new Map(options.selections.map((s) => [s.categoryId, s]))
   const frontendId = selMap.get('frontend')?.technologyId
   const frameworkId = selMap.get('framework')?.technologyId
+  const backendFrameworkId = selMap.get('backend-framework')?.technologyId
   const customMap = options.customTechnologies ?? {}
 
   const frontend = resolveTechnology(frontendId ?? null, customMap)
   const framework = resolveTechnology(frameworkId ?? null, customMap)
+  const backendFramework = resolveTechnology(backendFrameworkId ?? null, customMap)
   const primaryIssue = options.issues?.find((issue) => (issue.severity ?? 'hard') === 'hard')
 
   if (
@@ -443,21 +479,39 @@ export function buildResolutionOptions(options: {
       selMap.get(firstAffected)?.technologyId ?? null,
       customMap,
     )
+    const choices: ConflictResolutionOption[] = [
+      {
+        id: 'clear-secondary',
+        title: `Clear ${affectedTech?.name ?? firstAffected}`,
+        description: `Remove ${affectedTech?.name ?? 'the conflicting selection'} and keep the rest of your stack intact.`,
+        applyChanges: [{ categoryId: firstAffected, technologyId: null }],
+      },
+    ]
+
+    if (firstAffected === 'backend-runtime') {
+      const owner = backendFramework ?? framework
+      if (owner?.impliedRuntime) {
+        const impliedTech = resolveTechnology(owner.impliedRuntime)
+        if (impliedTech) {
+          choices.push({
+            id: 'switch-runtime',
+            title: `Switch runtime to ${impliedTech.name}`,
+            description: `Match the runtime expected by ${owner.name}.`,
+            applyChanges: [{ categoryId: 'backend-runtime', technologyId: impliedTech.id }],
+          })
+        }
+      }
+    }
+
+    choices.push({
+      id: 'choose-framework',
+      title: 'Choose a compatible option',
+      description: `Open selection for ${firstAffected}.`,
+    })
+
     return {
       subtitle: primaryIssue.message,
-      choices: [
-        {
-          id: 'clear-secondary',
-          title: `Clear ${affectedTech?.name ?? firstAffected}`,
-          description: `Remove ${affectedTech?.name ?? 'the conflicting selection'} and keep the rest of your stack intact.`,
-          applyChanges: [{ categoryId: firstAffected, technologyId: null }],
-        },
-        {
-          id: 'choose-framework',
-          title: 'Choose a compatible option',
-          description: `Open selection for ${firstAffected}.`,
-        },
-      ],
+      choices,
     }
   }
 

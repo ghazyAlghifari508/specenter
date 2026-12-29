@@ -17,6 +17,7 @@ import {
   CATALOG_LEGACY_ALIASES,
   supportsCategory,
 } from '../content/technology-catalog'
+import { isFrontendImpliedByFramework } from './stack-capabilities'
 
 export type StackValidationCode =
   | 'project-mismatch'
@@ -201,7 +202,11 @@ export function validateTechStackForCompletion(options: {
   if (!base.ok) {
     return base
   }
-  const missing = findMissingRequiredCategoryIds(options.draft.categories, options.draft.selections)
+  const frontendImplied = Boolean(isFrontendImpliedByFramework(options.draft))
+  const missing = findMissingRequiredCategoryIds(
+    options.draft.categories,
+    options.draft.selections,
+  ).filter((catId) => !(catId === 'frontend' && frontendImplied))
   if (missing.length > 0) {
     return fail('invalid', 'missing-required-selection')
   }

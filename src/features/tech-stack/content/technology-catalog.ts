@@ -850,6 +850,7 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     platforms: ALL_PLATFORMS,
     architectureModes: ALL_API_MODES,
     impliedRuntime: 'bun',
+    logoKey: 'elysia',
     aliases: ['elysiajs'],
   }),
   tech({
@@ -963,6 +964,8 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     architectureModes: ALL_API_MODES,
     impliedRuntime: 'go',
     impliedLanguage: 'go',
+    logoKey: 'fiber',
+    darkLogoKey: 'fiber',
     aliases: ['gofiber', 'go fiber'],
   }),
   tech({
@@ -1558,6 +1561,54 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     requiresEcosystems: ['react'],
     aliases: ['rn stylesheet'],
   }),
+  tech({
+    id: 'flutter-material',
+    name: 'Material 3 (Flutter Theme)',
+    categoryId: 'styling',
+    shortDescription: 'Built-in Material Design 3 theming for Flutter',
+    ecosystem: 'flutter',
+    responsibilities: ['styling'],
+    platforms: ['mobile'],
+    requiresEcosystems: ['flutter'],
+    logoKey: 'flutter',
+    aliases: ['material 3', 'flutter theme', 'material design'],
+  }),
+  tech({
+    id: 'flutter-cupertino',
+    name: 'Cupertino Widgets',
+    categoryId: 'styling',
+    shortDescription: 'Built-in iOS-style adaptive widgets for Flutter',
+    ecosystem: 'flutter',
+    responsibilities: ['styling'],
+    platforms: ['mobile'],
+    requiresEcosystems: ['flutter'],
+    logoKey: 'flutter',
+    aliases: ['cupertino'],
+  }),
+  tech({
+    id: 'swiftui-native',
+    name: 'SwiftUI Native Modifiers',
+    categoryId: 'styling',
+    shortDescription: 'Built-in Apple HIG styling and semantic colors',
+    ecosystem: 'swift',
+    responsibilities: ['styling'],
+    platforms: ['mobile'],
+    requiresEcosystems: ['swift'],
+    logoKey: 'swift',
+    aliases: ['apple hig', 'swiftui styling'],
+  }),
+  tech({
+    id: 'material3-compose',
+    name: 'Material 3 (Compose)',
+    categoryId: 'styling',
+    shortDescription: 'Built-in Material Design 3 theming for Jetpack Compose',
+    ecosystem: 'kotlin',
+    responsibilities: ['styling'],
+    platforms: ['mobile'],
+    requiresEcosystems: ['kotlin'],
+    logoKey: 'kotlin',
+    aliases: ['compose material 3', 'android styling'],
+  }),
 
   // ── 6.9 UI Component Libraries (ecosystem-aware) ───────────────────────
   tech({
@@ -1700,6 +1751,7 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     responsibilities: ['ui-library'],
     platforms: ['mobile'],
     requiresEcosystems: ['react'],
+    logoKey: 'rnpaper',
     aliases: ['rn paper'],
   }),
   tech({
@@ -1711,6 +1763,8 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     responsibilities: ['ui-library'],
     platforms: ['mobile', 'web'],
     requiresEcosystems: ['react'],
+    logoKey: 'tamagui',
+    darkLogoKey: 'tamagui',
     aliases: [],
   }),
   tech({
@@ -1722,6 +1776,8 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     responsibilities: ['ui-library'],
     platforms: ['mobile', 'web'],
     requiresEcosystems: ['react'],
+    logoKey: 'gluestack',
+    darkLogoKey: 'gluestack',
     aliases: ['gluestack'],
   }),
 
@@ -1945,6 +2001,8 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
     responsibilities: ['baas', 'database', 'auth', 'storage', 'realtime', 'functions', 'api'],
     baasCapabilities: ['database', 'auth', 'storage', 'realtime', 'functions', 'api'],
     platforms: ALL_PLATFORMS,
+    logoKey: 'insforge',
+    darkLogoKey: 'insforge',
     aliases: [],
     details: {
       whyItFits:
@@ -2313,6 +2371,15 @@ export const CATALOG_TECHNOLOGIES: readonly TechnologyDefinition[] = [
 export const CATALOG_BY_ID: Record<string, TechnologyDefinition> = Object.fromEntries(
   CATALOG_TECHNOLOGIES.map((item) => [item.id, item]),
 )
+
+/** Full-stack frameworks that include integrated server-rendered templating (Blade/Hotwire/Templates/Islands). */
+export const INTEGRATED_VIEW_FULLSTACK_IDS = new Set(['laravel', 'rails', 'django', 'astro'])
+
+/** Companion ecosystem notes clarifying tooling/bridge relationships without duplicating selections. */
+export const MOBILE_COMPANION_NOTES: Record<string, string> = {
+  expo: 'Expo is a managed framework and tooling layer built on top of React Native.',
+  capacitor: 'Capacitor is a web-to-native runtime bridge. Pair it with a web UI framework.',
+}
 
 /**
  * Safe legacy ID mappings for persisted drafts created prior to catalog

@@ -1,5 +1,9 @@
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
+import {
+  INTEGRATED_VIEW_FULLSTACK_IDS,
+  MOBILE_COMPANION_NOTES,
+  resolveTechnology,
+} from '@/features/tech-stack/content/technology-catalog'
 import type { ProjectRecord } from '@/schemas/project'
 import type {
   ArchitectureMode,
@@ -98,6 +102,7 @@ export interface ConfirmedTechnologyContext {
     description: string
     responsibilities: TechnologyResponsibility[]
     baasCapabilities?: BaaSCapability[]
+    companionNote?: string
     isCustom: boolean
   }>
   providedByBaaS: Record<string, string>
@@ -208,6 +213,16 @@ export function resolveImpliedRuntime(
   return null
 }
 
+export function isFrontendImpliedByFramework(
+  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
+): string | null {
+  const fwId = draft.selections.find(
+    (sel) => sel.categoryId === 'framework' && sel.technologyId,
+  )?.technologyId
+  if (!fwId || !INTEGRATED_VIEW_FULLSTACK_IDS.has(fwId)) return null
+  return resolveTechnology(fwId, draft.customTechnologies)?.name ?? fwId
+}
+
 export function resolveCategoryRequirementStatus(
   category: StackCategoryDefinition,
   draft: Pick<ProjectTechStackDraft, 'categories' | 'selections' | 'customTechnologies'>,
@@ -223,6 +238,12 @@ export function resolveCategoryRequirementStatus(
     }
     if (category.id === 'backend-runtime' && implied && !category.required) {
       return { status: 'implied', providerName: implied.sourceName }
+    }
+    if (category.id === 'frontend') {
+      const fwProvider = isFrontendImpliedByFramework(draft)
+      if (fwProvider) {
+        return { status: 'implied', providerName: fwProvider }
+      }
     }
   }
 
@@ -247,6 +268,7 @@ export function resolveConfirmedTechnologyContext(
     if (!sel.technologyId || !activeCategoryIds.has(sel.categoryId)) return []
     const tech = resolveTechnology(sel.technologyId, draft.customTechnologies)
     const name = tech?.name ?? sel.customContext?.trim() ?? sel.technologyId
+    const companionNote = MOBILE_COMPANION_NOTES[sel.technologyId]
     return [
       {
         categoryId: sel.categoryId,
@@ -258,6 +280,7 @@ export function resolveConfirmedTechnologyContext(
         ),
         responsibilities: tech?.responsibilities ?? [],
         ...(tech?.baasCapabilities ? { baasCapabilities: tech.baasCapabilities } : {}),
+        ...(companionNote ? { companionNote } : {}),
         isCustom: Boolean(tech?.isCustom),
       },
     ]
@@ -343,9 +366,7 @@ export function resolveConfirmedCapabilities(
 
   const managedBackend = baas.provider
   const serverApplication = Boolean(
-    selectionByCategory.get('backend-framework') ||
-    selectionByCategory.get('backend-runtime') ||
-    selectionByCategory.get('framework'),
+    selectionByCategory.get('backend-framework') || selectionByCategory.get('backend-runtime'),
   )
 
   const persistence = selections
