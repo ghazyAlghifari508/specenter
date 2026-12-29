@@ -23,7 +23,7 @@ function mentionedTargets(instruction: string): Set<ProjectAssistantArtifactTarg
   const mentions = new Set<ProjectAssistantArtifactTarget>()
   const text = instruction.toLowerCase()
   if (/\b(?:spec|specification)\b/i.test(text)) mentions.add('prd')
-  if (/\bacceptance criteria\b|\bcriteria\b/i.test(text)) mentions.add('ac')
+  if (/\bcriteri(?:a|on)\b/i.test(text)) mentions.add('ac')
   if (/\b(?:build plan|implementation tasks?|build tasks?|task plan)\b/i.test(text)) {
     mentions.add('tasks')
   } else if (

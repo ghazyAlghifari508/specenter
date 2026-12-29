@@ -740,24 +740,6 @@ function PrdWorkspaceSession({
         contextLabel={
           selectedContext ? `Selected Spec section: ${selectedContext.sectionTitle}` : null
         }
-        contextualActions={[
-          {
-            label: 'Clearer',
-            action: 'clarity',
-            prompt: 'Improve clarity of this selected requirement.',
-          },
-          {
-            label: 'Concise',
-            action: 'concise',
-            prompt: 'Make this selected requirement more concise.',
-          },
-          {
-            label: 'Expand',
-            action: 'expand',
-            prompt: 'Expand this requirement with validation and edge-case details.',
-          },
-          { label: 'Rewrite', action: 'rewrite', prompt: 'Rewrite this requirement cleanly.' },
-        ]}
         onClearContext={() => setSelectedContext(null)}
         onTargetChange={(target) => {
           if (target !== 'prd') setSelectedContext(null)

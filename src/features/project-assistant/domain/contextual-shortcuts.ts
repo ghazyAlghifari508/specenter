@@ -70,7 +70,9 @@ function normalizeSpaces(value: string): string {
 function subjectNames(subject: string): string[] {
   const full = normalizeSpaces(stripSectionNumber(subject))
   const withoutAside = normalizeSpaces(full.replace(/\s*\([^)]*\)/g, ''))
-  const mainClause = withoutAside.split(/\s+(?:and|with|for|via|using|to)\s+|\s*[,:;/&–—]\s*/i)[0]
+  const mainClause = withoutAside.split(
+    /\s+(?:and|with|for|via|using|to|dan|dengan|untuk)\s+|\s*[,:;/&–—]\s*/i,
+  )[0]
   return [full, withoutAside, mainClause ?? '']
 }
 
@@ -165,9 +167,12 @@ interface FeatureEntry {
   parentFeatureTitle?: string
 }
 
-/** Titles such as "Manage monthly budgets" already start with their own verb. */
+/**
+ * Titles such as "Manage monthly budgets" or "Kelola anggaran" already start
+ * with their own verb.
+ */
 const ACTION_TITLE =
-  /^(?:add|approve|archive|assign|browse|calculate|cancel|change|choose|compare|configure|confirm|connect|create|delete|edit|export|filter|find|generate|import|invite|manage|monitor|organize|pay|plan|publish|record|remove|request|review|save|schedule|search|select|send|set|share|show|sort|submit|track|update|upload|use|verify|view)\s/i
+  /^(?:add|approve|archive|assign|browse|calculate|cancel|change|choose|compare|configure|confirm|connect|create|delete|edit|export|filter|find|generate|import|invite|manage|monitor|organize|pay|plan|publish|record|remove|request|review|save|schedule|search|select|send|set|share|show|sign|sort|submit|track|update|upload|use|verify|view|atur|bagikan|batalkan|bayar|buat|cari|catat|edit|ekspor|hapus|impor|kelola|kirim|lacak|lihat|pantau|pesan|pilih|setujui|simpan|tambah|tambahkan|ubah|undang|unduh|unggah|verifikasi)\s/i
 
 /** Names that read naturally after another verb, from specific to broad. */
 function labelSubjects(feature: FeatureEntry): string[] {
@@ -308,56 +313,78 @@ function blockExistsInDocument(node: PrdJsonNode, blockId: string): boolean {
   return (node.content ?? []).some((child) => blockExistsInDocument(child, blockId))
 }
 
-interface QualityReview {
-  key: string
-  label: string
-  /** Decides from the document itself whether the review is worthwhile. */
-  applies: (documentText: string) => boolean
-  prompt: (specName: string) => string
+/**
+ * Words that show a Spec already covers a topic. They only decide which review
+ * is offered first: a Spec may be written in any language, so a missing word
+ * never becomes a claim that the content is missing.
+ */
+const SPEC_TOPICS = {
+  errors: /\b(?:errors?|fail(?:s|ed|ures?)?|invalid|retry|recover\w*|gagal|kesalahan|galat)\b/i,
+  access: /\b(?:roles?|permissions?|admin(?:istrator)?s?|peran|hak akses|izin)\b/i,
+  offline: /\b(?:offline|luring)\b/i,
 }
 
-const QUALITY_REVIEWS: readonly QualityReview[] = [
-  {
-    key: 'error-states',
-    label: 'Define missing error states',
-    applies: (text) => !/\b(?:errors?|fail(?:s|ed|ure|ures)?|invalid|retry|recover)/i.test(text),
-    prompt: (spec) =>
-      `Review the workflows in the ${spec} and identify the ones that do not define what happens on invalid input, failed actions, or interrupted work. Propose requirements for the missing error states.`,
-  },
-  {
-    key: 'access',
-    label: 'Review access permissions',
-    applies: (text) => /\b(?:roles?|permissions?|admin(?:istrator)?s?)\b/i.test(text),
-    prompt: (spec) =>
-      `Review the user roles defined in the ${spec} and identify missing or ambiguous access-control requirements, including what each role can view, change, and approve.`,
-  },
-  {
-    key: 'offline',
-    label: 'Review offline behavior',
-    applies: (text) => /\boffline\b/i.test(text),
-    prompt: (spec) =>
-      `Review the offline behavior described in the ${spec} and identify what is unclear about available actions, unsynchronized changes, and conflicts after reconnecting.`,
-  },
-]
+function specReviews(documentText: string, specName: string): ContextualShortcut[] {
+  const review = (key: string, label: string, prompt: string): ContextualShortcut => ({
+    id: `prd-review-${key}`,
+    label,
+    icon: 'file-text',
+    prompt,
+    target: 'prd',
+    action: { kind: 'simple', key: 'review-quality' },
+  })
+  const errors = review(
+    'error-states',
+    'Review error handling',
+    `Review the workflows in the ${specName} and identify any that do not define what happens on invalid input, failed actions, or interrupted work. Propose requirements for the gaps you find.`,
+  )
+  return [
+    ...(SPEC_TOPICS.errors.test(documentText) ? [] : [errors]),
+    ...(SPEC_TOPICS.access.test(documentText)
+      ? [
+          review(
+            'access',
+            'Review access permissions',
+            `Review the user roles defined in the ${specName} and identify missing or ambiguous access-control requirements, including what each role can view, change, and approve.`,
+          ),
+        ]
+      : []),
+    ...(SPEC_TOPICS.offline.test(documentText)
+      ? [
+          review(
+            'offline',
+            'Review offline behavior',
+            `Review the offline behavior described in the ${specName} and identify what is unclear about available actions, unsynchronized changes, and conflicts after reconnecting.`,
+          ),
+        ]
+      : []),
+    errors,
+  ]
+}
 
 function buildPrdShortcuts(input: {
   project: ShortcutProject
   selectedContext: SelectedProjectAssistantContext | null
 }): ContextualShortcut[] {
   const { project } = input
+  // While the Spec is still being written its confirmed scope is the context.
   const document = project.prdWorkspaceState?.document
-  if (!document) return []
   const nodes = project.featureCanvasState?.nodes ?? []
   const features = derivePrdTopics(nodes)
   const headings = new Map<string, string>()
-  collectHeadings(document.content, headings)
-  const documentText = collectDocumentText(document.content)
+  if (document) collectHeadings(document.content, headings)
+  const documentText = document ? collectDocumentText(document.content) : ''
   const orderedFeatures = prioritizeMentionedFeatures(features, documentText)
-  const sectionForFeature = featureSectionFor(orderedFeatures, document.sectionMappings, headings)
+  const sectionForFeature = featureSectionFor(
+    orderedFeatures,
+    document?.sectionMappings ?? [],
+    headings,
+  )
 
   const selectedCandidate =
     input.selectedContext?.target === 'prd' ? input.selectedContext.context : null
   const selectedValid = Boolean(
+    document &&
     selectedCandidate &&
     selectedCandidate.projectId === project.id &&
     selectedCandidate.documentId === document.id &&
@@ -405,16 +432,7 @@ function buildPrdShortcuts(input: {
     target: 'prd',
     action: { kind: 'simple', key: 'clarify-flow' },
   })
-  const reviews = QUALITY_REVIEWS.filter((review) => review.applies(documentText)).map(
-    (review): ContextualShortcut => ({
-      id: `prd-review-${review.key}`,
-      label: review.label,
-      icon: 'file-text',
-      prompt: review.prompt(specName),
-      target: 'prd',
-      action: { kind: 'simple', key: 'review-quality' },
-    }),
-  )
+  const reviews = specReviews(documentText, specName)
 
   const shortcuts: ContextualShortcut[] = []
   if (selected) {
@@ -457,7 +475,7 @@ function buildPrdShortcuts(input: {
     if (second) shortcuts.push(reviseFeature(second))
     shortcuts.push(...reviews.slice(0, 1))
     if (third) shortcuts.push(clarifyFlow(third))
-    for (const mapping of orderedFeatures.length === 0 ? document.sectionMappings : []) {
+    for (const mapping of orderedFeatures.length === 0 ? (document?.sectionMappings ?? []) : []) {
       const title = stripSectionNumber(mapping.headingText)
       shortcuts.push({
         id: `prd-section-${mapping.sectionId}`,
@@ -490,8 +508,7 @@ function buildAcShortcuts(input: {
 }): ContextualShortcut[] {
   const { project } = input
   const workspace = acWorkspaceFor(project)
-  if (!workspace || workspace.criteria.length === 0) return []
-  const criteria = workspace.criteria
+  const criteria = workspace?.criteria ?? []
   const features = deriveFeatureEntries(project.featureCanvasState?.nodes ?? [])
   const featureById = new Map(features.map((feature) => [feature.id, feature]))
 
@@ -504,6 +521,7 @@ function buildAcShortcuts(input: {
     ? featureById.get(selectedCandidate.featureId)
     : undefined
   const selectedValid = Boolean(
+    workspace &&
     selectedCandidate &&
     selectedCandidate.projectId === project.id &&
     selectedCandidate.baseRevision === workspace.revision &&
@@ -557,9 +575,9 @@ function buildAcShortcuts(input: {
         'Add edge case criteria',
       ),
       prompt:
-        covered.size === 0
-          ? `Add testable acceptance criteria for ${featureName(feature)} in ${project.name}, which has none yet. Cover the main flow, validation, and failure handling defined in the confirmed Spec.`
-          : `Add testable acceptance criteria for ${featureName(feature)} in ${project.name}. Cover the boundary conditions and state changes from the confirmed Spec that no existing criterion verifies.`,
+        workspace && covered.size === 0
+          ? `Add testable acceptance criteria for ${featureName(feature)} in ${project.name}, which has none yet. Cover the main flow, validation, and failure handling described in the confirmed feature scope.`
+          : `Add testable acceptance criteria for ${featureName(feature)} in ${project.name}. Cover the boundary conditions and state changes that are easy to overlook, without duplicating other criteria.`,
     }
   }
   const criterionName = (criterion: { displayId?: string; id: string; title: string }) =>
@@ -617,6 +635,28 @@ function buildAcShortcuts(input: {
     }
   }
 
+  if (criteria.length === 0) {
+    shortcuts.push(
+      workspace
+        ? {
+            id: 'ac-add-first',
+            label: 'Add criteria from scope',
+            icon: 'plus',
+            prompt: `Add testable acceptance criteria for ${project.name} that cover the main flow, validation, and failure handling of every confirmed feature.`,
+            target: 'ac',
+            action: { kind: 'simple', key: 'add-criteria' },
+          }
+        : {
+            id: 'ac-review-verifiable',
+            label: 'Find unverifiable criteria',
+            icon: 'file-text',
+            prompt: `Review the acceptance criteria for ${project.name} and identify any that cannot be verified as written. Propose a measurable result for each of them.`,
+            target: 'ac',
+            action: { kind: 'simple', key: 'review-verifiable' },
+          },
+    )
+  }
+
   return finalizeShortcuts(shortcuts)
 }
 
@@ -644,13 +684,40 @@ function screenReviewShortcut(
       }
 }
 
+/** Compares screens with the scope; needs no screen content or selection. */
+function screenCoverageShortcuts(project: ShortcutProject): ContextualShortcut[] {
+  const features = deriveFeatureEntries(project.featureCanvasState?.nodes ?? [])
+  return finalizeShortcuts([
+    ...features.slice(0, 2).map((feature): ContextualShortcut => ({
+      id: `design-coverage-${feature.id}`,
+      label: shortLabel(
+        (name) => `Check ${name} screens`,
+        labelSubjects(feature),
+        'Check feature screens',
+      ),
+      icon: 'workflow',
+      prompt: `Review which Design screens support ${featureName(feature)} in ${project.name} and identify the steps of that feature that no screen covers.`,
+      target: 'design',
+      action: { kind: 'simple', key: 'review-coverage' },
+    })),
+    {
+      id: 'design-coverage',
+      label: 'Find missing screens',
+      icon: 'file-text',
+      prompt: `Compare the Design screens in ${project.name} with the confirmed feature scope and identify the features that no screen covers.`,
+      target: 'design',
+      action: { kind: 'simple', key: 'review-coverage' },
+    },
+  ])
+}
+
 function buildDesignShortcuts(input: {
   project: ShortcutProject
   selectedContext: SelectedProjectAssistantContext | null
 }): ContextualShortcut[] {
   const { project } = input
   const artifact = project.designGenerationResult
-  if (!artifact || artifact.screens.length === 0) return []
+  if (!artifact || artifact.screens.length === 0) return screenCoverageShortcuts(project)
   const screens = resolveDesignArtifactScreens(artifact)
   const selected = input.selectedContext?.target === 'design' ? input.selectedContext.context : null
   const selectedValid = Boolean(
@@ -731,6 +798,33 @@ function taskWorkspaceFor(project: ShortcutProject) {
   return initializeTaskWorkspace(project.id, project.taskGenerationResult)
 }
 
+/** Compares the plan with the scope; used while there are no tasks to name. */
+function planCoverageShortcuts(project: ShortcutProject): ContextualShortcut[] {
+  const features = deriveFeatureEntries(project.featureCanvasState?.nodes ?? [])
+  return finalizeShortcuts([
+    ...features.slice(0, 2).map((feature): ContextualShortcut => ({
+      id: `tasks-coverage-${feature.id}`,
+      label: shortLabel(
+        (name) => `Check ${name} plan`,
+        labelSubjects(feature),
+        'Check feature plan',
+      ),
+      icon: 'file-text',
+      prompt: `Review the ${project.name} build plan for ${featureName(feature)} and identify missing implementation steps, verification requirements, or dependencies.`,
+      target: 'tasks',
+      action: { kind: 'simple', key: 'review-coverage' },
+    })),
+    {
+      id: 'tasks-order',
+      label: 'Review build order',
+      icon: 'workflow',
+      prompt: `Review the order of the ${project.name} build plan and identify work that is blocked unnecessarily or could start earlier.`,
+      target: 'tasks',
+      action: { kind: 'simple', key: 'review-order' },
+    },
+  ])
+}
+
 const LARGE_TASK_SCOPE_ITEMS = 5
 
 function buildTaskShortcuts(input: {
@@ -739,7 +833,7 @@ function buildTaskShortcuts(input: {
 }): ContextualShortcut[] {
   const { project } = input
   const workspace = taskWorkspaceFor(project)
-  if (!workspace || workspace.tasks.length === 0) return []
+  if (!workspace || workspace.tasks.length === 0) return planCoverageShortcuts(project)
   const taskContext =
     input.selectedContext?.target === 'tasks' ? input.selectedContext.context : null
   const selected = taskContext
@@ -751,7 +845,7 @@ function buildTaskShortcuts(input: {
     id: `tasks-split-${task.id}`,
     label: shortLabel((name) => `Split ${name}`, task.displayId || task.id, 'Split a large task'),
     icon: 'split',
-    prompt: `Split ${taskName(task)} in ${project.name} into smaller implementation tasks while preserving its requirement references, dependencies, and intended outcome.`,
+    prompt: `Split ${taskName(task)} in the ${project.name} build plan into smaller implementation tasks while preserving its requirement references, dependencies, and intended outcome.`,
     target: 'tasks',
     action: { kind: 'simple', key: 'split-task' },
   })
@@ -763,7 +857,7 @@ function buildTaskShortcuts(input: {
       'Clarify task checks',
     ),
     icon: 'pencil',
-    prompt: `Revise the verification requirements of ${taskName(task)} in ${project.name} so each one names an observable result that proves the task is complete. Keep its scope and dependencies unchanged.`,
+    prompt: `Revise the verification requirements of ${taskName(task)} in the ${project.name} build plan so each one names an observable result that proves the task is complete. Keep its scope and dependencies unchanged.`,
     target: 'tasks',
     action: { kind: 'simple', key: 'clarify-checks' },
   })
@@ -775,7 +869,7 @@ function buildTaskShortcuts(input: {
         id: `tasks-dependencies-${selected.id}`,
         label: 'Check task dependencies',
         icon: 'workflow',
-        prompt: `Review the dependencies of ${taskName(selected)} in ${project.name}. Explain why each prerequisite is needed and whether any can be removed so the task can start earlier.`,
+        prompt: `Review the dependencies of ${taskName(selected)} in the ${project.name} build plan. Explain why each prerequisite is needed and whether any can be removed so the task can start earlier.`,
         target: 'tasks',
         action: { kind: 'simple', key: 'review-dependencies' },
       })
@@ -829,7 +923,8 @@ function buildTaskShortcuts(input: {
 /**
  * Suggests next steps for the open artifact from the project's own data. It is
  * deterministic: no AI request is made, so nothing can arrive late or for
- * another artifact, and an artifact that does not exist yet has no suggestions.
+ * another artifact. While an artifact is still being written, suggestions come
+ * from the confirmed scope and make no claims about the unfinished content.
  */
 export function generateContextualShortcuts(input: {
   target: ProjectAssistantArtifactTarget
@@ -849,4 +944,67 @@ export function generateContextualShortcuts(input: {
     case 'tasks':
       return buildTaskShortcuts({ project, selectedContext })
   }
+}
+
+export interface SelectionAction {
+  label: string
+  action: 'clarity' | 'concise' | 'expand' | 'rewrite'
+  prompt: string
+}
+
+/** One-step edits of the selected requirement or criterion. */
+export function buildSelectionActions(
+  selected: SelectedProjectAssistantContext | null,
+): SelectionAction[] {
+  if (selected?.target === 'prd') {
+    const subject = `the selected requirement in the ${stripSectionNumber(selected.context.sectionTitle)} section of the Spec`
+    return [
+      {
+        label: 'Clearer',
+        action: 'clarity',
+        prompt: `Clarify the wording of ${subject}. Replace vague terms with specific behavior and keep its meaning and scope.`,
+      },
+      {
+        label: 'Concise',
+        action: 'concise',
+        prompt: `Shorten ${subject}. Remove repetition and filler while keeping every condition and constraint.`,
+      },
+      {
+        label: 'Edge cases',
+        action: 'expand',
+        prompt: `Expand ${subject} with the validation rules, boundary conditions, and failure handling it needs, without adding new features.`,
+      },
+      {
+        label: 'Testable',
+        action: 'rewrite',
+        prompt: `Rewrite ${subject} so it names the actor, the trigger, and an observable result that can be tested.`,
+      },
+    ]
+  }
+  if (selected?.target === 'ac') {
+    const subject = `the selected acceptance criterion "${normalizeSpaces(selected.context.title)}"`
+    return [
+      {
+        label: 'Clearer',
+        action: 'clarity',
+        prompt: `Clarify the wording of ${subject}. Make each condition unambiguous and keep the behavior it verifies.`,
+      },
+      {
+        label: 'Concise',
+        action: 'concise',
+        prompt: `Shorten ${subject}. Remove repetition while keeping every condition and the expected result.`,
+      },
+      {
+        label: 'Edge cases',
+        action: 'expand',
+        prompt: `Expand ${subject} with the validation and boundary conditions it does not verify yet, without changing the feature scope.`,
+      },
+      {
+        label: 'Measurable',
+        action: 'rewrite',
+        prompt: `Rewrite ${subject} so its precondition, action, and expected result are observable and measurable.`,
+      },
+    ]
+  }
+  return []
 }

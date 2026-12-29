@@ -121,6 +121,8 @@ export interface ProjectAssistantSubmitOptions {
   context?: SelectedProjectAssistantContext | null
   quickAction?: string
   contextualAction?: string
+  /** Skips routing by wording for requests that were built for one artifact. */
+  keepTarget?: boolean
 }
 
 export interface ProjectAssistantContextValue {
@@ -514,9 +516,11 @@ export function ProjectAssistantProvider({
         options.target && options.target !== workspaceTarget && options.target !== activeArtifact
           ? options.target
           : null
+      const lockedTarget =
+        explicitDifferentTarget ?? (options.keepTarget ? (options.target ?? workspaceTarget) : null)
       const routing =
-        explicitDifferentTarget !== null
-          ? { kind: 'target' as const, target: explicitDifferentTarget, explicit: true }
+        lockedTarget !== null
+          ? { kind: 'target' as const, target: lockedTarget, explicit: true }
           : resolveAssistantRequestTarget({
               instruction: trimmed,
               activeTarget: workspaceTarget,
@@ -582,7 +586,7 @@ export function ProjectAssistantProvider({
 
       if (!availableTargets[requestTarget]) {
         submittingRef.current = false
-        setDraft('')
+        // The draft stays: it can be sent once the artifact exists.
         const requestId = createId('request')
         const userMessage = {
           id: createId('message'),

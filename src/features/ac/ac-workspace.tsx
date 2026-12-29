@@ -988,28 +988,6 @@ function AcWorkspaceSession({
       contextLabel={
         selectedContext ? `${selectedContext.moduleTitle} · ${selectedContext.title}` : null
       }
-      contextualActions={[
-        {
-          label: 'Clearer',
-          action: 'clarity',
-          prompt: 'Improve clarity of this acceptance criterion.',
-        },
-        {
-          label: 'Concise',
-          action: 'concise',
-          prompt: 'Make this acceptance criterion more concise.',
-        },
-        {
-          label: 'Expand',
-          action: 'expand',
-          prompt: 'Expand this criterion with validation and edge cases.',
-        },
-        {
-          label: 'Rewrite',
-          action: 'rewrite',
-          prompt: 'Rewrite this acceptance criterion cleanly.',
-        },
-      ]}
       onClearContext={() => {
         setSelectedContext(null)
         assistant.clearSelectedContext()

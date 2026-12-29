@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { resolveAssistantRequestTarget } from '@/features/project-assistant/domain/request-routing'
-import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
+import {
+  buildSelectionActions,
+  generateContextualShortcuts,
+} from '@/features/project-assistant/domain/contextual-shortcuts'
 import {
   dispatchProjectAssistantRequest,
   type LockedProjectAssistantRequest,
@@ -527,10 +530,8 @@ describe('Phase 3 contextual shortcuts', () => {
       .join(' ')
     expect(supportText).toMatch(/Escalation rules/)
     expect(supportText).toMatch(/Agent permissions/)
-    // The Spec never says what happens on failure, so that gap outranks a third feature.
-    expect(supportShortcuts.map((shortcut) => shortcut.label)).toContain(
-      'Define missing error states',
-    )
+    // The Spec never mentions failures, so that review outranks a third feature.
+    expect(supportShortcuts.map((shortcut) => shortcut.label)).toContain('Review error handling')
     expect(supportText).toContain('Plan Internal')
     expect(supportText).toContain('Deskly')
     expect(supportShortcuts.at(-1)?.label).toBe('Change technology stack')
@@ -726,8 +727,10 @@ describe('Phase 3 contextual shortcuts', () => {
         target: 'ac',
         project: deletedCriterion,
         selectedContext: acSelection,
-      }),
-    ).toEqual([])
+      })
+        .map((shortcut) => `${shortcut.id} ${shortcut.label} ${shortcut.prompt}`)
+        .join(' '),
+    ).not.toMatch(/AC-1|selected criterion|Reject invalid card payment|Find overlapping/)
 
     const workspace = initializeTaskWorkspace(
       PROJECT_ID,
@@ -773,8 +776,10 @@ describe('Phase 3 contextual shortcuts', () => {
         target: 'tasks',
         project: contextualProject({ taskWorkspaceState: emptyTasks }),
         selectedContext: taskSelection,
-      }),
-    ).toEqual([])
+      })
+        .map((shortcut) => `${shortcut.id} ${shortcut.label} ${shortcut.prompt}`)
+        .join(' '),
+    ).not.toMatch(/T-014|Split/)
   })
 
   it('maps generated Spec and Design shortcuts to supported assistant behavior', async () => {
@@ -801,11 +806,62 @@ describe('Phase 3 contextual shortcuts', () => {
       target: 'design',
       project: designProject,
     })
-    // Every Design prompt can be sent as it is: nothing has to be filled in.
-    expect(designShortcuts.map((item) => item.prompt).join(' ')).toMatch(/Catalog screen/)
-    expect(designShortcuts.map((item) => item.prompt).join(' ')).not.toMatch(
-      /New heading|New text|Replace "/,
-    )
+    const [catalog, checkout] = resolveDesignArtifactScreens(designArtifact)
+    const review = designShortcuts.find((item) => item.label === 'Review Catalog states')!
+    const send = (instruction: string, element?: ReturnType<typeof firstHeadingTarget>) =>
+      mockDesignAssistantService.sendInstruction({
+        projectId: PROJECT_ID,
+        projectName: 'Shopfront',
+        artifactId: designArtifact.id,
+        versionId: designArtifact.versionId,
+        screenId: 'screen_catalog',
+        screenName: 'Catalog',
+        scope: element ? 'element' : 'frame',
+        screens: [catalog!, checkout!],
+        instruction,
+        designDirection: designArtifact.designDirection,
+        sourceDocument: null,
+        criteria: [],
+        delayMs: 0,
+        ...(element
+          ? {
+              elementPath: element.path,
+              elementTag: element.tag,
+              elementSignature: element.signature,
+            }
+          : {}),
+      })
+    const reviewed = await send(review.prompt)
+    expect(reviewed.kind).toBe('informational')
+    expect(reviewed.assistantMessage).toContain('Reviewed Catalog in Shopfront')
+    expect(reviewed.limited).toBeFalsy()
+
+    const heading = firstHeadingTarget(catalog!.html ?? '')!
+    const remove = generateContextualShortcuts({
+      target: 'design',
+      project: designProject,
+      selectedContext: {
+        target: 'design',
+        context: {
+          projectId: PROJECT_ID,
+          artifactId: designArtifact.id,
+          versionId: designArtifact.versionId,
+          sourceRevision: designArtifact.versionId,
+          screenId: 'screen_catalog',
+          screenName: 'Catalog',
+          scope: 'element',
+          elementId: null,
+          elementPath: [...(heading.path ?? [])],
+          elementTag: heading.tag,
+          elementSignature: heading.signature,
+          elementLabel: 'Catalog',
+        },
+      },
+    }).find((item) => item.label === 'Remove Catalog')!
+    const removed = await send(remove.prompt, heading)
+    expect(removed.kind).toBe('proposal')
+    expect(removed.proposal?.proposedScreens[0]?.html).not.toContain('<h1>')
+    expect(removed.proposal?.proposedScreens[0]?.html).toContain('Catalog content')
   })
 
   it('keeps the technology stack shortcut honest and routes it to the canonical workflow', async () => {
@@ -902,6 +958,130 @@ describe('shortcut quality', () => {
     }).map(({ label }) => label)
     expect(labels).toContain('Extend Ticket management')
     expect(labels.join(' ')).not.toMatch(/Extend Manage/)
+  })
+
+  it.each(['prd', 'ac', 'design', 'tasks'] as const)(
+    'suggests project-specific %s next steps while the artifact is still being written',
+    (target) => {
+      const pending = (project: ProjectRecord): ProjectRecord => ({
+        ...project,
+        prdWorkspaceState: undefined,
+        acWorkspaceState: undefined,
+        acceptanceCriteriaGenerationResult: undefined,
+        designGenerationResult: undefined,
+        taskWorkspaceState: undefined,
+        taskGenerationResult: undefined,
+      })
+      const project = pending(supportProject())
+      const shortcuts = generateContextualShortcuts({ target, project })
+      const text = shortcuts.map(({ prompt }) => prompt).join(' ')
+      expect(shortcuts.length).toBeGreaterThan(1)
+      expect(shortcuts.every((shortcut) => shortcut.target === target)).toBe(true)
+      expect(text).toContain('Deskly')
+      expect(text).toMatch(/Ticket management|Escalation rules/)
+      // Nothing is known about the content yet, so nothing may be claimed about it.
+      expect(text).not.toMatch(/none yet|do not cover|existing criteria|selected/i)
+
+      const others = (['prd', 'ac', 'design', 'tasks'] as const).filter((item) => item !== target)
+      const elsewhere = others.flatMap((item) =>
+        generateContextualShortcuts({ target: item, project }).map(({ prompt }) => prompt),
+      )
+      expect(shortcuts.filter(({ prompt }) => elsewhere.includes(prompt))).toEqual([])
+
+      const withoutScope = generateContextualShortcuts({
+        target,
+        project: { ...project, featureCanvasState: undefined },
+      })
+      expect(withoutScope.length).toBeGreaterThan(0)
+      expect(withoutScope.map(({ prompt }) => prompt).join(' ')).toContain('Deskly')
+    },
+  )
+
+  it('does not claim that a Spec in another language lacks what it describes', () => {
+    const support = supportProject()
+    const state = support.prdWorkspaceState!
+    const nodes = support.featureCanvasState!.nodes.map((node) =>
+      node.id === 'sub_escalation' ? { ...node, title: 'Kelola eskalasi tiket' } : node,
+    )
+    const shortcuts = generateContextualShortcuts({
+      target: 'prd',
+      project: {
+        ...support,
+        featureCanvasState: { ...support.featureCanvasState!, nodes },
+        prdWorkspaceState: {
+          ...state,
+          document: {
+            ...state.document,
+            content: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    {
+                      type: 'text',
+                      text: 'Jika penyimpanan gagal, tampilkan pesan kesalahan. Hak akses mengikuti peran admin.',
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+    })
+    const text = shortcuts.map(({ label, prompt }) => `${label} ${prompt}`).join(' ')
+    expect(text).not.toMatch(/missing error states/i)
+    expect(shortcuts.map(({ label }) => label)).toContain('Review access permissions')
+    expect(text).not.toMatch(/Extend Kelola/)
+  })
+
+  it('offers complete, specific edits for the current selection only', () => {
+    expect(buildSelectionActions(null)).toEqual([])
+    const spec = buildSelectionActions({
+      target: 'prd',
+      context: {
+        projectId: PROJECT_ID,
+        documentId: 'doc',
+        baseRevision: 'r1',
+        blockId: null,
+        sectionId: 'sec_plan_internal',
+        sectionTitle: '1. Plan Internal',
+        selectedText: 'Agents handle tickets.',
+        contextExcerpt: 'Agents handle tickets.',
+      },
+    })
+    const acs = buildSelectionActions({
+      target: 'ac',
+      context: {
+        projectId: PROJECT_ID,
+        artifactId: 'ac_1',
+        sourceRequirementIds: [],
+        criterionId: 'AC-1',
+        featureId: 'feat_ticket',
+        moduleTitle: 'Support operations',
+        title: 'Assign tickets',
+        baseRevision: 'r1',
+        givenText: 'g',
+        whenText: 'w',
+        thenText: 't',
+        additionalConditions: [],
+      },
+    })
+    for (const [actions, subject] of [
+      [spec, 'Plan Internal'],
+      [acs, 'Assign tickets'],
+    ] as const) {
+      expect(actions.map(({ action }) => action)).toEqual([
+        'clarity',
+        'concise',
+        'expand',
+        'rewrite',
+      ])
+      for (const { prompt } of actions) expect(prompt).toContain(subject)
+      expect(new Set(actions.map(({ prompt }) => prompt)).size).toBe(4)
+      expect(actions.map(({ prompt }) => prompt).join(' ')).not.toMatch(/Improve|cleanly|better/i)
+    }
   })
 
   it('keeps ids stable when unrelated project data changes', () => {

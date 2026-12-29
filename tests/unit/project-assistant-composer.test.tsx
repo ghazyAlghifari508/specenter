@@ -433,6 +433,40 @@ describe('assistant composer auto-growth', () => {
     expect(handlers.onDraftChange).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps an unedited shortcut on its artifact but routes an edited one by its wording', async () => {
+    const shortcut: ContextualShortcut = {
+      id: 'ac-revise',
+      label: 'Clarify selected criterion',
+      icon: 'pencil',
+      prompt: 'Revise acceptance criterion AC-001 (Checkout screen shows errors) in Shopfront.',
+      target: 'ac',
+      action: { kind: 'simple', key: 'revise-criterion' },
+    }
+    const send = () =>
+      act(async () => {
+        container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!.click()
+      })
+    await render({ shortcuts: [shortcut], target: 'ac', draft: '' })
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="assistant-shortcut-strip"] button')!
+        .click()
+    })
+    await render({ shortcuts: [shortcut], target: 'ac', draft: shortcut.prompt })
+    await send()
+    expect(handlers.onSubmit).toHaveBeenLastCalledWith(shortcut.prompt, {
+      target: 'ac',
+      context: null,
+      keepTarget: true,
+    })
+    await render({ shortcuts: [shortcut], target: 'ac', draft: 'Update the design instead' })
+    await send()
+    expect(handlers.onSubmit).toHaveBeenLastCalledWith('Update the design instead', {
+      target: 'ac',
+      context: null,
+    })
+  })
+
   describe('while an artifact is generating', () => {
     const stopButtons = () =>
       container.querySelectorAll<HTMLButtonElement>('button[aria-label="Stop generating"]')
@@ -685,6 +719,39 @@ describe('project assistant explicit composer target (R38.27)', () => {
       'tasks',
       'tasks',
     ])
+  })
+
+  it('sends a suggested prompt to its own artifact even when a title names another one', async () => {
+    const asked: string[] = []
+    await renderProvider({
+      tasks: {
+        askTask: (request) => {
+          asked.push(request.instruction)
+          return Promise.resolve({ content: 'Done', proposal: null, limited: false })
+        },
+      },
+    })
+    await act(async () => {
+      assistantValue!.setTarget('tasks')
+    })
+    const prompt = 'Revise the checks of T-001 (Build the checkout screen).'
+    await act(async () => {
+      await assistantValue!.submit(prompt, { target: 'tasks', keepTarget: true })
+    })
+    expect(asked).toEqual([prompt])
+  })
+
+  it('keeps the written request when its artifact does not exist yet', async () => {
+    await renderProvider()
+    await act(async () => {
+      assistantValue!.setTarget('design')
+      assistantValue!.setDraft('Review the Design screens')
+    })
+    await act(async () => {
+      await assistantValue!.submit('Review the Design screens', { target: 'design' })
+    })
+    expect(assistantValue!.conversation!.messages.at(-1)?.content).toContain('Generate design')
+    expect(assistantValue!.draft).toBe('Review the Design screens')
   })
 
   it('adopts a legacy title once without looping when its save fails', async () => {

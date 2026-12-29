@@ -7,6 +7,7 @@ import { cancelGeneration } from '@/features/generation/generation-manager'
 import { useStoppableGenerationTarget } from '@/features/generation/generation-workflow'
 import type { ProjectRecord } from '@/schemas/project'
 import {
+  buildSelectionActions,
   generateContextualShortcuts,
   type ContextualShortcut,
 } from '@/features/project-assistant/domain/contextual-shortcuts'
@@ -79,7 +80,6 @@ export interface ProjectAssistantWorkspacePanelProps {
   artifactTarget: ProjectAssistantArtifactTarget
   selectedContext: SelectedProjectAssistantContext | null
   contextLabel?: string | null
-  contextualActions?: Array<{ label: string; action: string; prompt: string }>
   onClearContext: () => void
   onTargetChange?: (target: ProjectAssistantArtifactTarget) => void
   onReviewProposal: (proposalId: string) => void
@@ -90,7 +90,6 @@ export function ProjectAssistantWorkspacePanel({
   artifactTarget,
   selectedContext,
   contextLabel,
-  contextualActions,
   onClearContext,
   onTargetChange,
   onReviewProposal,
@@ -105,6 +104,7 @@ export function ProjectAssistantWorkspacePanel({
   const generatingArtifact = useStoppableGenerationTarget(projectId ?? '', artifactTarget)
   const matchingContext = selectedContext?.target === assistant.target ? selectedContext : null
   const matchingContextLabel = matchingContext ? contextLabel : null
+  const selectionActions = useMemo(() => buildSelectionActions(matchingContext), [matchingContext])
   const shortcuts = useContextualShortcuts(assistant.project, assistant.target, matchingContext)
 
   function handleReviewProposal(proposalId: string, target: ProjectAssistantArtifactTarget) {
@@ -144,7 +144,7 @@ export function ProjectAssistantWorkspacePanel({
       projectName={assistant.project?.name ?? ''}
       onOpenArtifact={handleOpenArtifact}
       contextLabel={matchingContextLabel}
-      contextualActions={matchingContext ? contextualActions : []}
+      contextualActions={selectionActions}
       shortcuts={shortcuts}
       onDraftChange={assistant.setDraft}
       onTargetChange={(target) => {

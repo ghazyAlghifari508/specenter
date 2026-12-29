@@ -169,6 +169,7 @@ export interface ProjectAssistantPanelProps {
       context?: SelectedProjectAssistantContext | null
       contextualAction?: string
       quickAction?: string
+      keepTarget?: boolean
     },
   ) => void
   onClose: () => void
@@ -223,6 +224,7 @@ export function ProjectAssistantPanel({
 
   const hasMessages = Boolean(conversation?.messages.length)
   const contextKey = selectedContext ? contextChipLabel(selectedContext, contextLabel) : null
+  const insertedShortcutRef = useRef<ContextualShortcut | null>(null)
   const previousContextRef = useRef<SelectedProjectAssistantContext | null>(null)
   const showShortcuts = shortcuts.length > 0 && draft.trim().length === 0 && !isGenerating
 
@@ -307,10 +309,7 @@ export function ProjectAssistantPanel({
       if (isGenerating) {
         onStop()
       } else if (draft.trim()) {
-        onSubmit(draft.trim(), {
-          target,
-          context: selectedContext,
-        })
+        submitDraft()
       }
     }
   }
@@ -328,16 +327,24 @@ export function ProjectAssistantPanel({
       onStop()
       return
     }
-    const trimmed = draft.trim()
-    if (trimmed) {
-      onSubmit(trimmed, { target, context: selectedContext })
-    }
+    submitDraft()
+  }
+
+  function submitDraft() {
+    const message = draft.trim()
+    if (!message) return
+    const inserted = insertedShortcutRef.current
+    // A suggestion belongs to its artifact whatever its wording mentions. Once
+    // it was edited, the wording decides like for any other message.
+    const keepTarget = inserted?.prompt === message && inserted.target === target
+    onSubmit(message, { target, context: selectedContext, ...(keepTarget ? { keepTarget } : {}) })
   }
 
   function runShortcut(shortcut: ContextualShortcut) {
     if (draft.trim() || isGenerating) return
     // Shortcuts are editable starting points, not instant requests. Put the
     // prompt in the composer so the user can review and edit it before sending.
+    insertedShortcutRef.current = shortcut
     onDraftChange(shortcut.prompt)
     const textarea = textareaRef.current
     textarea?.focus()
@@ -609,6 +616,7 @@ export function ProjectAssistantPanel({
                           target,
                           context: selectedContext,
                           contextualAction: item.action,
+                          keepTarget: true,
                         })
                       }
                       className="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[11px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
