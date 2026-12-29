@@ -489,7 +489,11 @@ function DesignWorkspacePageContent({
     )
   }
 
-  const designPending = (!artifact || !hasScreens) && generation.hasOperation('design')
+  // The draft stays on screen until the changes made on it are saved as well.
+  const designOperation = generation.operations.design
+  const designSaving =
+    designOperation?.status === 'saving' || designOperation?.failureKind === 'save-failed'
+  const designPending = Boolean(designOperation) && (!hasScreens || designSaving)
 
   return (
     <>

@@ -9,6 +9,16 @@ import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import {
+  DesignDraftChangesSchema,
+  EMPTY_DESIGN_DRAFT_CHANGES,
+  mergeDraftEdits,
+  mergeDraftLayout,
+  resolveDraftEdits,
+  type DesignDraftChanges,
+  type DesignDraftLayoutPatch,
+} from '@/features/design/domain/generation/draft-changes'
+import { validateDesignScreenHtml } from '@/features/design/domain/html-safety'
+import {
   queueDesignFrames,
   reconcileDesignProvisional,
   settleDesignFrames,
@@ -273,6 +283,8 @@ interface ProjectGenerationState {
   /** Keeps its identity while only streamed content changes. */
   phases: GenerationPhasesSnapshot
   internals: Partial<Record<GenerationTarget, InternalOperation>>
+  /** Changes made on the Design draft; `applied` once they are in the Design. */
+  designDraft?: { changes: DesignDraftChanges; applied: boolean }
   listeners: Set<() => void>
 }
 
@@ -280,6 +292,7 @@ const EMPTY_OPERATIONS: GenerationOperationsSnapshot = {}
 const STATES = new Map<string, ProjectGenerationState>()
 const CONFIGS = new Map<string, ResolvedGenerationProjectConfig>()
 const STORAGE_PREFIX = 'specenter:generation:'
+const DESIGN_DRAFT_STORAGE_PREFIX = 'specenter:design-draft-changes:'
 
 function nowIso(): string {
   return new Date().toISOString()
@@ -508,15 +521,18 @@ export function configureGenerationProject(
       internal?.controller?.abort()
     }
     state.internals = {}
+    delete state.designDraft
     refreshSnapshots(state)
     CONFIGS.set(projectId, resolved)
     recoverInterruptedOperations(projectId)
+    restoreDesignDraftChanges(projectId)
     emit(projectId)
     return
   }
   CONFIGS.set(projectId, resolved)
   if (!existingConfig) {
     recoverInterruptedOperations(projectId)
+    restoreDesignDraftChanges(projectId)
   }
 }
 
@@ -1331,6 +1347,11 @@ function beginOperation(
     return { ok: false, error: 'This artifact has already been generated.' }
   }
 
+  if (args.target === 'design' && !args.continuation?.frameRetry) {
+    // A new design replaces the draft these changes were made on.
+    clearDesignDraftChanges(projectId)
+  }
+
   const operationId = createId(args.jobIdPrefix)
   const timestamp = nowIso()
   const snapshot: GenerationTargetOperation = {
@@ -1636,6 +1657,167 @@ export function dismissGeneration(projectId: string, target: GenerationTarget): 
 
 const RECOVERY_IN_FLIGHT = new Set<string>()
 
+function designDraftStorageKey(projectId: string): string {
+  const ownerId = CONFIGS.get(projectId)?.ownerId ?? 'anonymous'
+  return `${DESIGN_DRAFT_STORAGE_PREFIX}${ownerId}:${projectId}`
+}
+
+function restoreDesignDraftChanges(projectId: string): void {
+  if (!storageAvailable()) return
+  try {
+    const raw = window.sessionStorage.getItem(designDraftStorageKey(projectId))
+    if (!raw) return
+    const parsed = DesignDraftChangesSchema.safeParse(JSON.parse(raw))
+    if (parsed.success) {
+      getState(projectId).designDraft = { changes: parsed.data, applied: false }
+    }
+  } catch {
+    // Unreadable storage holds no recoverable changes.
+  }
+}
+
+function clearDesignDraftChanges(projectId: string): void {
+  delete getState(projectId).designDraft
+  if (storageAvailable()) window.sessionStorage.removeItem(designDraftStorageKey(projectId))
+}
+
+/** Keeps the changes in memory and in the tab's storage; false if they would not survive a reload. */
+function storeDesignDraftChanges(projectId: string, changes: DesignDraftChanges): boolean {
+  if (!storageAvailable()) return false
+  try {
+    window.sessionStorage.setItem(designDraftStorageKey(projectId), JSON.stringify(changes))
+  } catch {
+    return false
+  }
+  getState(projectId).designDraft = { changes, applied: false }
+  emit(projectId)
+  return true
+}
+
+export function getDesignDraftChanges(projectId: string): DesignDraftChanges | undefined {
+  return getState(projectId).designDraft?.changes
+}
+
+/** Stores frame positions, devices and the canvas view of a design that is not accepted yet. */
+export function saveDesignDraftLayout(projectId: string, patch: DesignDraftLayoutPatch): void {
+  const draft = getState(projectId).designDraft
+  if (draft?.applied) return
+  storeDesignDraftChanges(
+    projectId,
+    mergeDraftLayout(draft?.changes ?? EMPTY_DESIGN_DRAFT_CHANGES, patch),
+  )
+}
+
+/** Stores an edit of a finished frame while the rest of its design is generated. */
+export function saveDesignDraftContent(
+  projectId: string,
+  patches: readonly { id: string; html: string }[],
+): { ok: true } | { ok: false; error: string } {
+  const state = getState(projectId)
+  const generated = state.internals.design?.snapshot.progress?.design?.provisional.screens ?? []
+  if (state.designDraft?.applied) {
+    return { ok: false, error: 'The design was just saved. Try this change again.' }
+  }
+  if (patches.some((patch) => !generated.some((screen) => screen.id === patch.id))) {
+    return { ok: false, error: 'This frame is not ready to be edited yet.' }
+  }
+  for (const patch of patches) {
+    const validation = validateDesignScreenHtml(patch.html)
+    if (!validation.ok) return { ok: false, error: validation.error }
+  }
+  const changes = mergeDraftEdits(
+    state.designDraft?.changes ?? EMPTY_DESIGN_DRAFT_CHANGES,
+    generated,
+    patches,
+  )
+  return storeDesignDraftChanges(projectId, changes)
+    ? { ok: true }
+    : { ok: false, error: "This change couldn't be stored in the browser." }
+}
+
+/**
+ * Moves the draft changes into the accepted Design through its ordinary layout
+ * and content writes, so the generated version stays in the history. An edit is
+ * applied only to the content it was made on.
+ */
+async function commitDesignDraftChanges(
+  config: ResolvedGenerationProjectConfig,
+  accepted: ProjectRecord,
+): Promise<ProjectRecord> {
+  const { ownerId, projectId, projectService } = config
+  const state = getState(projectId)
+  let project = accepted
+  const written = new Map<string, string>()
+  for (;;) {
+    const draft = state.designDraft
+    if (!draft || draft.applied || !project.designGenerationResult) return project
+    const { changes } = draft
+    try {
+      const ids = new Set(project.designGenerationResult.screens.map((screen) => screen.id))
+      const frames = Object.entries(changes.frames).filter(([id]) => ids.has(id))
+      if (frames.length > 0 || changes.canvasState) {
+        project = await projectService.updateDesignLayout({
+          ownerId,
+          projectId,
+          screens: frames.map(([id, layout]) => ({ id, ...layout })),
+          ...(changes.canvasState ? { canvasState: changes.canvasState } : {}),
+          ...(project.designLayoutRevision !== undefined
+            ? { expectedLayoutRevision: project.designLayoutRevision }
+            : {}),
+        })
+      }
+      const artifact = project.designGenerationResult
+      if (!artifact) return project
+      const edits = [
+        ...resolveDraftEdits(changes, artifact.screens),
+        // Edited again while the previous edit of the same frame was written.
+        ...changes.edits.flatMap((edit) => {
+          const previous = written.get(edit.screenId)
+          return previous !== undefined && previous !== edit.html
+            ? [{ id: edit.screenId, html: edit.html }]
+            : []
+        }),
+      ]
+      if (edits.length > 0) {
+        project = await projectService.updateDesignContent({
+          ownerId,
+          projectId,
+          baseVersionId: artifact.versionId,
+          screens: edits,
+          title: 'Edits made during generation',
+          source: 'manual',
+          ...(project.designWriteRevision !== undefined
+            ? { expectedWriteRevision: project.designWriteRevision }
+            : {}),
+        })
+        for (const edit of edits) written.set(edit.id, edit.html)
+      }
+    } catch (cause) {
+      throw new Error("The design was saved, but your changes to it weren't.", { cause })
+    }
+    if (state.designDraft === draft) {
+      state.designDraft = { changes, applied: true }
+      if (storageAvailable()) window.sessionStorage.removeItem(designDraftStorageKey(projectId))
+      return project
+    }
+  }
+}
+
+/** Finishes changes whose page closed between acceptance and their write. */
+async function recoverDesignDraftChanges(
+  config: ResolvedGenerationProjectConfig,
+  project: ProjectRecord,
+): Promise<void> {
+  const state = getState(project.id)
+  if (!project.designGenerationResult || state.internals.design) return
+  if (!state.designDraft || state.designDraft.applied) return
+  try {
+    applyProjectUpdate(config, await commitDesignDraftChanges(config, project))
+  } catch {
+    // The changes stay stored and are tried again when the project is reopened.
+  }
+}
+
 function durableAcceptFor(
   target: 'prd' | 'ac' | 'design' | 'tasks',
   projectId: string,
@@ -1656,14 +1838,16 @@ function durableAcceptFor(
     }
     if (target === 'design') {
       const latest = await resolveLatestProject(config)
-      if (latest?.designGenerationResult) return latest
-      const accepted = await config.projectService.acceptDesignGeneration({
-        ownerId: config.ownerId,
-        projectId,
-        operationId: result.operationId,
-      })
-      applyProjectUpdate(config, accepted)
-      return accepted
+      const accepted = latest?.designGenerationResult
+        ? latest
+        : await config.projectService.acceptDesignGeneration({
+            ownerId: config.ownerId,
+            projectId,
+            operationId: result.operationId,
+          })
+      const project = await commitDesignDraftChanges(config, accepted)
+      applyProjectUpdate(config, project)
+      return project
     }
     if (target === 'tasks') {
       const latest = await resolveLatestProject(config)
@@ -1882,6 +2066,7 @@ export async function recoverGenerationOperations(project: ProjectRecord): Promi
   RECOVERY_IN_FLIGHT.add(key)
   try {
     await Promise.all([
+      recoverDesignDraftChanges(config, project),
       recoverTarget(project, 'prd'),
       recoverTarget(project, 'ac'),
       recoverTarget(project, 'design'),
@@ -2201,8 +2386,9 @@ export function startDesignGeneration(
         projectId,
         result: result as ProjectDesignArtifact,
       })
-      applyProjectUpdate(config, updated)
-      return updated
+      const project = await commitDesignDraftChanges(config, updated)
+      applyProjectUpdate(config, project)
+      return project
     },
   })
 }

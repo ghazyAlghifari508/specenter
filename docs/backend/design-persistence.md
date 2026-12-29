@@ -210,9 +210,27 @@ frames. It succeeds when no frame of the plan is unfinished.
 `DesignSurface` renders planning, generation, interruption and the accepted
 design with one mounted `DesignCanvas`. Draft positions come from the same
 layout function the server uses for the accepted design
-(`buildDraftDesignArtifact`), so frames do not move on acceptance. A draft has no
-layout row: moving frames, changing devices and editing start once the design is
-saved.
+(`buildDraftDesignArtifact`), so frames do not move on acceptance.
+
+Ready frames of a draft can be edited, and all its frames can be moved and change
+device, while other frames are still generated. These changes
+(`draft-changes.ts`) are kept apart from the generated draft, in the generation
+manager and the tab's `sessionStorage`, so a later snapshot or a frame retry
+cannot overwrite them:
+
+- An edit records the revision of the generated HTML it was made on and is applied
+  to no other content.
+- After acceptance the changes go through the ordinary `updateDesignLayout` and
+  `updateDesignContent` writes. The generated content stays in the version
+  history, and the operation completes only after these writes.
+- If that write fails, the operation is `save-failed` and Retry saving repeats only
+  the write. If the page closed in between, reopening the project in the same tab
+  finishes it.
+- Text that is being typed keeps the draft on screen until it is committed or
+  discarded.
+
+The assistant attaches frames of accepted designs only, because its proposals are
+bound to an artifact version.
 
 ### Layered completeness validation
 

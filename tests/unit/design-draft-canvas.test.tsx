@@ -113,7 +113,6 @@ describe('Design canvas while the design is a draft', () => {
         <DesignCanvas
           artifact={buildDraftDesignArtifact(project, draft)}
           draft={{ frames: draft?.frames ?? [], active, onRetryFrame }}
-          readOnly
           onPersistLayout={onPersistLayout}
         />,
       ),
@@ -163,12 +162,13 @@ describe('Design canvas while the design is a draft', () => {
     expect(button('Select frame Home')?.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('carries the canvas over to the accepted design and only then stores its view', () => {
+  it('carries the canvas over to the accepted design', () => {
     const done = provisional('ready', 'ready', 'ready')
     renderDraft(done)
     act(() => button('Zoom in')?.click())
     act(() => vi.runAllTimers())
-    expect(onPersistLayout).not.toHaveBeenCalled()
+    // The owner of the draft receives the view, to store it with the design.
+    expect(onPersistLayout).toHaveBeenCalledTimes(1)
     const before = boxes()
     const home = iframe('Home')
     const view = layer()
@@ -181,8 +181,24 @@ describe('Design canvas while the design is a draft', () => {
     expect(iframe('Home')).toBe(home)
     expect(boxes()).toEqual(before)
     expect(layer()).toBe(view)
-    act(() => vi.runAllTimers())
-    expect(onPersistLayout).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows editing from the first ready frame, in ready frames only', () => {
+    renderDraft(provisional('generating', 'queued', 'queued'))
+    expect(button('Edit tool')?.disabled).toBe(true)
+
+    renderDraft(provisional('ready', 'generating', 'failed'))
+    act(() => button('Edit tool')?.click())
+    expect(iframe('Home')?.getAttribute('sandbox')).toBe('allow-scripts')
+    expect(container.querySelectorAll('iframe')).toHaveLength(1)
+    const home = iframe('Home')
+    const source = home?.srcdoc
+
+    // Another frame finishing neither reloads nor leaves the frame being edited.
+    renderDraft(provisional('ready', 'ready', 'failed'))
+    expect(iframe('Home')).toBe(home)
+    expect(iframe('Home')?.srcdoc).toBe(source)
+    expect(iframe('Catalog')).not.toBeNull()
   })
 
   it('reports a failure inside its frame and retries only that frame', () => {

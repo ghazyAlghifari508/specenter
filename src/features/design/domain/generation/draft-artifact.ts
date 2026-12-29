@@ -3,6 +3,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import { computeInitialPositions } from '../canvas-layout'
 import { resolveDesignDirection } from '../design-generation'
 import { resolveFrameDisplaySize } from '../frame-document'
+import { resolveDraftEdits, type DesignDraftChanges } from './draft-changes'
 import type { DesignPlannedFrame, DesignProvisionalDocument } from './provisional-design'
 
 function plannedScreen(frame: DesignPlannedFrame, timestamp: string): DesignScreen {
@@ -24,11 +25,13 @@ function plannedScreen(frame: DesignPlannedFrame, timestamp: string): DesignScre
  * Canvas view of a design that is not accepted yet. Every planned frame is
  * present from the start, in plan order and at the position the accepted design
  * will use, so frames fill in place and never move. Its identity is constant:
- * a retry continues the same canvas.
+ * a retry continues the same canvas. Changes the user already made are shown on
+ * top of the generated content.
  */
 export function buildDraftDesignArtifact(
   project: ProjectRecord,
   draft: DesignProvisionalDocument | undefined,
+  changes?: DesignDraftChanges,
 ): ProjectDesignArtifact {
   const direction = resolveDesignDirection(project)
   const timestamp = draft?.updatedAt ?? project.updatedAt
@@ -44,6 +47,9 @@ export function buildDraftDesignArtifact(
       groupKey: screen.name,
     })),
   )
+  const edited = new Map(
+    changes ? resolveDraftEdits(changes, screens).map((edit) => [edit.id, edit.html]) : [],
+  )
   return {
     id: `draft_${project.id}`,
     projectId: project.id,
@@ -55,9 +61,17 @@ export function buildDraftDesignArtifact(
     },
     designDirection: direction,
     screens: screens.map((screen) => {
-      const position = positions.get(screen.id)
-      return position ? { ...screen, position } : screen
+      const layout = changes?.frames[screen.id]
+      const position = layout?.position ?? positions.get(screen.id)
+      const html = edited.get(screen.id)
+      return {
+        ...screen,
+        ...(position ? { position } : {}),
+        ...(layout?.device ? { device: layout.device } : {}),
+        ...(html ? { html } : {}),
+      }
     }),
+    ...(changes?.canvasState ? { canvasState: changes.canvasState } : {}),
     createdAt: timestamp,
     updatedAt: timestamp,
   }

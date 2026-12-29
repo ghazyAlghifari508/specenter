@@ -31,8 +31,6 @@ export interface CanvasToolbarProps {
   deviceControls?: boolean
   selectedDevice: CanvasToolbarDevice | null
   onDeviceChange?: (device: CanvasToolbarDevice) => void
-  /** Why the frame device cannot change yet; keeps the controls disabled. */
-  deviceDisabledReason?: string
   onZoomIn: () => void
   onZoomOut: () => void
   onSelectZoomPreset: (zoom: number) => void
@@ -63,7 +61,6 @@ export function CanvasToolbar({
   deviceControls = false,
   selectedDevice,
   onDeviceChange,
-  deviceDisabledReason,
   onZoomIn,
   onZoomOut,
   onSelectZoomPreset,
@@ -171,12 +168,9 @@ export function CanvasToolbar({
                   key={device}
                   type="button"
                   aria-label={label}
-                  title={
-                    deviceDisabledReason ??
-                    (hasSelection ? label : 'Select a frame to change its device')
-                  }
+                  title={hasSelection ? label : 'Select a frame to change its device'}
                   aria-pressed={active}
-                  disabled={!hasSelection || deviceDisabledReason !== undefined}
+                  disabled={!hasSelection}
                   onClick={() => onDeviceChange(device)}
                   className={cn(
                     TOOL_BUTTON_CLASS,

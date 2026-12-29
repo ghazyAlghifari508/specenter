@@ -65,6 +65,11 @@ export function computeDesignContentRevision(screens: readonly DesignScreen[]): 
 }
 
 /** Semantic identity of a Design Direction (id included: it names the preset). */
+/** Identity of one screen document, to tell which content an edit was made on. */
+export function computeDesignHtmlRevision(html: string): string {
+  return `dh_${stableDigest(html)}`
+}
+
 export function computeDesignDirectionRevision(direction: ProjectDesignDirection): string {
   return `dd_${stableDigest(
     stableStringify({

@@ -101,14 +101,13 @@ export interface DesignCanvasDraft {
   /** A generation of this design is running, so no other one can start. */
   active: boolean
   onRetryFrame: (frameId: string) => void
+  /** Text is being typed into a frame; replacing the draft now would lose it. */
+  onTextEditingChange?: (editing: boolean) => void
 }
 
 export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
-  /**
-   * Set while the displayed artifact is a draft. Layout is not stored for a
-   * draft, so frames cannot be moved or resized until the design is accepted.
-   */
+  /** Set while the displayed artifact is a draft. */
   draft?: DesignCanvasDraft
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
   initialScreenId?: string
@@ -160,7 +159,7 @@ interface DragGesture {
   moved: boolean
 }
 
-const DRAFT_TOOL_REASON = 'Available once the design is saved'
+const DRAFT_EDIT_REASON = 'Available once a frame is ready'
 const PERSIST_DEBOUNCE_MS = 600
 const DRAG_THRESHOLD_PX = 3
 
@@ -317,7 +316,10 @@ export function DesignCanvas({
   const [designSystemOpen, setDesignSystemOpen] = useState(false)
 
   // ---- Direct editing (Phase 4) ----
-  const editingMode = tool === 'edit' && !readOnly
+  // Editing needs content, so a draft can be edited from its first ready frame.
+  const nothingToEdit = isDraft && previewableScreens.length === 0
+  const editingBlocked = readOnly || nothingToEdit
+  const editingMode = tool === 'edit' && !editingBlocked
   const sessionNonce = useMemo(() => createDesignEditSessionId(), [])
   const sessionId = `${sessionNonce}:${artifact.id}:${artifact.versionId}`
   const sessionIdRef = useRef(sessionId)
@@ -326,8 +328,8 @@ export function DesignCanvas({
   toolRef.current = tool
   const editingModeRef = useRef(editingMode)
   editingModeRef.current = editingMode
-  const readOnlyRef = useRef(readOnly)
-  readOnlyRef.current = readOnly
+  const readOnlyRef = useRef(editingBlocked)
+  readOnlyRef.current = editingBlocked
   const artifactRef = useRef(artifact)
   artifactRef.current = artifact
   const iframeRefsRef = useRef(new Map<string, HTMLIFrameElement>())
@@ -356,6 +358,11 @@ export function DesignCanvas({
   const [pendingTextEdit, setPendingTextEdit] = useState<PendingTextEdit | null>(null)
   const pendingTextEditRef = useRef(pendingTextEdit)
   pendingTextEditRef.current = pendingTextEdit
+  const onTextEditingChange = draft?.onTextEditingChange
+  const holdsText = textEditing !== null || pendingTextEdit !== null
+  useEffect(() => {
+    onTextEditingChange?.(holdsText)
+  }, [holdsText, onTextEditingChange])
   const [editError, setEditError] = useState<string | null>(null)
   const [undoStack, setUndoStack] = useState<DirectEditHistoryEntry[]>([])
   const undoStackRef = useRef(undoStack)
@@ -392,26 +399,35 @@ export function DesignCanvas({
     (message: Extract<DesignEditMessage, { event: 'text-commit' }>, screen: DesignScreen) => void
   >(() => {})
 
+  // Every prepared document has its own nonce, so preparing one again would
+  // reload its frame and lose the text being typed in it.
+  const preparedEditsRef = useRef(
+    new Map<string, { html: string; sessionId: string; prepared: string }>(),
+  )
   const editingHtmlByScreenId = useMemo(() => {
     const map = new Map<string, string>()
     if (!editingMode) return map
-    for (const screen of effectiveScreens) {
-      map.set(
-        screen.id,
-        prepareDesignEditingHtml({
-          html: htmlByScreenId.get(screen.id) ?? '',
-          sessionId,
-          screenId: screen.id,
-          projectId: artifact.projectId,
-          artifactId: artifact.id,
-          versionId: artifact.versionId,
-        }),
-      )
+    for (const screen of previewableScreens) {
+      const html = htmlByScreenId.get(screen.id) ?? ''
+      const previous = preparedEditsRef.current.get(screen.id)
+      const prepared =
+        previous?.html === html && previous.sessionId === sessionId
+          ? previous.prepared
+          : prepareDesignEditingHtml({
+              html,
+              sessionId,
+              screenId: screen.id,
+              projectId: artifact.projectId,
+              artifactId: artifact.id,
+              versionId: artifact.versionId,
+            })
+      preparedEditsRef.current.set(screen.id, { html, sessionId, prepared })
+      map.set(screen.id, prepared)
     }
     return map
   }, [
     editingMode,
-    effectiveScreens,
+    previewableScreens,
     htmlByScreenId,
     sessionId,
     artifact.projectId,
@@ -831,13 +847,9 @@ export function DesignCanvas({
   const persistRef = useRef(onPersistLayout)
   persistRef.current = onPersistLayout
 
-  const isDraftRef = useRef(isDraft)
-  isDraftRef.current = isDraft
-
   const flushPersist = useCallback(() => {
     const currentView = viewRef.current
-    // A draft has no stored layout; the view is saved once it is accepted.
-    if (!currentView || isDraftRef.current) return
+    if (!currentView) return
     const payload = JSON.stringify({
       viewport: { zoom: currentView.zoom, pan: currentView.pan },
       selectedScreenId: selectedRef.current,
@@ -857,7 +869,7 @@ export function DesignCanvas({
     window.clearTimeout(persistTimerRef.current ?? undefined)
     persistTimerRef.current = window.setTimeout(flushPersist, PERSIST_DEBOUNCE_MS)
     return () => window.clearTimeout(persistTimerRef.current ?? undefined)
-  }, [view, selectedId, isDraft, flushPersist])
+  }, [view, selectedId, flushPersist])
 
   useEffect(() => {
     return () => {
@@ -1051,7 +1063,7 @@ export function DesignCanvas({
         if (screen) callbacksRef.current.onFrameSelectionChange?.(screen)
       }
       const bound = boundsRef.current.find((entry) => entry.screenId === screenId)
-      if (bound && !isDraft) {
+      if (bound) {
         dragGestureRef.current = {
           screenId,
           startClient,
@@ -1497,20 +1509,22 @@ export function DesignCanvas({
               }}
               onPointerDown={(event) => event.stopPropagation()}
             >
-              <button
-                type="button"
-                role="menuitem"
-                className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-                onClick={() => {
-                  const current = elementSelectionRef.current
-                  if (!current) return
-                  const screen = screenById.get(current.screenId) ?? selectedElementScreen
-                  callbacksRef.current.onAttachElementContext?.(screen, current.element)
-                }}
-              >
-                <MessageSquare className="size-3.5" aria-hidden="true" />
-                Edit with AI
-              </button>
+              {onAttachElementContext ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={() => {
+                    const current = elementSelectionRef.current
+                    if (!current) return
+                    const screen = screenById.get(current.screenId) ?? selectedElementScreen
+                    callbacksRef.current.onAttachElementContext?.(screen, current.element)
+                  }}
+                >
+                  <MessageSquare className="size-3.5" aria-hidden="true" />
+                  Edit with AI
+                </button>
+              ) : null}
               {elementSelection.element.textEditable ? (
                 <button
                   type="button"
@@ -1586,15 +1600,14 @@ export function DesignCanvas({
             toolMode={tool === 'hand' || panMode ? 'pan' : 'select'}
             onToolModeChange={(mode) => handleToolChange(mode === 'pan' ? 'hand' : 'select')}
             editActive={tool === 'edit'}
-            onEditTool={readOnly && !isDraft ? undefined : () => handleToolChange('edit')}
-            editDisabledReason={isDraft ? DRAFT_TOOL_REASON : undefined}
+            onEditTool={readOnly ? undefined : () => handleToolChange('edit')}
+            editDisabledReason={nothingToEdit ? DRAFT_EDIT_REASON : undefined}
             onArrangeFrames={arrangeAllFrames}
             zoom={currentZoom}
             minZoom={DESIGN_CANVAS_MIN_ZOOM}
             maxZoom={DESIGN_CANVAS_MAX_ZOOM}
             hasSelection={selectedId !== null}
             deviceControls
-            deviceDisabledReason={isDraft ? DRAFT_TOOL_REASON : undefined}
             selectedDevice={
               selectedId
                 ? (() => {

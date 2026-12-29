@@ -1,3 +1,4 @@
+import type { DesignDraftChanges } from '@/features/design/domain/generation/draft-changes'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ProjectService } from '@/services/projects'
@@ -13,6 +14,7 @@ import {
   checkTaskGenerationPreconditions,
   configureGenerationProject,
   dismissGeneration,
+  getDesignDraftChanges,
   getGenerationOperations,
   getGenerationPhases,
   isGenerationActive,
@@ -163,6 +165,16 @@ export function useGenerationOperation(
   target: GenerationTarget,
 ): GenerationTargetOperation | undefined {
   const read = () => getGenerationOperations(projectId)[target]
+  return useSyncExternalStore(
+    (listener) => subscribeGenerationProject(projectId, listener),
+    read,
+    read,
+  )
+}
+
+/** Changes the user made on the Design draft of this project. */
+export function useDesignDraftChanges(projectId: string): DesignDraftChanges | undefined {
+  const read = () => getDesignDraftChanges(projectId)
   return useSyncExternalStore(
     (listener) => subscribeGenerationProject(projectId, listener),
     read,

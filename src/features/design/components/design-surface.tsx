@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   DraftInterruptionNotice,
@@ -8,9 +8,14 @@ import {
 import {
   isActiveGenerationStatus,
   retryDesignFrame,
+  saveDesignDraftContent,
+  saveDesignDraftLayout,
   type GenerationTargetOperation,
 } from '@/features/generation/generation-manager'
-import { useGenerationOperation } from '@/features/generation/generation-workflow'
+import {
+  useDesignDraftChanges,
+  useGenerationOperation,
+} from '@/features/generation/generation-workflow'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import { buildDraftDesignArtifact } from '../domain/generation/draft-artifact'
@@ -18,7 +23,14 @@ import {
   unfinishedDesignFrames,
   type DesignProvisionalDocument,
 } from '../domain/generation/provisional-design'
-import { DesignCanvas, type DesignCanvasDraft, type DesignCanvasProps } from './design-canvas'
+import {
+  DesignCanvas,
+  type DesignCanvasDraft,
+  type DesignCanvasLayoutPatch,
+  type DesignCanvasProps,
+  type DesignContentCommitInput,
+  type DesignContentCommitResult,
+} from './design-canvas'
 
 /** Whether the frames themselves already explain the failure and offer the retry. */
 function framesExplainFailure(
@@ -55,11 +67,17 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
   const navigate = useNavigate()
   const operation = useGenerationOperation(project.id, 'design')
   const pending = artifact === null
-  const provisional = pending ? operation?.progress?.design?.provisional : undefined
+  const changes = useDesignDraftChanges(project.id)
+  const [editingText, setEditingText] = useState(false)
+  const [showsDraft, setShowsDraft] = useState(pending)
+  // Text being typed lives in the draft preview. The accepted design replaces
+  // the draft as soon as that text is committed or discarded.
+  if (showsDraft !== pending && (pending || !editingText)) setShowsDraft(pending)
+  const provisional = showsDraft ? operation?.progress?.design?.provisional : undefined
   const active = Boolean(operation && isActiveGenerationStatus(operation.status))
   const draftArtifact = useMemo(
-    () => (pending ? buildDraftDesignArtifact(project, provisional) : null),
-    [pending, project, provisional],
+    () => (showsDraft ? buildDraftDesignArtifact(project, provisional, changes) : null),
+    [changes, project, provisional, showsDraft],
   )
   const retryFrame = useCallback(
     (frameId: string) => void retryDesignFrame(project.id, frameId),
@@ -67,10 +85,44 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
   )
   const frames = provisional?.frames
   const draft = useMemo<DesignCanvasDraft | undefined>(
-    () => (pending ? { frames: frames ?? [], active, onRetryFrame: retryFrame } : undefined),
-    [active, frames, pending, retryFrame],
+    () =>
+      showsDraft
+        ? {
+            frames: frames ?? [],
+            active,
+            onRetryFrame: retryFrame,
+            onTextEditingChange: setEditingText,
+          }
+        : undefined,
+    [active, frames, retryFrame, showsDraft],
   )
-  const displayed = artifact ?? draftArtifact
+  const displayed = draftArtifact ?? artifact
+  const commitDraftContent = async (
+    input: DesignContentCommitInput,
+  ): Promise<DesignContentCommitResult> => {
+    if (artifact) {
+      // Accepted while this text was being typed: write to the real design.
+      return canvas.onCommitContent
+        ? canvas.onCommitContent({ ...input, baseVersionId: artifact.versionId })
+        : { ok: false, error: "Saving design changes isn't available right now." }
+    }
+    const result = saveDesignDraftContent(project.id, input.screens)
+    return result.ok ? { ok: true, versionId: input.baseVersionId } : result
+  }
+  const draftHandlers: Partial<DesignCanvasProps> = showsDraft
+    ? {
+        onCommitContent: commitDraftContent,
+        // The assistant edits accepted designs only.
+        onAttachFrameContext: undefined,
+        onAttachElementContext: undefined,
+        ...(pending
+          ? {
+              onPersistLayout: (patch: DesignCanvasLayoutPatch) =>
+                saveDesignDraftLayout(project.id, patch),
+            }
+          : {}),
+      }
+    : {}
   const interrupted =
     pending && operation && (operation.status === 'failed' || operation.status === 'cancelled')
       ? operation
@@ -82,12 +134,7 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <DesignCanvas
-          {...canvas}
-          artifact={displayed}
-          draft={draft}
-          readOnly={pending || canvas.readOnly}
-        />
+        <DesignCanvas {...canvas} {...draftHandlers} artifact={displayed} draft={draft} />
         {pending && active && !provisional ? (
           <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-[13px] text-foreground-secondary">
             Planning screens
