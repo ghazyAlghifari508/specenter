@@ -51,11 +51,11 @@ import type {
   ProjectDesignSourceReferences,
 } from '@/schemas/design'
 import type { DesignGenerationResultPayload } from '@/schemas/ai'
-import type { PrdJsonNode } from '@/schemas/prd'
 import { assertTransientPayloadWithinLimit, type AuthorizedAiProjectContext } from './context'
 import { AiOperationError, classifyProviderError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
 import { AI_OPERATION_LIMITS } from './operation-definitions'
+import { criterionRequirement, specPlainText } from './prompt-material'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 import { createServerLogger } from '@/server/logger'
 import type { AcDocumentRow, PrdDocumentRow } from '@/server/projects/workspace-records'
@@ -77,7 +77,6 @@ export const DESIGN_PROVIDER_FAILURE_LIMIT = 2
 
 const MAX_PROMPT_FEATURES = 200
 const MAX_PROMPT_CRITERIA = 80
-const MAX_PROMPT_SPEC_CHARS = 9_000
 const MAX_PROMPT_DISCOVERY_ANSWERS = 40
 const MAX_PROMPT_DISCOVERY_CHARS = 400
 
@@ -130,20 +129,6 @@ export interface DesignGenerationSource {
   direction: ProjectDesignDirection
   directionRevision: string
   acCriteria: AcceptanceCriterion[]
-}
-
-function plainText(node: PrdJsonNode): string {
-  if (typeof node.text === 'string') return node.text
-  return (node.content ?? []).map(plainText).join(node.type === 'paragraph' ? '' : '\n')
-}
-
-function specPlainText(document: PrdDocumentRow): string {
-  return (document.content.content ?? [])
-    .map(plainText)
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .join('\n')
-    .slice(0, MAX_PROMPT_SPEC_CHARS)
 }
 
 /**
@@ -249,16 +234,6 @@ export interface DesignPromptContext {
     requirement: string
   }>
   instruction?: string
-}
-
-function criterionRequirement(criterion: AcceptanceCriterion): string {
-  const parts = [
-    criterion.givenText ? `Given ${criterion.givenText}` : '',
-    criterion.whenText ? `When ${criterion.whenText}` : '',
-    criterion.thenText ? `Then ${criterion.thenText}` : '',
-  ].filter(Boolean)
-  if (parts.length > 0) return parts.join(' ')
-  return criterion.statement ?? criterion.title
 }
 
 export function buildDesignPromptContext(
