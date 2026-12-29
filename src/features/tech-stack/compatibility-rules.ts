@@ -3,70 +3,385 @@ import {
   type CompatibilityIssue,
   type CompatibilityResult,
   type ProjectTechStackDraft,
+  type StackEcosystem,
   type StackSelectionItem,
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
 import { resolveTechnology } from './content/technology-catalog'
 
 export interface ConflictResolutionOption {
-  id: 'keep-frontend' | 'keep-framework' | 'choose-framework'
+  id: 'keep-frontend' | 'keep-framework' | 'choose-framework' | 'clear-secondary'
   title: string
   description: string
-  applyChanges?: { categoryId: string; technologyId: string }[]
+  applyChanges?: { categoryId: string; technologyId: string | null }[]
+}
+
+const JS_FRAMEWORK_FOR_UI: Record<string, { id: string; name: string }> = {
+  react: { id: 'nextjs', name: 'Next.js' },
+  vuejs: { id: 'nuxt', name: 'Nuxt' },
+  svelte: { id: 'sveltekit', name: 'SvelteKit' },
+  astro: { id: 'astro', name: 'Astro' },
+}
+
+const UI_FOR_FRAMEWORK_ECOSYSTEM: Record<string, { id: string; name: string }> = {
+  react: { id: 'react', name: 'React' },
+  vue: { id: 'vuejs', name: 'Vue.js' },
+  svelte: { id: 'svelte', name: 'Svelte' },
+  astro: { id: 'astro', name: 'Astro' },
+}
+
+const JS_TS_ECOSYSTEM_SET = new Set<StackEcosystem>([
+  'javascript',
+  'typescript',
+  'react',
+  'vue',
+  'svelte',
+  'angular',
+  'solid',
+  'astro',
+  'vanilla',
+  'runtime',
+])
+
+export function collectActiveEcosystems(
+  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
+  options?: { includeUi?: boolean; includeBackend?: boolean },
+): Set<StackEcosystem> {
+  const includeUi = options?.includeUi ?? true
+  const includeBackend = options?.includeBackend ?? true
+  const ecosystems = new Set<StackEcosystem>()
+
+  for (const sel of draft.selections) {
+    if (!sel.technologyId) continue
+    const tech = resolveTechnology(sel.technologyId, draft.customTechnologies)
+    if (!tech || tech.isCustom) continue
+
+    const isUiCat =
+      sel.categoryId === 'frontend' ||
+      sel.categoryId === 'mobile-framework' ||
+      sel.categoryId === 'framework'
+    const isBackendCat =
+      sel.categoryId === 'backend-framework' ||
+      sel.categoryId === 'backend-runtime' ||
+      sel.categoryId === 'programming-language' ||
+      sel.categoryId === 'framework'
+
+    if ((includeUi && isUiCat) || (includeBackend && isBackendCat)) {
+      ecosystems.add(tech.ecosystem)
+      if (
+        tech.impliedRuntime === 'nodejs' ||
+        tech.impliedRuntime === 'bun' ||
+        tech.impliedRuntime === 'deno'
+      ) {
+        ecosystems.add('javascript')
+        ecosystems.add('typescript')
+      }
+      if (tech.impliedLanguage === 'typescript') {
+        ecosystems.add('typescript')
+        ecosystems.add('javascript')
+      } else if (tech.impliedLanguage === 'dart') {
+        ecosystems.add('flutter')
+      } else if (tech.impliedLanguage === 'csharp') {
+        ecosystems.add('dotnet')
+      } else if (tech.impliedLanguage === 'php') {
+        ecosystems.add('php')
+      } else if (tech.impliedLanguage === 'python') {
+        ecosystems.add('python')
+      } else if (tech.impliedLanguage === 'go') {
+        ecosystems.add('go')
+      } else if (tech.impliedLanguage === 'rust') {
+        ecosystems.add('rust')
+      } else if (tech.impliedLanguage === 'ruby') {
+        ecosystems.add('ruby')
+      } else if (tech.impliedLanguage === 'java') {
+        ecosystems.add('java')
+      } else if (tech.impliedLanguage === 'kotlin') {
+        ecosystems.add('kotlin')
+      } else if (tech.impliedLanguage === 'swift') {
+        ecosystems.add('swift')
+      }
+    }
+  }
+
+  return ecosystems
+}
+
+function collectBackendEcosystems(
+  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
+): Set<StackEcosystem> {
+  const ecosystems = collectActiveEcosystems(draft, { includeUi: false, includeBackend: true })
+  // If no explicit backend/framework is chosen yet, fall back to active JS/TS UI check only for full-stack clarity.
+  return ecosystems
+}
+
+function collectUiEcosystems(
+  draft: Pick<ProjectTechStackDraft, 'selections' | 'customTechnologies'>,
+): Set<StackEcosystem> {
+  return collectActiveEcosystems(draft, { includeUi: true, includeBackend: false })
+}
+
+function hasAnyEcosystemOverlap(
+  required: readonly StackEcosystem[],
+  active: ReadonlySet<StackEcosystem>,
+): boolean {
+  return required.some((eco) => {
+    if (active.has(eco)) return true
+    if (eco === 'javascript' || eco === 'typescript') {
+      return [...JS_TS_ECOSYSTEM_SET].some((jsEco) => active.has(jsEco))
+    }
+    return false
+  })
 }
 
 export function evaluateStackCompatibility(draft: ProjectTechStackDraft): CompatibilityResult {
   const stackRevision = computeStackRevision({
+    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: draft.selections,
     customTechnologies: draft.customTechnologies,
   })
 
   const selectionMap = new Map(draft.selections.map((item) => [item.categoryId, item]))
-  const frontendId = selectionMap.get('frontend')?.technologyId ?? null
-  const frameworkId = selectionMap.get('framework')?.technologyId ?? null
+  const resolveSel = (catId: string) => {
+    const id = selectionMap.get(catId)?.technologyId ?? null
+    return id ? resolveTechnology(id, draft.customTechnologies) : null
+  }
 
-  const issues: CompatibilityIssue[] = []
+  const frontend = resolveSel('frontend')
+  const framework = resolveSel('framework')
+  const mobileFramework = resolveSel('mobile-framework')
+  const backendFramework = resolveSel('backend-framework')
+  const database = resolveSel('database')
+  const orm = resolveSel('orm')
+  const uiLibrary = resolveSel('ui-library')
+  const authentication = resolveSel('authentication')
+  const packageManager = resolveSel('package-manager')
+  const baas = resolveSel('backend-service')
 
-  // Known frontend <-> framework ecosystem conflict matrix
-  if (frontendId === 'vuejs' && frameworkId === 'nextjs') {
-    issues.push({
-      id: 'issue_vue_nextjs',
+  const hardIssues: CompatibilityIssue[] = []
+  const advisories: CompatibilityIssue[] = []
+
+  // 1. Web frontend <-> full-stack framework ecosystem check (hard conflict)
+  if (
+    frontend &&
+    !frontend.isCustom &&
+    framework &&
+    !framework.isCustom &&
+    framework.requiresEcosystems &&
+    framework.requiresEcosystems.length > 0 &&
+    !framework.requiresEcosystems.includes(frontend.ecosystem)
+  ) {
+    const preferredFramework = JS_FRAMEWORK_FOR_UI[frontend.id]
+    const preferredUi = UI_FOR_FRAMEWORK_ECOSYSTEM[framework.ecosystem]
+    const suggestion =
+      preferredFramework && preferredUi
+        ? `Keep ${frontend.name} + ${preferredFramework.name} or switch frontend to ${preferredUi.name}.`
+        : `Choose a framework compatible with ${frontend.name}, or switch frontend.`
+    hardIssues.push({
+      id: `issue_${frontend.id}_${framework.id}`,
       title: 'Compatibility issue',
-      message:
-        'Vue.js and Next.js belong to different frontend ecosystems. Keep Vue.js + Nuxt or restore React.',
+      message: `${frontend.name} and ${framework.name} belong to different frontend ecosystems. ${suggestion}`,
       affectedCategoryIds: ['frontend', 'framework'],
-      resolutionKind: 'frontend-framework-mismatch',
-    })
-  } else if (frontendId === 'vuejs' && frameworkId === 'tanstack-start') {
-    issues.push({
-      id: 'issue_vue_tanstack',
-      title: 'Compatibility issue',
-      message:
-        'Vue.js and TanStack Start belong to different frontend ecosystems. Keep Vue.js + Nuxt or switch frontend to React.',
-      affectedCategoryIds: ['frontend', 'framework'],
-      resolutionKind: 'frontend-framework-mismatch',
-    })
-  } else if (frontendId === 'react' && frameworkId === 'nuxt') {
-    issues.push({
-      id: 'issue_react_nuxt',
-      title: 'Compatibility issue',
-      message:
-        'React and Nuxt belong to different frontend ecosystems. Keep React + Next.js or switch frontend to Vue.js.',
-      affectedCategoryIds: ['frontend', 'framework'],
+      severity: 'hard',
       resolutionKind: 'frontend-framework-mismatch',
     })
   }
 
-  if (issues.length > 0) {
-    return {
-      stackRevision,
-      status: 'conflict',
-      issues,
+  // 2. Platform check: web full-stack framework accidentally assigned to mobile-framework
+  if (mobileFramework && !mobileFramework.isCustom) {
+    if (mobileFramework.platforms && !mobileFramework.platforms.includes('mobile')) {
+      hardIssues.push({
+        id: `issue_platform_${mobileFramework.id}`,
+        title: 'Platform incompatibility',
+        message: `${mobileFramework.name} is not a mobile UI framework. Choose React Native, Expo, Flutter, SwiftUI, Kotlin + Jetpack Compose, or Ionic/Capacitor.`,
+        affectedCategoryIds: ['mobile-framework'],
+        severity: 'hard',
+        resolutionKind: 'platform-mismatch',
+      })
     }
   }
 
-  // Custom technologies or custom categories cannot be proven compatible locally
+  const backendEcosystems = collectBackendEcosystems(draft)
+  const uiEcosystems = collectUiEcosystems(draft)
+  const activeFrameworkIds = new Set<string>(
+    [frontend?.id, framework?.id, mobileFramework?.id, backendFramework?.id].filter(
+      (id): id is string => Boolean(id),
+    ),
+  )
+
+  // 3. ORM <-> backend/full-stack ecosystem compatibility (hard conflict)
+  if (orm && !orm.isCustom) {
+    if (
+      orm.requiresFrameworkIds &&
+      orm.requiresFrameworkIds.length > 0 &&
+      activeFrameworkIds.size > 0 &&
+      !orm.requiresFrameworkIds.some((id) => activeFrameworkIds.has(id))
+    ) {
+      hardIssues.push({
+        id: `issue_orm_framework_${orm.id}`,
+        title: 'Incompatible ORM selection',
+        message: `${orm.name} requires ${orm.requiresFrameworkIds.join(' or ')} and cannot run with the selected backend.`,
+        affectedCategoryIds: ['orm', ...(backendFramework ? ['backend-framework'] : ['framework'])],
+        severity: 'hard',
+        resolutionKind: 'ecosystem-mismatch',
+      })
+    } else if (
+      orm.compatibleEcosystems &&
+      orm.compatibleEcosystems.length > 0 &&
+      backendEcosystems.size > 0 &&
+      !hasAnyEcosystemOverlap(orm.compatibleEcosystems, backendEcosystems)
+    ) {
+      const backendLabel = backendFramework?.name ?? framework?.name ?? 'selected backend'
+      hardIssues.push({
+        id: `issue_orm_ecosystem_${orm.id}`,
+        title: 'Incompatible ORM selection',
+        message: `${orm.name} does not match the ecosystem of ${backendLabel}. Choose an ORM built for your backend language.`,
+        affectedCategoryIds: ['orm', ...(backendFramework ? ['backend-framework'] : ['framework'])],
+        severity: 'hard',
+        resolutionKind: 'ecosystem-mismatch',
+      })
+    }
+
+    // 4. ORM <-> database kind compatibility (hard conflict)
+    if (
+      database &&
+      !database.isCustom &&
+      database.databaseKind &&
+      orm.compatibleDatabases &&
+      orm.compatibleDatabases.length > 0 &&
+      !orm.compatibleDatabases.includes(database.databaseKind)
+    ) {
+      hardIssues.push({
+        id: `issue_orm_db_${orm.id}_${database.id}`,
+        title: 'Incompatible ORM and database',
+        message: `${orm.name} targets ${orm.compatibleDatabases.join('/')} databases and does not support ${database.name} (${database.databaseKind}).`,
+        affectedCategoryIds: ['orm', 'database'],
+        severity: 'hard',
+        resolutionKind: 'database-orm-mismatch',
+      })
+    }
+  }
+
+  // 5. UI Component Library <-> UI ecosystem compatibility (hard conflict)
+  if (
+    uiLibrary &&
+    !uiLibrary.isCustom &&
+    uiLibrary.requiresEcosystems &&
+    uiLibrary.requiresEcosystems.length > 0 &&
+    uiEcosystems.size > 0 &&
+    !hasAnyEcosystemOverlap(uiLibrary.requiresEcosystems, uiEcosystems)
+  ) {
+    const uiLabel = frontend?.name ?? mobileFramework?.name ?? framework?.name ?? 'selected UI'
+    hardIssues.push({
+      id: `issue_ui_${uiLibrary.id}`,
+      title: 'Incompatible UI library',
+      message: `${uiLibrary.name} is built for ${uiLibrary.requiresEcosystems.join('/')} and is incompatible with ${uiLabel}.`,
+      affectedCategoryIds: [
+        'ui-library',
+        ...(frontend ? ['frontend'] : mobileFramework ? ['mobile-framework'] : ['framework']),
+      ],
+      severity: 'hard',
+      resolutionKind: 'ecosystem-mismatch',
+    })
+  }
+
+  // 6. Framework-coupled Authentication compatibility (hard conflict)
+  if (authentication && !authentication.isCustom) {
+    if (
+      authentication.requiresFrameworkIds &&
+      authentication.requiresFrameworkIds.length > 0 &&
+      activeFrameworkIds.size > 0 &&
+      !authentication.requiresFrameworkIds.some((id) => activeFrameworkIds.has(id))
+    ) {
+      hardIssues.push({
+        id: `issue_auth_framework_${authentication.id}`,
+        title: 'Incompatible authentication option',
+        message: `${authentication.name} requires ${authentication.requiresFrameworkIds.join(' or ')}.`,
+        affectedCategoryIds: [
+          'authentication',
+          ...(backendFramework ? ['backend-framework'] : ['framework']),
+        ],
+        severity: 'hard',
+        resolutionKind: 'ecosystem-mismatch',
+      })
+    } else if (
+      authentication.compatibleEcosystems &&
+      authentication.compatibleEcosystems.length > 0 &&
+      backendEcosystems.size > 0 &&
+      uiEcosystems.size > 0
+    ) {
+      const combined = new Set<StackEcosystem>([...backendEcosystems, ...uiEcosystems])
+      if (!hasAnyEcosystemOverlap(authentication.compatibleEcosystems, combined)) {
+        hardIssues.push({
+          id: `issue_auth_eco_${authentication.id}`,
+          title: 'Incompatible authentication option',
+          message: `${authentication.name} is designed for ${authentication.compatibleEcosystems.slice(0, 3).join('/')} projects.`,
+          affectedCategoryIds: ['authentication'],
+          severity: 'hard',
+          resolutionKind: 'ecosystem-mismatch',
+        })
+      }
+    }
+  }
+
+  // 7. Package manager <-> active project ecosystems (hard conflict)
+  const combinedEcosystems = new Set<StackEcosystem>([...backendEcosystems, ...uiEcosystems])
+  if (
+    packageManager &&
+    !packageManager.isCustom &&
+    packageManager.requiresEcosystems &&
+    packageManager.requiresEcosystems.length > 0 &&
+    combinedEcosystems.size > 0 &&
+    !hasAnyEcosystemOverlap(packageManager.requiresEcosystems, combinedEcosystems)
+  ) {
+    hardIssues.push({
+      id: `issue_pm_${packageManager.id}`,
+      title: 'Incompatible package manager',
+      message: `${packageManager.name} manages ${packageManager.requiresEcosystems.join('/')} dependencies and does not match the selected stack.`,
+      affectedCategoryIds: ['package-manager'],
+      severity: 'hard',
+      resolutionKind: 'ecosystem-mismatch',
+    })
+  }
+
+  if (hardIssues.length > 0) {
+    return {
+      stackRevision,
+      status: 'conflict',
+      issues: hardIssues,
+    }
+  }
+
+  // 8. Context-dependent BaaS advisories (valid overrides, never blocking!)
+  if (baas && !baas.isCustom && baas.baasCapabilities && baas.baasCapabilities.length > 0) {
+    if (backendFramework && !backendFramework.isCustom) {
+      advisories.push({
+        id: `context_baas_backend_${baas.id}`,
+        title: 'Combined BaaS and custom backend',
+        message: `${baas.name} already provides managed backend capabilities. Keeping ${backendFramework.name} alongside it is valid when custom server logic is needed.`,
+        affectedCategoryIds: ['backend-service', 'backend-framework'],
+        severity: 'context',
+        resolutionKind: 'baas-overlap',
+      })
+    }
+    if (
+      authentication &&
+      !authentication.isCustom &&
+      baas.baasCapabilities.includes('auth') &&
+      authentication.id !== `${baas.id}-auth`
+    ) {
+      advisories.push({
+        id: `context_baas_auth_${baas.id}_${authentication.id}`,
+        title: 'Overlapping authentication providers',
+        message: `${baas.name} includes built-in authentication. Keep ${authentication.name} if you intend to override it with a separate identity provider.`,
+        affectedCategoryIds: ['backend-service', 'authentication'],
+        severity: 'context',
+        resolutionKind: 'baas-overlap',
+      })
+    }
+  }
+
+  // 9. Custom technologies or custom categories cannot be proven compatible locally
   const hasCustomOrUnverified = draft.selections.some((sel) => {
     if (!sel.technologyId) {
       return false
@@ -86,8 +401,10 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
           title: 'Compatibility not verified',
           message: 'Compatibility information is unavailable for the custom technology you added.',
           affectedCategoryIds: [],
+          severity: 'context',
           resolutionKind: 'custom-unverified',
         },
+        ...advisories,
       ],
     }
   }
@@ -95,13 +412,14 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
   return {
     stackRevision,
     status: 'compatible',
-    issues: [],
+    issues: advisories,
   }
 }
 
 export function buildResolutionOptions(options: {
   selections: readonly StackSelectionItem[]
   customTechnologies?: Record<string, TechnologyDefinition>
+  issues?: readonly CompatibilityIssue[]
 }): {
   subtitle: string
   choices: ConflictResolutionOption[]
@@ -111,59 +429,42 @@ export function buildResolutionOptions(options: {
   const frameworkId = selMap.get('framework')?.technologyId
   const customMap = options.customTechnologies ?? {}
 
-  const frontendName = resolveTechnology(frontendId ?? null, customMap)?.name ?? 'Selected frontend'
-  const frameworkName =
-    resolveTechnology(frameworkId ?? null, customMap)?.name ?? 'Selected framework'
+  const frontend = resolveTechnology(frontendId ?? null, customMap)
+  const framework = resolveTechnology(frameworkId ?? null, customMap)
+  const primaryIssue = options.issues?.find((issue) => (issue.severity ?? 'hard') === 'hard')
 
-  if (frontendId === 'vuejs' && frameworkId === 'nextjs') {
+  if (
+    primaryIssue &&
+    primaryIssue.resolutionKind !== 'frontend-framework-mismatch' &&
+    primaryIssue.affectedCategoryIds.length > 0
+  ) {
+    const firstAffected = primaryIssue.affectedCategoryIds[0]!
+    const affectedTech = resolveTechnology(
+      selMap.get(firstAffected)?.technologyId ?? null,
+      customMap,
+    )
     return {
-      subtitle: 'Vue.js requires a compatible framework choice.',
+      subtitle: primaryIssue.message,
       choices: [
         {
-          id: 'keep-frontend',
-          title: 'Keep Vue.js',
-          description: 'Replace Next.js with Nuxt.',
-          applyChanges: [{ categoryId: 'framework', technologyId: 'nuxt' }],
-        },
-        {
-          id: 'keep-framework',
-          title: 'Keep Next.js',
-          description: 'Restore React as the frontend.',
-          applyChanges: [{ categoryId: 'frontend', technologyId: 'react' }],
+          id: 'clear-secondary',
+          title: `Clear ${affectedTech?.name ?? firstAffected}`,
+          description: `Remove ${affectedTech?.name ?? 'the conflicting selection'} and keep the rest of your stack intact.`,
+          applyChanges: [{ categoryId: firstAffected, technologyId: null }],
         },
         {
           id: 'choose-framework',
-          title: 'Choose another framework',
-          description: 'Open framework selection dialog.',
+          title: 'Choose a compatible option',
+          description: `Open selection for ${firstAffected}.`,
         },
       ],
     }
   }
 
-  if (frontendId === 'vuejs' && frameworkId === 'tanstack-start') {
-    return {
-      subtitle: 'Vue.js requires a compatible framework choice.',
-      choices: [
-        {
-          id: 'keep-frontend',
-          title: 'Keep Vue.js',
-          description: 'Replace TanStack Start with Nuxt.',
-          applyChanges: [{ categoryId: 'framework', technologyId: 'nuxt' }],
-        },
-        {
-          id: 'keep-framework',
-          title: 'Keep TanStack Start',
-          description: 'Switch frontend to React.',
-          applyChanges: [{ categoryId: 'frontend', technologyId: 'react' }],
-        },
-        {
-          id: 'choose-framework',
-          title: 'Choose another framework',
-          description: 'Open framework selection dialog.',
-        },
-      ],
-    }
-  }
+  const frontendName = frontend?.name ?? 'Selected frontend'
+  const frameworkName = framework?.name ?? 'Selected framework'
+  const preferredFramework = frontendId ? JS_FRAMEWORK_FOR_UI[frontendId] : undefined
+  const preferredUi = framework ? UI_FOR_FRAMEWORK_ECOSYSTEM[framework.ecosystem] : undefined
 
   return {
     subtitle: `${frontendName} requires a compatible framework choice.`,
@@ -171,24 +472,22 @@ export function buildResolutionOptions(options: {
       {
         id: 'keep-frontend',
         title: `Keep ${frontendName}`,
-        description:
-          frontendId === 'react'
-            ? 'Replace Nuxt with Next.js.'
-            : 'Switch framework to match frontend ecosystem.',
-        applyChanges:
-          frontendId === 'react'
-            ? [{ categoryId: 'framework', technologyId: 'nextjs' }]
-            : undefined,
+        description: preferredFramework
+          ? `Replace ${frameworkName} with ${preferredFramework.name}.`
+          : 'Switch framework to match frontend ecosystem.',
+        applyChanges: preferredFramework
+          ? [{ categoryId: 'framework', technologyId: preferredFramework.id }]
+          : undefined,
       },
       {
         id: 'keep-framework',
         title: `Keep ${frameworkName}`,
-        description:
-          frameworkId === 'nuxt'
-            ? 'Switch frontend to Vue.js.'
-            : 'Switch frontend to match framework ecosystem.',
-        applyChanges:
-          frameworkId === 'nuxt' ? [{ categoryId: 'frontend', technologyId: 'vuejs' }] : undefined,
+        description: preferredUi
+          ? `Switch frontend to ${preferredUi.name}.`
+          : 'Switch frontend to match framework ecosystem.',
+        applyChanges: preferredUi
+          ? [{ categoryId: 'frontend', technologyId: preferredUi.id }]
+          : undefined,
       },
       {
         id: 'choose-framework',

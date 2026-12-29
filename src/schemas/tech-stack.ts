@@ -4,17 +4,103 @@ import { ConfirmedDiscoveryContextSchema } from './discovery'
 export const StackEcosystemSchema = z.enum([
   'react',
   'vue',
+  'svelte',
+  'angular',
+  'solid',
+  'astro',
+  'vanilla',
+  'javascript',
+  'typescript',
   'flutter',
+  'swift',
+  'kotlin',
   'python',
+  'php',
+  'java',
+  'dotnet',
+  'go',
+  'rust',
+  'ruby',
   'database',
   'orm',
   'runtime',
   'styling',
+  'ui',
+  'baas',
+  'auth',
+  'package-manager',
   'deployment',
   'utility',
   'custom',
 ])
 export type StackEcosystem = z.infer<typeof StackEcosystemSchema>
+
+export const ArchitectureModeSchema = z.enum([
+  'separate-frontend-backend',
+  'full-stack-framework',
+  'mobile-with-backend',
+  'mobile-baas',
+  'mobile-client-only',
+  'backend-only',
+])
+export type ArchitectureMode = z.infer<typeof ArchitectureModeSchema>
+
+export const TechnologyPlatformSchema = z.enum(['web', 'mobile', 'backend'])
+export type TechnologyPlatform = z.infer<typeof TechnologyPlatformSchema>
+
+export const TechnologyResponsibilitySchema = z.enum([
+  'ui',
+  'routing',
+  'ssr',
+  'full-stack',
+  'api',
+  'mobile-ui',
+  'mobile-tooling',
+  'mobile-bridge',
+  'runtime',
+  'language',
+  'primary-database',
+  'cache',
+  'queue',
+  'orm',
+  'styling',
+  'ui-library',
+  'ui-primitives',
+  'baas',
+  'auth',
+  'database',
+  'storage',
+  'realtime',
+  'functions',
+  'package-manager',
+  'hosting',
+  'deployment-target',
+  'containerization',
+  'orchestration',
+  'self-hosted',
+])
+export type TechnologyResponsibility = z.infer<typeof TechnologyResponsibilitySchema>
+
+export const BaaSCapabilitySchema = z.enum([
+  'auth',
+  'database',
+  'storage',
+  'realtime',
+  'functions',
+  'api',
+])
+export type BaaSCapability = z.infer<typeof BaaSCapabilitySchema>
+
+export const DatabaseKindSchema = z.enum(['relational', 'document', 'key-value'])
+export type DatabaseKind = z.infer<typeof DatabaseKindSchema>
+
+export const DeploymentKindSchema = z.enum([
+  'hosting',
+  'containerization',
+  'orchestration',
+  'self-hosted',
+])
+export type DeploymentKind = z.infer<typeof DeploymentKindSchema>
 
 export const TechnologyDetailsSchema = z.object({
   whyItFits: z.string(),
@@ -28,9 +114,29 @@ export const TechnologyDefinitionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   categoryId: z.string().min(1),
+  /** Additional categories this single canonical technology can legitimately fulfill. */
+  supportedCategoryIds: z.array(z.string().min(1)).optional(),
   shortDescription: z.string().min(1),
   ecosystem: StackEcosystemSchema,
+  responsibilities: z.array(TechnologyResponsibilitySchema).optional(),
+  platforms: z.array(TechnologyPlatformSchema).optional(),
+  architectureModes: z.array(ArchitectureModeSchema).optional(),
+  compatibleEcosystems: z.array(StackEcosystemSchema).optional(),
+  requiresEcosystems: z.array(StackEcosystemSchema).optional(),
+  compatibleDatabases: z.array(DatabaseKindSchema).optional(),
+  databaseKind: DatabaseKindSchema.optional(),
+  deploymentKind: DeploymentKindSchema.optional(),
+  baasCapabilities: z.array(BaaSCapabilitySchema).optional(),
+  /** Runtime/toolchain unambiguously implied by selecting this technology. */
+  impliedRuntime: z.string().optional(),
+  /** Primary language unambiguously implied by selecting this technology. */
+  impliedLanguage: z.string().optional(),
+  /** Framework IDs required when selecting a framework-coupled library/auth option. */
+  requiresFrameworkIds: z.array(z.string().min(1)).optional(),
+  /** Primary logo asset key (original brand colors). */
   logoKey: z.string().optional(),
+  /** Optional dark-theme logo variant key for naturally monochrome marks. */
+  darkLogoKey: z.string().optional(),
   isCustom: z.boolean().default(false),
   aliases: z.array(z.string()).default([]),
   customContext: z.string().optional(),
@@ -80,6 +186,7 @@ export const TechStackBaselineSchema = z.object({
   discoveryRevision: z.string().min(1),
   mode: z.enum(['complete', 'partial', 'manual-only']),
   templateKey: RecommendationTemplateKeySchema,
+  architectureMode: ArchitectureModeSchema.optional(),
   subtitle: z.string().min(1),
   summary: z.string(),
   reasoningGroups: z.array(RecommendationReasoningGroupSchema),
@@ -97,12 +204,25 @@ export const CompatibilityStatusSchema = z.enum([
 ])
 export type CompatibilityStatus = z.infer<typeof CompatibilityStatusSchema>
 
+export const CompatibilitySeveritySchema = z.enum(['hard', 'soft', 'context'])
+export type CompatibilitySeverity = z.infer<typeof CompatibilitySeveritySchema>
+
 export const CompatibilityIssueSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   message: z.string().min(1),
   affectedCategoryIds: z.array(z.string()),
-  resolutionKind: z.enum(['frontend-framework-mismatch', 'custom-unverified']).optional(),
+  severity: CompatibilitySeveritySchema.optional(),
+  resolutionKind: z
+    .enum([
+      'frontend-framework-mismatch',
+      'ecosystem-mismatch',
+      'database-orm-mismatch',
+      'baas-overlap',
+      'platform-mismatch',
+      'custom-unverified',
+    ])
+    .optional(),
 })
 export type CompatibilityIssue = z.infer<typeof CompatibilityIssueSchema>
 
@@ -117,6 +237,7 @@ export const ProjectTechStackDraftSchema = z.object({
   projectId: z.string().min(1),
   discoveryRevision: z.string().min(1),
   stackRevision: z.string().min(1),
+  architectureMode: ArchitectureModeSchema.optional(),
   categories: z.array(StackCategoryDefinitionSchema),
   baseline: TechStackBaselineSchema.nullable(),
   selections: z.array(StackSelectionItemSchema),
@@ -144,6 +265,7 @@ export const FeatureGenerationHandoffSchema = z.object({
   projectName: z.string().min(1),
   discoveryRevision: z.string().min(1),
   stackRevision: z.string().min(1),
+  architectureMode: ArchitectureModeSchema.optional(),
   status: z.literal('ready'),
   confirmedDiscovery: ConfirmedDiscoveryContextSchema,
   categories: z.array(StackCategoryDefinitionSchema),
@@ -182,6 +304,7 @@ export function computeStackRevision(options: {
   categories: readonly StackCategoryDefinition[]
   selections: readonly StackSelectionItem[]
   customTechnologies: Record<string, TechnologyDefinition>
+  architectureMode?: ArchitectureMode
 }): string {
   const selectionByCategory = new Map(options.selections.map((item) => [item.categoryId, item]))
   const canonical = options.categories.map((cat) => {
@@ -196,6 +319,8 @@ export function computeStackRevision(options: {
       customContext: custom?.customContext ?? sel?.customContext ?? null,
     }
   })
+  // Every architecture mode produces a distinct category set, so hashing the
+  // canonical entries keeps existing callers and persisted revisions coherent.
   const payload = JSON.stringify(canonical)
   let hash = 2166136261
   for (let i = 0; i < payload.length; i += 1) {

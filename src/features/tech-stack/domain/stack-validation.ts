@@ -12,7 +12,11 @@ import {
 } from '@/schemas/tech-stack'
 import { evaluateStackCompatibility } from '../compatibility-rules'
 import { validateFeatureDecomposition } from '../content/feature-decomposition'
-import { CATALOG_BY_ID } from '../content/technology-catalog'
+import {
+  CATALOG_BY_ID,
+  CATALOG_LEGACY_ALIASES,
+  supportsCategory,
+} from '../content/technology-catalog'
 
 export type StackValidationCode =
   | 'project-mismatch'
@@ -53,6 +57,13 @@ function fail(
   code: StackValidationCode
 } {
   return { ok: false, reason, code }
+}
+
+function lookupCatalogTechnology(technologyId: string) {
+  const direct = CATALOG_BY_ID[technologyId]
+  if (direct) return direct
+  const legacyId = CATALOG_LEGACY_ALIASES[technologyId]
+  return legacyId ? (CATALOG_BY_ID[legacyId] ?? undefined) : undefined
 }
 
 /**
@@ -115,11 +126,11 @@ export function validateTechStackDraftForSave(options: {
       }
       continue
     }
-    const catalog = CATALOG_BY_ID[selection.technologyId]
+    const catalog = lookupCatalogTechnology(selection.technologyId)
     if (!catalog) {
       return fail('invalid', 'unknown-technology')
     }
-    if (catalog.categoryId !== selection.categoryId) {
+    if (!supportsCategory(catalog, selection.categoryId)) {
       return fail('invalid', 'technology-category-mismatch')
     }
   }
@@ -152,14 +163,15 @@ export function validateTechStackDraftForSave(options: {
         continue
       }
       const custom = draft.customTechnologies[item.technologyId]
-      const resolved = custom ?? CATALOG_BY_ID[item.technologyId]
-      if (!resolved || resolved.categoryId !== item.categoryId) {
+      const resolved = custom ?? lookupCatalogTechnology(item.technologyId)
+      if (!resolved || !supportsCategory(resolved, item.categoryId)) {
         return fail('invalid', 'invalid-baseline')
       }
     }
   }
 
   const stackRevision = computeStackRevision({
+    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: draft.selections,
     customTechnologies: draft.customTechnologies,
@@ -270,6 +282,7 @@ export function buildCanonicalFeatureHandoff(options: {
     projectName: options.projectName,
     discoveryRevision: computeDiscoveryRevision(options.confirmedDiscovery),
     stackRevision: options.stackRevision,
+    ...(options.draft.architectureMode ? { architectureMode: options.draft.architectureMode } : {}),
     status: 'ready',
     confirmedDiscovery: options.confirmedDiscovery,
     categories: options.draft.categories,
