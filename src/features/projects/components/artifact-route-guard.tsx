@@ -1,7 +1,8 @@
 import { Navigate } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { useSessionStore } from '@/stores/session'
+import { recoverGenerationOperations } from '@/features/generation/generation-manager'
 import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
 import {
   artifactDestinationRoute,
@@ -28,6 +29,9 @@ export interface ArtifactRouteGuardProps {
  * itself with a warning. The project-loading state is not an availability signal:
  * the workspace shell owns that presentation, and genuine not-found or
  * initialization errors keep their existing page states.
+ *
+ * After a reload the generation of the requested artifact is only known to the
+ * server, so it is looked up once before the user is moved away from it.
  */
 export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRouteGuardProps) {
   const user = useSessionStore((state) => state.user)
@@ -35,6 +39,19 @@ export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRo
   const projectQuery = useProjectQuery(ownerId, projectId)
   const project = projectQuery.data ?? null
   const workflow = useGenerationWorkflow(projectId)
+  const [recoveredProjectId, setRecoveredProjectId] = useState<string | null>(null)
+  const committed = project !== null && resolveArtifactDestination(project, artifact) === artifact
+  const recoverable = project !== null && !committed && !workflow.hasOperation(artifact)
+  useEffect(() => {
+    if (!project || !recoverable || recoveredProjectId === project.id) return
+    let current = true
+    void recoverGenerationOperations(project).finally(() => {
+      if (current) setRecoveredProjectId(project.id)
+    })
+    return () => {
+      current = false
+    }
+  }, [project, recoverable, recoveredProjectId])
 
   if (!project) {
     if (projectQuery.isLoading) {
@@ -59,6 +76,9 @@ export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRo
                 resolveDesignApplicability(project) === 'not-applicable')
     // A valid pending or recoverable generation keeps its destination
     // workspace reachable so progress and errors render in place.
+    if (!operation && prerequisitesMet && recoveredProjectId !== project.id) {
+      return null
+    }
     if (!operation || !prerequisitesMet) {
       return <Navigate to={artifactDestinationRoute(destination)} params={{ projectId }} replace />
     }
