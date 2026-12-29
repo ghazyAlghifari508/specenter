@@ -6,12 +6,13 @@ import {
 /**
  * Bounded provisional Acceptance Criteria snapshot persisted while the durable
  * worker streams a structured model response. Only schema-valid criteria whose
- * references resolve are included; the snapshot is a read-only preview and is
- * cleared when the operation reaches a terminal state.
+ * references resolve are included; the snapshot is a read-only preview. It is
+ * cleared on success and retained as an unsaved draft after a failure or
+ * cancellation.
  */
 export const AC_PROGRESS_LIMITS = {
-  maxCriteria: 40,
-  maxSerializedBytes: 64 * 1024,
+  maxCriteria: 300,
+  maxSerializedBytes: 256 * 1024,
 } as const
 
 export const AcProvisionalDocumentSchema = AcceptanceCriteriaGenerationResultSchema

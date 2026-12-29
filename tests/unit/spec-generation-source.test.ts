@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   computeHandoffFingerprint,
   specSourceDriftFields,
   specStaleError,
-  throttleProvisionalProgress,
 } from '@/server/ai/spec-generation'
 import {
   boundProvisionalSpec,
@@ -150,12 +149,12 @@ describe('Provisional Spec preview', () => {
 
   it('drops trailing sections to keep the persisted preview bounded', () => {
     const sections: SpecProvisionalDocument['sections'] = Array.from(
-      { length: 12 },
+      { length: 30 },
       (_, index) => ({
         heading: `Section ${index}`,
         level: 2,
         featureRefs: [],
-        blocks: [{ kind: 'paragraph', text: 'x'.repeat(7_000) }],
+        blocks: [{ kind: 'paragraph', text: 'x'.repeat(10_000) }],
       }),
     )
     const bounded = boundProvisionalSpec({
@@ -164,34 +163,10 @@ describe('Provisional Spec preview', () => {
       updatedAt: '2026-12-25T00:00:00.000Z',
     })
     if (!bounded) throw new Error('Expected a bounded provisional document.')
-    expect(bounded.sections.length).toBeLessThan(12)
+    expect(bounded.sections.length).toBeLessThan(30)
     expect(new TextEncoder().encode(JSON.stringify(bounded)).byteLength).toBeLessThanOrEqual(
       SPEC_PROGRESS_LIMITS.maxSerializedBytes,
     )
-  })
-
-  it('writes the first snapshot immediately and coalesces later ones', async () => {
-    vi.useFakeTimers()
-    try {
-      const writes: string[] = []
-      const write = throttleProvisionalProgress(async (provisional) => {
-        writes.push(provisional.updatedAt)
-      }, 50)
-      const base: SpecProvisionalDocument = {
-        sections: [completeSection],
-        updatedAt: '2026-12-25T00:00:00.000Z',
-      }
-      vi.setSystemTime(new Date('2026-12-25T00:00:00.000Z'))
-      await write(base)
-      vi.setSystemTime(new Date('2026-12-25T00:00:00.010Z'))
-      await write({ ...base, updatedAt: '2026-12-25T00:00:00.010Z' })
-      expect(writes).toHaveLength(1)
-      vi.setSystemTime(new Date('2026-12-25T00:00:00.100Z'))
-      await write({ ...base, updatedAt: '2026-12-25T00:00:00.100Z' })
-      expect(writes).toHaveLength(2)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
 

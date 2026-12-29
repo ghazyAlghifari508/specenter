@@ -37,6 +37,12 @@ import {
   summarizeAiError,
 } from './errors'
 import { stableJson } from '@/lib/stable-json'
+import type { AcProvisionalDocument } from '@/features/ac/domain/generation/provisional-criteria'
+import type { ScopeProvisionalProgress } from '@/features/feature-canvas/domain/generation/provisional-scope'
+import {
+  provisionalSpecSize,
+  type SpecProvisionalDocument,
+} from '@/features/prd/domain/generation/provisional-document'
 import { createExecutionOwnerId, type ExecutionAuthority } from './execution-authority'
 import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
 import {
@@ -44,7 +50,6 @@ import {
   resolveSpecGenerationSource,
   specSourceDriftFields,
   specStaleError,
-  throttleProvisionalProgress,
 } from './spec-generation'
 import { executeAcceptanceCriteriaGeneration, resolveAcGenerationSource } from './ac-generation'
 import {
@@ -58,6 +63,7 @@ import {
   resolveBuildGenerationSource,
 } from './build-generation'
 import type { ExecutionHooks } from './execution'
+import { createLatestProgressWriter } from './progress-writer'
 import { AI_OPERATION_QUEUE, AiOperationQueuePayloadSchema } from './worker-protocol'
 import {
   claimQueuedOperation,
@@ -96,47 +102,6 @@ function createProgressThrottle<T>(
     } finally {
       inFlight = false
     }
-  }
-}
-
-/**
- * Coalesces streamed Scope snapshots into bounded writes while retaining the
- * newest snapshot so `flush()` can persist the latest validated entities before
- * a failure or completion transition closes the operation.
- */
-function createFlushableProgressWriter<T>(
-  write: (value: T) => Promise<void>,
-  minIntervalMs = 450,
-): { push(value: T): Promise<void>; flush(): Promise<void> } {
-  let lastWriteAt = 0
-  let activeWrite: Promise<void> | null = null
-  let pending: { value: T } | null = null
-
-  const drain = async (): Promise<void> => {
-    if (activeWrite) {
-      await activeWrite
-    }
-    if (!pending) return
-    const next = pending.value
-    pending = null
-    lastWriteAt = Date.now()
-    activeWrite = write(next).finally(() => {
-      activeWrite = null
-    })
-    await activeWrite
-  }
-
-  return {
-    async push(value) {
-      pending = { value }
-      if (activeWrite) return
-      const now = Date.now()
-      if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
-      await drain()
-    },
-    async flush() {
-      await drain()
-    },
   }
 }
 
@@ -498,9 +463,11 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
-      const progressWriter = createFlushableProgressWriter(async (provisional) => {
-        await hooks.onProgress?.(operation.id, { features: provisional })
-      })
+      const progressWriter = createLatestProgressWriter<ScopeProvisionalProgress>(
+        async (provisional) => {
+          await hooks.onProgress?.(operation.id, { features: provisional })
+        },
+      )
       try {
         const result = await executeFeatureGeneration({
           operationId: operation.id,
@@ -531,23 +498,30 @@ async function prepareExecution(
     return async (hooks, signal) => {
       // Provisional snapshots are persisted through the fenced execution hook.
       // They are a preview only; acceptance still re-verifies every source.
-      const writeProgress = throttleProvisionalProgress(async (provisional) => {
-        await hooks.onProgress?.(operation.id, { prd: provisional })
-      })
-      const result = await executeSpecDocumentGeneration({
-        operationId: operation.id,
-        context: prepared.context,
-        runtime,
-        overrides,
-        hooks,
-        signal,
-        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
-        onProvisional: writeProgress,
-      })
-      // No post-execution source re-check: a validated provider result is never
-      // discarded here. Canonical acceptance re-verifies the captured source,
-      // and a rejected result stays recoverable without another provider call.
-      return { operationType: 'spec.generate-document', result }
+      const progressWriter = createLatestProgressWriter<SpecProvisionalDocument>(
+        async (provisional) => {
+          await hooks.onProgress?.(operation.id, { prd: provisional })
+        },
+        { measure: provisionalSpecSize },
+      )
+      try {
+        const result = await executeSpecDocumentGeneration({
+          operationId: operation.id,
+          context: prepared.context,
+          runtime,
+          overrides,
+          hooks,
+          signal,
+          ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+          onProvisional: (provisional) => progressWriter.push(provisional),
+        })
+        // No post-execution source re-check: a validated provider result is never
+        // discarded here. Canonical acceptance re-verifies the captured source,
+        // and a rejected result stays recoverable without another provider call.
+        return { operationType: 'spec.generate-document', result }
+      } finally {
+        await progressWriter.flush()
+      }
     }
   }
   if (operation.operationType === 'ac.generate-criteria') {
@@ -561,23 +535,30 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
-      const writeProgress = createProgressThrottle(async (provisional) => {
-        await hooks.onProgress?.(operation.id, { ac: provisional })
-      })
-      const result = await executeAcceptanceCriteriaGeneration({
-        operationId: operation.id,
-        context: prepared.context,
-        source: prepared.source,
-        runtime,
-        overrides,
-        hooks,
-        signal,
-        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
-        onProvisional: writeProgress,
-      })
-      // No post-execution source re-check: canonical acceptance re-verifies the
-      // captured source, so a validated result is never discarded here.
-      return { operationType: 'ac.generate-criteria', result }
+      const progressWriter = createLatestProgressWriter<AcProvisionalDocument>(
+        async (provisional) => {
+          await hooks.onProgress?.(operation.id, { ac: provisional })
+        },
+        { measure: (provisional) => provisional.criteria.length },
+      )
+      try {
+        const result = await executeAcceptanceCriteriaGeneration({
+          operationId: operation.id,
+          context: prepared.context,
+          source: prepared.source,
+          runtime,
+          overrides,
+          hooks,
+          signal,
+          ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+          onProvisional: (provisional) => progressWriter.push(provisional),
+        })
+        // No post-execution source re-check: canonical acceptance re-verifies the
+        // captured source, so a validated result is never discarded here.
+        return { operationType: 'ac.generate-criteria', result }
+      } finally {
+        await progressWriter.flush()
+      }
     }
   }
   if (operation.operationType === 'design.generate-screens') {

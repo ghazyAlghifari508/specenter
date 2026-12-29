@@ -74,7 +74,7 @@ export type SpecModelBlock = z.infer<typeof SpecModelBlockSchema>
  * Lenient model input for one block: a plain string is normalized to a
  * paragraph. The normalized output is always the strict bounded union above.
  */
-const ModelBlockInputSchema = z.union([
+export const SpecModelBlockInputSchema = z.union([
   z
     .string()
     .trim()
@@ -92,7 +92,7 @@ export const SpecModelSectionSchema = z.object({
     .array(z.string().trim().min(1).max(100))
     .max(SPEC_MODEL_LIMITS.maxFeatureRefsPerSection)
     .default([]),
-  blocks: z.array(ModelBlockInputSchema).min(1).max(SPEC_MODEL_LIMITS.maxBlocksPerSection),
+  blocks: z.array(SpecModelBlockInputSchema).min(1).max(SPEC_MODEL_LIMITS.maxBlocksPerSection),
 })
 export type SpecModelSection = z.infer<typeof SpecModelSectionSchema>
 

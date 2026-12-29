@@ -3,7 +3,10 @@ import type { PrdJsonNode } from '@/schemas/prd'
 import { extractTocHeadings, type ExtractedTocHeading } from '../document-identity'
 import {
   buildEditorDocumentFromModelDocument,
+  SPEC_MODEL_LIMITS,
+  SpecModelBlockInputSchema,
   SpecModelSectionSchema,
+  type SpecModelBlock,
   type SpecModelDocument,
   type SpecModelSection,
 } from './model-document'
@@ -11,14 +14,14 @@ import {
 /**
  * Bounded provisional Spec snapshot persisted by the durable worker while the
  * provider streams a structured document. It is a read-only preview contract:
- * it never becomes canonical state and is cleared when the operation reaches a
- * terminal state.
+ * it never becomes canonical state. It is cleared on success and retained as an
+ * unsaved draft when the operation fails or is cancelled.
  */
 export const SPEC_PROGRESS_LIMITS = {
-  maxSections: 12,
+  maxSections: SPEC_MODEL_LIMITS.maxSections,
   maxSummaryLength: 600,
   maxTitleLength: 200,
-  maxSerializedBytes: 64 * 1024,
+  maxSerializedBytes: 256 * 1024,
 } as const
 
 export const SpecProvisionalDocumentSchema = z.object({
@@ -39,10 +42,82 @@ const PartialSpecModelSchema = z.object({
   sections: z.array(z.unknown()).optional(),
 })
 
+const PartialSectionSchema = z.object({ blocks: z.array(z.unknown()) }).loose()
+const PartialTableSchema = z
+  .object({ kind: z.literal('table'), rows: z.array(z.unknown()) })
+  .loose()
+
+/** The model writes JSON in order, so only the last property can be unfinished. */
+function isLastKey(value: object, key: string): boolean {
+  return Object.keys(value).at(-1) === key
+}
+
+/** Hides a bold marker whose closing half has not been received yet. */
+function withoutOpenBoldMarker(text: string): string {
+  const settled = text.replace(/(?<!\*)\*$/, '')
+  if ((settled.split('**').length - 1) % 2 === 0) return settled
+  const openAt = settled.lastIndexOf('**')
+  return `${settled.slice(0, openAt)}${settled.slice(openAt + 2)}`
+}
+
+/** Renderable form of the block being written, or null while it has none. */
+function parseStreamingBlock(raw: unknown): SpecModelBlock | null {
+  let candidate = raw
+  const table = PartialTableSchema.safeParse(raw)
+  if (table.success) {
+    candidate = { ...table.data, rows: table.data.rows.slice(0, -1) }
+  }
+  const parsed = SpecModelBlockInputSchema.safeParse(candidate)
+  if (!parsed.success) return null
+  const block = parsed.data
+  switch (block.kind) {
+    case 'paragraph': {
+      const text = withoutOpenBoldMarker(block.text)
+      return text ? { ...block, text } : null
+    }
+    case 'list': {
+      const items = block.items
+        .map((item, index) =>
+          index === block.items.length - 1 ? withoutOpenBoldMarker(item) : item,
+        )
+        .filter(Boolean)
+      return items.length > 0 ? { ...block, items } : null
+    }
+    case 'table':
+      // Without the row array the header cells are still being written.
+      return table.success ? block : null
+    case 'code':
+      return block
+  }
+}
+
 /**
- * Extracts only structurally complete sections from a partial structured
- * model output. The first incomplete section ends the preview so a half-written
- * block is never rendered as a valid requirement.
+ * The newest section: its heading must be complete, finished blocks are kept
+ * as they are, and only the last block may still be growing.
+ */
+function parseStreamingSection(raw: unknown): SpecModelSection | null {
+  const partial = PartialSectionSchema.safeParse(raw)
+  if (!partial.success || isLastKey(partial.data, 'heading')) return null
+  const blocks: SpecModelBlock[] = []
+  for (const [index, rawBlock] of partial.data.blocks.entries()) {
+    if (index === partial.data.blocks.length - 1) {
+      const streaming = parseStreamingBlock(rawBlock)
+      if (streaming) blocks.push(streaming)
+      break
+    }
+    const parsed = SpecModelBlockInputSchema.safeParse(rawBlock)
+    if (!parsed.success) break
+    blocks.push(parsed.data)
+  }
+  const section = SpecModelSectionSchema.safeParse({ ...partial.data, blocks })
+  return section.success ? section.data : null
+}
+
+/**
+ * Projects a partial structured model output into valid document sections.
+ * Closed sections must satisfy the full section contract and the first invalid
+ * one ends the preview; the newest section is projected block by block so its
+ * text appears as it is received.
  */
 export function provisionalSpecFromPartial(partial: unknown): SpecProvisionalDocument | null {
   const parsedPartial = PartialSpecModelSchema.safeParse(partial)
@@ -51,7 +126,12 @@ export function provisionalSpecFromPartial(partial: unknown): SpecProvisionalDoc
   const rawSummary = parsedPartial.data.summary?.trim() ?? ''
   const rawSections = parsedPartial.data.sections ?? []
   const sections: SpecModelSection[] = []
-  for (const raw of rawSections.slice(0, SPEC_PROGRESS_LIMITS.maxSections)) {
+  for (const [index, raw] of rawSections.slice(0, SPEC_PROGRESS_LIMITS.maxSections).entries()) {
+    if (index === rawSections.length - 1) {
+      const streaming = parseStreamingSection(raw)
+      if (streaming) sections.push(streaming)
+      break
+    }
     const parsed = SpecModelSectionSchema.safeParse(raw)
     if (!parsed.success) break
     sections.push(parsed.data)
@@ -65,6 +145,11 @@ export function provisionalSpecFromPartial(partial: unknown): SpecProvisionalDoc
     sections,
     updatedAt: new Date().toISOString(),
   }
+}
+
+/** Amount of document content in a snapshot; used to keep previews monotonic. */
+export function provisionalSpecSize(provisional: SpecProvisionalDocument): number {
+  return JSON.stringify(provisional.sections).length
 }
 
 /** Keeps the persisted preview bounded; drops trailing sections first. */

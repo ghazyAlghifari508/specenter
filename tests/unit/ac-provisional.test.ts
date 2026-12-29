@@ -3,7 +3,10 @@ import {
   provisionalAcResultFromPartial,
   type CanonicalAcBuildContext,
 } from '@/server/ai/ac-generation'
-import { boundAcProvisional } from '@/features/ac/domain/generation/provisional-criteria'
+import {
+  AC_PROGRESS_LIMITS,
+  boundAcProvisional,
+} from '@/features/ac/domain/generation/provisional-criteria'
 import { ProjectFeatureCanvasStateSchema } from '@/features/feature-canvas/domain/hierarchy-schema'
 
 const canvas = ProjectFeatureCanvasStateSchema.parse({
@@ -117,6 +120,25 @@ describe('provisional acceptance criteria extraction', () => {
     expect(provisional.document).toBeNull()
   })
 
+  it('buffers the criterion still being written even when its fragment already validates', () => {
+    const streaming = provisionalAcResultFromPartial(
+      { criteria: [criterion('Record an expense'), criterion('List', { thenText: 'The exp' })] },
+      context,
+      generatedAt,
+    )
+    expect(streaming?.criteria.map((item) => item.title)).toEqual(['Record an expense'])
+    // A field after the array proves the last criterion was closed.
+    const closed = provisionalAcResultFromPartial(
+      { criteria: [criterion('Record an expense'), criterion('List expenses')], document: {} },
+      context,
+      generatedAt,
+    )
+    expect(closed?.criteria.map((item) => item.title)).toEqual([
+      'Record an expense',
+      'List expenses',
+    ])
+  })
+
   it('drops invalid reference criteria without keeping later ones', () => {
     const provisional = provisionalAcResultFromPartial(
       {
@@ -148,7 +170,7 @@ describe('provisional acceptance criteria extraction', () => {
   it('bounds the persisted preview by dropping trailing criteria', () => {
     const provisional = provisionalAcResultFromPartial(
       {
-        criteria: Array.from({ length: 40 }, (_, index) =>
+        criteria: Array.from({ length: 201 }, (_, index) =>
           criterion(`Criterion ${index}`, {
             statement: 'A rule statement that is long enough to grow the snapshot quickly. '.repeat(
               10,
@@ -164,9 +186,9 @@ describe('provisional acceptance criteria extraction', () => {
     if (!provisional) throw new Error('Expected provisional criteria.')
     const bounded = boundAcProvisional(provisional)
     if (!bounded) throw new Error('Expected bounded criteria.')
-    expect(bounded.criteria.length).toBeLessThan(40)
+    expect(bounded.criteria.length).toBeLessThan(200)
     expect(new TextEncoder().encode(JSON.stringify(bounded)).byteLength).toBeLessThanOrEqual(
-      64 * 1024,
+      AC_PROGRESS_LIMITS.maxSerializedBytes,
     )
     expect(bounded.criteria[0]?.displayId).toBe('AC-001')
   })

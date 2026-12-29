@@ -356,14 +356,18 @@ export function buildCanonicalAcResult(
   return { ok: true, value: parsed.data }
 }
 
-const PartialAcModelSchema = z.object({
-  criteria: z.array(z.unknown()).optional(),
-})
+const PartialAcModelSchema = z
+  .object({
+    criteria: z.array(z.unknown()).optional(),
+  })
+  .loose()
 
 /**
  * Extracts only structurally complete, reference-valid criteria from a partial
- * provider object. The first incomplete or invalid criterion ends the preview,
- * so a half-written criterion is never rendered.
+ * provider object. The model writes JSON in order, so while `criteria` is the
+ * last property its newest element is still being written and stays buffered.
+ * The first incomplete or invalid criterion ends the preview, so a half-written
+ * criterion is never rendered.
  */
 export function provisionalAcResultFromPartial(
   partial: unknown,
@@ -372,18 +376,28 @@ export function provisionalAcResultFromPartial(
 ): AcProvisionalDocument | null {
   const parsed = PartialAcModelSchema.safeParse(partial)
   if (!parsed.success) return null
+  const raw = parsed.data.criteria ?? []
+  const closed = Object.keys(parsed.data).at(-1) === 'criteria' ? raw.slice(0, -1) : raw
   const criteria: AcModelCriterion[] = []
-  for (const raw of parsed.data.criteria ?? []) {
-    const criterion = AcModelCriterionSchema.safeParse(raw)
+  for (const candidate of closed) {
+    const criterion = AcModelCriterionSchema.safeParse(candidate)
     if (!criterion.success) break
-    const check = buildCanonicalAcResult({ criteria: [criterion.data] }, context, generatedAt)
-    if (!check.ok) break
     criteria.push(criterion.data)
   }
   if (criteria.length === 0) return null
-  const built = buildCanonicalAcResult({ criteria }, context, generatedAt)
-  if (!built.ok) return null
-  return boundAcProvisional(built.value)
+  const all = buildCanonicalAcResult({ criteria }, context, generatedAt)
+  if (all.ok) return boundAcProvisional(all.value)
+  // A reference is invalid somewhere: keep the criteria that precede it.
+  const firstInvalid = criteria.findIndex(
+    (criterion) => !buildCanonicalAcResult({ criteria: [criterion] }, context, generatedAt).ok,
+  )
+  if (firstInvalid <= 0) return null
+  const valid = buildCanonicalAcResult(
+    { criteria: criteria.slice(0, firstInvalid) },
+    context,
+    generatedAt,
+  )
+  return valid.ok ? boundAcProvisional(valid.value) : null
 }
 
 /**

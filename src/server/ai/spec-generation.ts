@@ -88,31 +88,6 @@ export function specStaleError(message: string, fields: readonly string[]): AiOp
   })
 }
 
-/**
- * Coalesces provider partials into bounded progress writes. The first snapshot
- * is written immediately so the first valid section is visible as early as
- * possible; later snapshots are throttled to keep database writes bounded.
- */
-export function throttleProvisionalProgress(
-  write: (provisional: SpecProvisionalDocument) => Promise<void>,
-  minIntervalMs = 700,
-): (provisional: SpecProvisionalDocument) => Promise<void> {
-  let lastWriteAt = 0
-  let inFlight = false
-  return async (provisional) => {
-    const now = Date.now()
-    if (inFlight) return
-    if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
-    lastWriteAt = now
-    inFlight = true
-    try {
-      await write(provisional)
-    } finally {
-      inFlight = false
-    }
-  }
-}
-
 export interface SpecSourceExpectation {
   projectId: string
   expectedDiscoveryRevision: string
