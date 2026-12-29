@@ -1,6 +1,20 @@
-import { Check, ChevronDown, Copy, RotateCcw } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  CircleAlert,
+  CircleSlash,
+  Copy,
+  FilePenLine,
+  FileSearch,
+  ListChecks,
+  PanelsTopLeft,
+  RotateCcw,
+  Save,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { copyText } from '@/lib/clipboard'
+import type { ProjectAssistantExecutionStep } from '@/schemas/project-assistant'
 import { AssistantMarkdown } from './assistant-markdown'
 
 /**
@@ -14,10 +28,7 @@ import { AssistantMarkdown } from './assistant-markdown'
  */
 export type AiAnswerStatus = 'thinking' | 'streaming' | 'done' | 'stopped' | 'error'
 
-export interface AiAnswerStep {
-  label: string
-  state: 'pending' | 'active' | 'complete' | 'error'
-}
+export type AiAnswerStep = ProjectAssistantExecutionStep
 
 export interface AiAnswerProps {
   text: string
@@ -29,51 +40,75 @@ export interface AiAnswerProps {
   className?: string
 }
 
-function stepGlyph(state: AiAnswerStep['state']): ReactNode {
-  if (state === 'complete')
-    return <Check className="size-3 text-foreground-muted" aria-hidden="true" />
-  if (state === 'active') {
-    return (
-      <span
-        className="block size-1.5 rounded-full bg-accent motion-safe:animate-pulse"
-        aria-hidden="true"
-      />
-    )
-  }
-  if (state === 'error') {
-    return <span className="block size-1.5 rounded-full bg-danger" aria-hidden="true" />
-  }
-  return <span className="block size-1.5 rounded-full bg-border" aria-hidden="true" />
+const STEP_KIND_ICONS: Record<NonNullable<AiAnswerStep['kind']>, LucideIcon> = {
+  context: FileSearch,
+  plan: ListChecks,
+  write: FilePenLine,
+  design: PanelsTopLeft,
+  save: Save,
 }
 
+const STEP_TONES: Record<AiAnswerStep['state'], string> = {
+  pending: 'text-foreground-muted',
+  active: 'font-medium text-foreground',
+  complete: 'text-foreground-secondary',
+  error: 'text-danger-text',
+  cancelled: 'text-foreground-muted',
+}
+
+/** Outcomes are written out so they never depend on icon or color alone. */
+const STEP_OUTCOMES: Partial<Record<AiAnswerStep['state'], string>> = {
+  error: 'Failed',
+  cancelled: 'Stopped',
+}
+
+function stepIcon({ kind, state }: AiAnswerStep): LucideIcon {
+  if (state === 'error') return CircleAlert
+  if (state === 'cancelled') return CircleSlash
+  if (kind) return STEP_KIND_ICONS[kind]
+  return state === 'complete' ? Check : FileSearch
+}
+
+/**
+ * The list is open while there is something to follow or an interruption to
+ * understand, and settles into one line once everything completed. An explicit
+ * choice by the user always wins.
+ */
 function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
-  const active =
-    steps.find((step) => step.state === 'active') ??
-    steps.find((step) => step.state === 'error') ??
-    steps[steps.length - 1]
-  if (!active) return null
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const open = choice ?? steps.some((step) => step.state !== 'complete')
   return (
-    <details className="group" data-testid="ai-answer-steps">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] leading-[18px] font-medium text-foreground-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+    <details open={open} data-testid="ai-answer-steps">
+      <summary
+        onClick={(event) => {
+          event.preventDefault()
+          setChoice(!open)
+        }}
+        className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[4px] text-[12px] leading-[18px] font-medium text-foreground-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
+      >
+        <span>Steps</span>
         <ChevronDown
-          className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className={`size-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
-        <span>{active.state === 'active' ? active.label : 'Execution steps'}</span>
       </summary>
-      <ol className="mt-1.5 space-y-1 pl-0.5">
-        {steps.map((step) => (
-          <li
-            key={step.label}
-            className="flex items-center gap-2 text-[12px] leading-[18px] text-foreground-secondary"
-            data-step-state={step.state}
-          >
-            <span className="flex size-3.5 items-center justify-center">
-              {stepGlyph(step.state)}
-            </span>
-            <span>{step.label}</span>
-          </li>
-        ))}
+      <ol className="mt-1 space-y-1">
+        {steps.map((step) => {
+          const Icon = stepIcon(step)
+          const outcome = STEP_OUTCOMES[step.state]
+          return (
+            <li
+              key={step.id ?? step.label}
+              className={`flex items-center gap-2 text-[12px] leading-[18px] ${STEP_TONES[step.state]}`}
+              data-step-state={step.state}
+              aria-current={step.state === 'active' ? 'step' : undefined}
+            >
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0">{step.label}</span>
+              {outcome ? <span className="shrink-0">{outcome}</span> : null}
+            </li>
+          )
+        })}
       </ol>
     </details>
   )
@@ -133,13 +168,6 @@ export function AiAnswer({
         <div data-testid="ai-answer-text">
           <AssistantMarkdown content={text} />
         </div>
-      ) : null}
-      {status === 'streaming' ? (
-        <span
-          className="block h-[2px] w-8 rounded-full bg-foreground-muted/60 motion-safe:animate-pulse"
-          aria-hidden="true"
-          data-testid="ai-answer-cursor"
-        />
       ) : null}
       {hasActions && !busy ? (
         <div className="flex items-center gap-1 pt-0.5 text-[12px] leading-[18px] text-foreground-muted">

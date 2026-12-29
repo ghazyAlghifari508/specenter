@@ -5,8 +5,12 @@ import { Fragment, type ReactNode } from 'react'
  * ordered and unordered lists, headings, **bold**, *italic* and `code` without
  * injecting HTML. Mirrors the inline token handling used by the help article
  * renderer while keeping chat-specific spacing and list structure.
+ *
+ * As in CommonMark, underscores only mark emphasis at word boundaries, so
+ * identifiers such as `snake_case_name` keep every underscore.
  */
-const INLINE_PATTERN = /(`[^`]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_)/g
+const INLINE_PATTERN =
+  /(`[^`]+`|\*\*[^*\n]+\*\*|(?<![\p{L}\p{N}_])__[^_\n]+__(?![\p{L}\p{N}_])|\*[^*\n]+\*|(?<![\p{L}\p{N}_])_[^_\n]+_(?![\p{L}\p{N}_]))/gu
 
 type MarkdownBlock =
   | { type: 'paragraph'; lines: string[] }

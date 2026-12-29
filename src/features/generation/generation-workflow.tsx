@@ -156,6 +156,51 @@ export function useGenerationWorkflow(projectId: string): GenerationWorkflowValu
   }
 }
 
+/**
+ * The target the user can currently stop, preferring the open artifact. The
+ * selector returns a primitive, so streamed progress never re-renders its
+ * consumer. Saving is excluded: a save cannot be interrupted halfway.
+ */
+export function useStoppableGenerationTarget(
+  projectId: string,
+  preferredTarget: GenerationTarget,
+): GenerationTarget | null {
+  const read = () => {
+    const operations = getGenerationOperations(projectId)
+    const targets: GenerationTarget[] = [preferredTarget, 'prd', 'ac', 'design', 'tasks']
+    return (
+      targets.find((target) => {
+        const status = operations[target]?.status
+        return status === 'preparing' || status === 'generating'
+      }) ?? null
+    )
+  }
+  return useSyncExternalStore(
+    (listener) => subscribeGenerationProject(projectId, listener),
+    read,
+    read,
+  )
+}
+
+/** Retry label for one operation, or null while that operation cannot be retried. */
+export function useGenerationRetryLabel(
+  projectId: string,
+  target: GenerationTarget | undefined,
+  operationId: string | undefined,
+): string | null {
+  const read = () => {
+    const operation = target ? getGenerationOperations(projectId)[target] : undefined
+    if (!operation || operation.operationId !== operationId) return null
+    if (operation.status !== 'failed' && operation.status !== 'cancelled') return null
+    return operation.failureKind === 'save-failed' ? 'Retry saving' : 'Retry'
+  }
+  return useSyncExternalStore(
+    (listener) => subscribeGenerationProject(projectId, listener),
+    read,
+    read,
+  )
+}
+
 export function artifactIsOpenable(
   target: GenerationTarget,
   committed: boolean,

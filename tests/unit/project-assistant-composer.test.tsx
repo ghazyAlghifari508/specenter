@@ -433,6 +433,53 @@ describe('assistant composer auto-growth', () => {
     expect(handlers.onDraftChange).toHaveBeenCalledTimes(1)
   })
 
+  describe('while an artifact is generating', () => {
+    const stopButtons = () =>
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label="Stop generating"]')
+    const sendButton = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')
+    const pressEnter = () =>
+      act(async () => {
+        textarea().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+
+    it('stops the artifact generation from the composer', async () => {
+      const onStopArtifact = vi.fn()
+      await render({ generatingArtifact: 'prd', onStopArtifact })
+      expect(stopButtons()).toHaveLength(1)
+      expect(sendButton()).toBeNull()
+      await act(async () => stopButtons()[0]?.click())
+      expect(onStopArtifact).toHaveBeenCalledWith('prd')
+      expect(handlers.onStop).not.toHaveBeenCalled()
+    })
+
+    it('never cancels by accident and still sends a written question', async () => {
+      const onStopArtifact = vi.fn()
+      await render({ generatingArtifact: 'design', onStopArtifact })
+      await pressEnter()
+      expect(onStopArtifact).not.toHaveBeenCalled()
+
+      await render({ generatingArtifact: 'design', onStopArtifact, draft: 'Explain the scope' })
+      expect(stopButtons()).toHaveLength(1)
+      expect(sendButton()?.disabled).toBe(false)
+      await pressEnter()
+      expect(handlers.onSubmit).toHaveBeenCalledWith('Explain the scope', {
+        target: 'prd',
+        context: null,
+      })
+      expect(onStopArtifact).not.toHaveBeenCalled()
+    })
+
+    it('shows one Stop for the assistant reply when both are running', async () => {
+      const onStopArtifact = vi.fn()
+      await render({ generatingArtifact: 'prd', onStopArtifact, isGenerating: true })
+      expect(stopButtons()).toHaveLength(1)
+      await act(async () => stopButtons()[0]?.click())
+      expect(handlers.onStop).toHaveBeenCalledTimes(1)
+      expect(onStopArtifact).not.toHaveBeenCalled()
+    })
+  })
+
   it('keeps the selected context chip metadata when submitting a filled draft', async () => {
     const selectedContext = {
       target: 'tasks' as const,

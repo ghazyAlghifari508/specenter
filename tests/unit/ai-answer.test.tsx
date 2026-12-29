@@ -62,9 +62,79 @@ describe('AiAnswer', () => {
     expect(container.querySelector('[data-step-state="active"]')?.textContent).toContain(
       'Writing specification',
     )
-    expect(container.querySelector('[data-testid="ai-answer-cursor"]')).not.toBeNull()
+    // The received text is the streaming feedback: nothing decorative trails it.
+    const answer = container.querySelector('[data-ai-answer-status]')
+    expect(answer?.lastElementChild?.getAttribute('data-testid')).toBe('ai-answer-text')
     // Copy and regenerate are not offered while the response is still active.
     expect(container.querySelector('button')).toBeNull()
+  })
+
+  it('keeps legitimate underscores from the response', () => {
+    render({ text: 'Set `API_KEY_` and call snake_case_', status: 'streaming' })
+    expect(container.querySelector('[data-testid="ai-answer-text"]')?.textContent).toBe(
+      'Set API_KEY_ and call snake_case_',
+    )
+  })
+
+  const steps = [
+    { id: 'context', kind: 'context', label: 'Reading project scope', state: 'complete' },
+    { id: 'write', kind: 'write', label: 'Writing specification', state: 'active' },
+  ] as const
+
+  it('identifies every step with a meaningful icon and updates it in place', () => {
+    render({ text: '', status: 'thinking', steps })
+    const items = Array.from(container.querySelectorAll('[data-testid="ai-answer-steps"] li'))
+    expect(items).toHaveLength(2)
+    expect(items.every((item) => item.querySelector('svg'))).toBe(true)
+    const writing = items[1]
+
+    render({
+      text: '',
+      status: 'streaming',
+      steps: [
+        { ...steps[0] },
+        { ...steps[1], label: 'Generating screen 2 of 4' },
+        { id: 'save', kind: 'save', label: 'Saving specification', state: 'active' },
+      ],
+    })
+    const updated = container.querySelectorAll('[data-testid="ai-answer-steps"] li')
+    expect(updated).toHaveLength(3)
+    // A label change must not remount the row.
+    expect(updated[1]).toBe(writing)
+  })
+
+  it('opens while work is running, settles when it completes and respects the user', () => {
+    const details = () => container.querySelector<HTMLDetailsElement>('details')
+    render({ text: '', status: 'streaming', steps })
+    expect(details()?.open).toBe(true)
+
+    const settled = steps.map((step) => ({ ...step, state: 'complete' as const }))
+    render({ text: 'Ready.', status: 'done', steps: settled })
+    expect(details()?.open).toBe(false)
+    expect(container.querySelector('[data-step-state="active"]')).toBeNull()
+
+    act(() => container.querySelector('summary')?.click())
+    expect(details()?.open).toBe(true)
+    render({ text: 'Ready.', status: 'done', steps: [...settled] })
+    expect(details()?.open).toBe(true)
+  })
+
+  it('distinguishes a stopped step from a failed one in words, not only in color', () => {
+    render({
+      text: 'Generation stopped.',
+      status: 'stopped',
+      steps: [steps[0], { ...steps[1], state: 'cancelled' }],
+    })
+    expect(container.querySelector('[data-step-state="cancelled"]')?.textContent).toMatch(
+      /stopped/i,
+    )
+    render({
+      text: 'Provider unavailable.',
+      status: 'error',
+      steps: [steps[0], { ...steps[1], state: 'error' }],
+    })
+    expect(container.querySelector('[data-step-state="error"]')?.textContent).toMatch(/failed/i)
+    expect(container.querySelector('[aria-busy]')).toBeNull()
   })
 
   it('copies the completed response and offers contextual regenerate', async () => {

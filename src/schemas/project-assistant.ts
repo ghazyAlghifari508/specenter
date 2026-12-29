@@ -66,6 +66,7 @@ export const ProjectAssistantGenerationStatusSchema = z.enum([
   'streaming',
   'complete',
   'error',
+  'cancelled',
 ])
 export type ProjectAssistantGenerationStatus = z.infer<
   typeof ProjectAssistantGenerationStatusSchema
@@ -80,11 +81,15 @@ const ProjectAssistantGenerationBaseShape = {
 /**
  * One observable execution step persisted with the evolving generation
  * response. Steps mirror real operation state (request, provider execution,
- * canonical save); they are never simulated reasoning.
+ * canonical save); they are never simulated reasoning. `id` stays stable while
+ * the label changes, and `kind` names the activity. Both are optional because
+ * earlier conversations were persisted without them.
  */
 export const ProjectAssistantExecutionStepSchema = z.object({
+  id: z.string().trim().min(1).max(40).optional(),
+  kind: z.enum(['context', 'plan', 'write', 'design', 'save']).optional(),
   label: z.string().trim().min(1).max(120),
-  state: z.enum(['pending', 'active', 'complete', 'error']),
+  state: z.enum(['pending', 'active', 'complete', 'error', 'cancelled']),
 })
 export type ProjectAssistantExecutionStep = z.infer<typeof ProjectAssistantExecutionStepSchema>
 

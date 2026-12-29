@@ -3,6 +3,8 @@ import type {
   ProjectAssistantArtifactTarget,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
+import { cancelGeneration } from '@/features/generation/generation-manager'
+import { useStoppableGenerationTarget } from '@/features/generation/generation-workflow'
 import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { getProjectAssistantProposalViews } from '@/features/project-assistant/domain/proposals'
 import {
@@ -37,6 +39,8 @@ export function ProjectAssistantWorkspacePanel({
     () => (assistant.project ? getProjectAssistantProposalViews(assistant.project) : {}),
     [assistant.project],
   )
+  const projectId = assistant.project?.id
+  const generatingArtifact = useStoppableGenerationTarget(projectId ?? '', artifactTarget)
   const matchingContext = selectedContext?.target === assistant.target ? selectedContext : null
   const matchingContextLabel = matchingContext ? contextLabel : null
   const shortcuts = useMemo(
@@ -75,10 +79,14 @@ export function ProjectAssistantWorkspacePanel({
       availableTargets={assistant.availableTargets}
       draft={assistant.draft}
       isGenerating={assistant.isGenerating}
+      generatingArtifact={generatingArtifact}
+      onStopArtifact={(target) => {
+        if (projectId) cancelGeneration(projectId, target)
+      }}
       error={assistant.error}
       proposalViews={proposalViews}
       selectedContext={matchingContext}
-      projectId={assistant.project?.id}
+      projectId={projectId}
       projectName={assistant.project?.name ?? ''}
       onOpenArtifact={handleOpenArtifact}
       contextLabel={matchingContextLabel}

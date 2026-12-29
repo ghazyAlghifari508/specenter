@@ -43,6 +43,7 @@ import {
 import type {
   ProjectAssistantArtifactTarget,
   ProjectAssistantConversation,
+  ProjectAssistantGenerationStatus,
   ProjectAssistantMessage,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
@@ -58,7 +59,8 @@ import {
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
-import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
+import { retryGeneration } from '@/features/generation/generation-manager'
+import { useGenerationRetryLabel } from '@/features/generation/generation-workflow'
 import { AiAnswer, type AiAnswerStatus } from './ai-answer'
 import { GeneratedArtifactCard } from './generated-artifact-card'
 import {
@@ -146,6 +148,9 @@ export interface ProjectAssistantPanelProps {
   availableTargets: Record<ProjectAssistantArtifactTarget, boolean>
   draft: string
   isGenerating: boolean
+  /** Artifact whose generation can be stopped from the composer. */
+  generatingArtifact?: ProjectAssistantArtifactTarget | null
+  onStopArtifact?: (target: ProjectAssistantArtifactTarget) => void
   error: ProjectAssistantFailure | null
   proposalViews: Record<string, ProjectAssistantProposalView>
   selectedContext: SelectedProjectAssistantContext | null
@@ -185,6 +190,8 @@ export function ProjectAssistantPanel({
   availableTargets,
   draft,
   isGenerating,
+  generatingArtifact = null,
+  onStopArtifact,
   error,
   proposalViews,
   selectedContext,
@@ -218,6 +225,12 @@ export function ProjectAssistantPanel({
   const contextKey = selectedContext ? contextChipLabel(selectedContext, contextLabel) : null
   const previousContextRef = useRef<SelectedProjectAssistantContext | null>(null)
   const showShortcuts = shortcuts.length > 0 && draft.trim().length === 0 && !isGenerating
+
+  // One Stop control serves both kinds of work; the reply the user is waiting
+  // for in this conversation takes precedence over the artifact.
+  const stoppableArtifact = !isGenerating && onStopArtifact ? generatingArtifact : null
+  const canStop = isGenerating || stoppableArtifact !== null
+  const canCompose = !canStop || (stoppableArtifact !== null && draft.trim().length > 0)
 
   const sortedConversations = useMemo(
     () => sortConversationsByActivity(conversations),
@@ -355,12 +368,7 @@ export function ProjectAssistantPanel({
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
         <DropdownMenu>
           <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-[5px] text-left text-[15px] leading-[22px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent">
-            <span
-              className="truncate"
-              title="Local assistant: replies are generated deterministically in your browser; no external AI provider is called."
-            >
-              AI assistant
-            </span>
+            <span className="truncate">AI assistant</span>
             {conversations.length > 1 ? (
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
             ) : null}
@@ -462,10 +470,6 @@ export function ProjectAssistantPanel({
               </h3>
               <p className="mx-auto mt-1.5 max-w-[240px] text-[13px] leading-[20px] text-foreground-secondary">
                 {emptyStateDescription(target)}
-              </p>
-              <p className="mx-auto mt-3 max-w-[240px] text-[12px] leading-[18px] text-foreground-muted">
-                Local assistant preview: replies and proposals are generated deterministically in
-                your browser. No external AI model is called.
               </p>
             </div>
           </div>
@@ -632,16 +636,25 @@ export function ProjectAssistantPanel({
           />
           <div className="mt-2 flex min-h-8 items-center gap-2">
             <div className="min-w-0 flex-1" aria-hidden="true" />
-            {isGenerating ? (
+            {canStop ? (
               <button
                 type="button"
                 aria-label="Stop generating"
-                onClick={onStop}
+                title={
+                  stoppableArtifact
+                    ? `Stop generating ${ARTIFACT_DISPLAY_LABELS[stoppableArtifact].label}`
+                    : 'Stop response'
+                }
+                onClick={() => {
+                  if (stoppableArtifact) onStopArtifact?.(stoppableArtifact)
+                  else onStop()
+                }}
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-foreground text-background hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <Square className="size-3 fill-current" aria-hidden="true" />
               </button>
-            ) : (
+            ) : null}
+            {canCompose ? (
               <button
                 type="submit"
                 aria-label="Send message"
@@ -650,7 +663,7 @@ export function ProjectAssistantPanel({
               >
                 <ArrowUp className="size-4" aria-hidden="true" />
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       </form>
@@ -753,6 +766,7 @@ function AssistantMessage({
 
   const generationStatus =
     generation?.kind === 'completion' ? (generation.status ?? 'complete') : null
+  const answerStatus = mapGenerationAnswerStatus(generationStatus)
   const isActiveGeneration = generationStatus === 'thinking' || generationStatus === 'streaming'
   const isGenerationResponse =
     (generation?.kind === 'completion' || generation?.kind === 'preparation') &&
@@ -778,19 +792,11 @@ function AssistantMessage({
         <span>Specenter</span>
       </div>
       {isGenerationResponse && projectId ? (
-        <GenerationAnswer message={message} status={generationStatus} projectId={projectId} />
+        <GenerationAnswer message={message} status={answerStatus} projectId={projectId} />
       ) : (
         <AiAnswer
           text={message.content}
-          status={
-            isActiveGeneration
-              ? generationStatus === 'thinking'
-                ? 'thinking'
-                : 'streaming'
-              : generationStatus === 'error'
-                ? 'error'
-                : 'done'
-          }
+          status={answerStatus}
           {...(generation?.kind === 'completion' && generation.steps
             ? { steps: generation.steps }
             : {})}
@@ -874,12 +880,11 @@ function AssistantMessage({
 }
 
 function mapGenerationAnswerStatus(
-  status: 'thinking' | 'streaming' | 'complete' | 'error' | null,
+  status: ProjectAssistantGenerationStatus | null,
 ): AiAnswerStatus {
-  if (status === 'thinking') return 'thinking'
-  if (status === 'streaming') return 'streaming'
-  if (status === 'error') return 'error'
-  return 'done'
+  if (status === 'complete' || status === null) return 'done'
+  if (status === 'cancelled') return 'stopped'
+  return status
 }
 
 /**
@@ -893,28 +898,23 @@ function GenerationAnswer({
   projectId,
 }: {
   message: ProjectAssistantMessage
-  status: 'thinking' | 'streaming' | 'complete' | 'error' | null
+  status: AiAnswerStatus
   projectId: string
 }) {
-  const workflow = useGenerationWorkflow(projectId)
   const target = message.generation?.target
-  const operationId = message.generation?.operationId
-  const operation = target ? workflow.operationFor(target) : undefined
-  const retryable =
-    Boolean(target) &&
-    Boolean(operation) &&
-    operation?.operationId === operationId &&
-    (operation?.status === 'failed' || operation?.status === 'cancelled')
-  const regenerateLabel = operation?.failureKind === 'save-failed' ? 'Retry saving' : 'Retry'
+  const retryLabel = useGenerationRetryLabel(projectId, target, message.generation?.operationId)
   return (
     <AiAnswer
       text={message.content}
-      status={mapGenerationAnswerStatus(status)}
+      status={status}
       {...(message.generation?.kind === 'completion' && message.generation.steps
         ? { steps: message.generation.steps }
         : {})}
-      {...(retryable && target
-        ? { onRegenerate: () => void workflow.retry(target), regenerateLabel }
+      {...(retryLabel && target
+        ? {
+            onRegenerate: () => void retryGeneration(projectId, target),
+            regenerateLabel: retryLabel,
+          }
         : {})}
     />
   )
