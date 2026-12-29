@@ -114,6 +114,11 @@ load tasks or version history.
   acceptance, which compares every captured revision and rejects a stale plan.
 - Trusted prompt: `BUILD_GENERATION_SYSTEM_PROMPT`; project material is
   serialized inside `<project_data>` and `<feature_data>` as untrusted data.
+  Every request holds the Spec sections about the whole project; sections about one
+  feature or its area are sent only with that feature (`specSections`). Design
+  contributes the name and purpose of the feature's screens.
+- Prompt material is bounded. Whatever does not fit is counted per kind and logged as
+  `Build prompt material shortened`, without its content (`takeForPrompt`).
 
 ### Hierarchy and generation units
 
@@ -150,7 +155,8 @@ a retry cannot create a second copy of a task.
 - Status, selection, view and viewport changes on an unsaved plan are kept in
   `sessionStorage` (`specenter:build-draft-changes:*`). They are written through the
   ordinary progress and layout mutations right after acceptance, before the saved
-  plan is shown.
+  plan is shown. The view a draft is shown in is recorded even without a change,
+  because a new artifact starts in Phases and would replace the open canvas.
 - `ArtifactRouteGuard` looks up a generation once before it leaves an address whose
   artifact is not committed, so a reload keeps the Build address.
 
