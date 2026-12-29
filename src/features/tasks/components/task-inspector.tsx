@@ -24,7 +24,8 @@ export interface RequirementReference {
 }
 
 export interface TaskInspectorProps {
-  onEditWithAI: (taskId: string) => void
+  /** Absent while the plan is not saved yet, so there is nothing to revise. */
+  onEditWithAI?: (taskId: string) => void
   onNavigateRequirement: (reference: RequirementReference) => void
   onClose: () => void
   hierarchyNodes?: readonly FeatureHierarchyNode[]
@@ -157,9 +158,11 @@ export function TaskInspector({
                 {task.reviewState.reasons.join('; ') || 'Source requirements changed.'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <button type="button" className="underline" onClick={() => onEditWithAI(task.id)}>
-                  Ask AI
-                </button>
+                {onEditWithAI ? (
+                  <button type="button" className="underline" onClick={() => onEditWithAI(task.id)}>
+                    Ask AI
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="underline"
@@ -380,12 +383,14 @@ export function TaskInspector({
         </div>
       </Tabs>
 
-      <footer className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
-        <Button size="sm" className="gap-1.5" onClick={() => onEditWithAI(task.id)}>
-          <MessageSquareText className="size-3.5" aria-hidden="true" />
-          Revise with AI
-        </Button>
-      </footer>
+      {onEditWithAI ? (
+        <footer className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
+          <Button size="sm" className="gap-1.5" onClick={() => onEditWithAI(task.id)}>
+            <MessageSquareText className="size-3.5" aria-hidden="true" />
+            Revise with AI
+          </Button>
+        </footer>
+      ) : null}
     </aside>
   )
 }

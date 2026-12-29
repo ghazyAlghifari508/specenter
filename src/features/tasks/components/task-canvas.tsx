@@ -40,7 +40,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useTheme } from '@/lib/theme'
-import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
+import {
+  computeHierarchyLayoutPositions,
+  MAX_CONTAINER_PREVIEW_TASKS,
+} from '@/features/feature-canvas/layout/elk-layout'
+import { createFlowReconciler } from '../canvas/flow-reconciliation'
 import {
   buildTaskHierarchyEdges,
   buildTaskHierarchyGraph,
@@ -48,6 +52,7 @@ import {
   filterVisibleTaskHierarchyGraph,
   resolveTaskDirectOwner,
 } from '../canvas/task-hierarchy-graph'
+import { resolveBuildScope } from '../domain/generation/provisional-plan'
 import { getActivePhaseId, getTaskPhases, getTasksByPhase } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TasksContainerNode } from './tasks-container-node'
@@ -63,7 +68,11 @@ export interface TaskCanvasProps {
   /** Confirmed Feature Canvas hierarchy; defaults to an empty hierarchy
    * (tasks still render under derived Foundation/recovery branches). */
   hierarchyNodes?: readonly FeatureHierarchyNode[]
+  /** Plans the tasks of one capability again after its generation failed. */
+  onRetryFeature?: (featureId: string) => void
 }
+
+const NO_HIERARCHY: readonly FeatureHierarchyNode[] = []
 
 export function TaskCanvas(props: TaskCanvasProps) {
   return (
@@ -86,9 +95,10 @@ function getPriorityShortLabel(priority: FeaturePriority | null): string | null 
   }
 }
 
-function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
+function TaskCanvasInner({ hierarchyNodes = NO_HIERARCHY, onRetryFeature }: TaskCanvasProps) {
   const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
+  const draft = useTaskWorkspaceStore((state) => state.draft)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setViewport = useTaskWorkspaceStore((state) => state.setViewport)
   const phaseId = useTaskWorkspaceStore((state) => state.phaseId)
@@ -98,6 +108,8 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const [viewAllContainerId, setViewAllContainerId] = useState<string | null>(null)
   const [selectedSubfeatureId, setSelectedSubfeatureId] = useState<string | null>(null)
   const [viewAllBehaviorsFeatureId, setViewAllBehaviorsFeatureId] = useState<string | null>(null)
+  const [reconcileNodes] = useState(() => createFlowReconciler<Node>())
+  const [reconcileEdges] = useState(() => createFlowReconciler<Edge>())
   const reactFlow = useReactFlow()
   const surfaceRef = useRef<HTMLDivElement>(null)
 
@@ -118,19 +130,37 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     setSelectedSubfeatureId(subfeatureId)
   }, [])
 
-  const phases = useMemo(() => (workspace ? getTaskPhases(workspace) : []), [workspace])
+  // Viewport and selection live on the same workspace object but never change
+  // the graph, so only the plan itself may invalidate it.
+  const tasks = workspace?.tasks
+  const storedPhases = workspace?.phases
+  const phases = useMemo(
+    () => (tasks ? getTaskPhases({ tasks, phases: storedPhases }) : []),
+    [tasks, storedPhases],
+  )
   const activePhaseId = getActivePhaseId(phases, phaseId)
   const scopedTasks = useMemo(
-    () => (workspace ? getTasksByPhase(workspace.tasks, phases, activePhaseId) : []),
-    [workspace, phases, activePhaseId],
+    () => (tasks ? getTasksByPhase(tasks, phases, activePhaseId) : []),
+    [tasks, phases, activePhaseId],
   )
+  const draftUnits = draft?.units
+  const draftActive = draft?.active ?? false
+  const scopedUnits = useMemo(() => {
+    if (!draftUnits || !activePhaseId) return draftUnits
+    const inPhase = new Set(
+      resolveBuildScope(hierarchyNodes)
+        .features.filter((feature) => feature.phaseId === activePhaseId)
+        .map((feature) => feature.id),
+    )
+    return draftUnits.filter((unit) => inPhase.has(unit.featureId))
+  }, [draftUnits, activePhaseId, hierarchyNodes])
 
   // R38.38 §5–§6: the Canvas consumes the same phase scope as List/Kanban.
   // The graph is built from the scoped tasks, then canonical branches
   // without matching tasks are pruned. All phases keeps the full graph.
   const graph = useMemo(
-    () => buildTaskHierarchyGraph(hierarchyNodes, scopedTasks),
-    [hierarchyNodes, scopedTasks],
+    () => buildTaskHierarchyGraph(hierarchyNodes, scopedTasks, scopedUnits),
+    [hierarchyNodes, scopedTasks, scopedUnits],
   )
   const phaseGraph = useMemo(
     () => (activePhaseId ? filterTaskHierarchyGraphToPopulatedBranches(graph) : graph),
@@ -158,25 +188,35 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     [hierarchyNodes],
   )
 
-  const { flowNodes, flowEdges } = useMemo(() => {
-    if (!workspace) {
-      return { flowNodes: [] as Node[], flowEdges: [] as Edge[] }
-    }
-
-    const counts = computeHierarchyCounts([...hierarchyNodes])
-    const collapsedSet = new Set(collapsedIds)
-    const selectedSet = new Set(selectedNodeIds)
+  const { visibleGraph, visibleLayoutIds, positions, flowEdges } = useMemo(() => {
     // Unified collapse projection (R38.36.5 §9): containers and derived
     // branches disappear with their collapsed ancestor; canonical nodes
     // come from the shared hierarchy projection above.
     const visibleGraph = filterVisibleTaskHierarchyGraph(phaseGraph, collapsedIds)
-    const visibleContainers = visibleGraph.containers
     const positions = computeHierarchyLayoutPositions(
       visibleGraph.layoutNodes,
       visibleGraph.dimensions,
     )
-    const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
     const visibleLayoutIds = new Set(visibleGraph.layoutNodes.map((node) => node.id))
+    const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
+    const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
+    const edges: Edge[] = buildTaskHierarchyEdges(visibleGraph, visibleLayoutIds).map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: 'default' as const,
+      selectable: false,
+      focusable: false,
+      style: edge.edgeKind === 'hierarchy' ? edgeStyle : dashedEdgeStyle,
+    }))
+    return { visibleGraph, visibleLayoutIds, positions, flowEdges: reconcileEdges(edges) }
+  }, [phaseGraph, collapsedIds, reconcileEdges])
+
+  const flowNodes = useMemo(() => {
+    const counts = computeHierarchyCounts([...hierarchyNodes])
+    const collapsedSet = new Set(collapsedIds)
+    const selectedSet = new Set(selectedNodeIds)
+    const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
 
     const hierarchyFlowNodes: Node[] = projection.visibleNodes
       .filter(
@@ -329,7 +369,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
       }
     })
 
-    const containerFlowNodes: Node[] = visibleContainers.map((container) => {
+    const containerFlowNodes: Node[] = visibleGraph.containers.map((container) => {
       const dimension = graph.dimensions[container.id]!
       return {
         id: container.id,
@@ -345,38 +385,30 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
           doneCount: container.doneCount,
           totalCount: container.totalCount,
           previewTasks: container.previewTasks,
-          hasMore: container.totalCount > container.previewTasks.length,
+          hasMore: container.totalCount > MAX_CONTAINER_PREVIEW_TASKS,
           isSelected: selectedSet.has(container.id),
+          state: container.state,
+          onRetry:
+            !draftActive && (container.state === 'failed' || container.state === 'cancelled')
+              ? onRetryFeature
+              : undefined,
           onOpenTask: handleOpenTask,
           onViewAll: setViewAllContainerId,
         },
       }
     })
 
-    const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
-    const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
-    const flowEdges: Edge[] = buildTaskHierarchyEdges(visibleGraph, visibleLayoutIds).map(
-      (edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        type: 'default' as const,
-        selectable: false,
-        focusable: false,
-        style: edge.edgeKind === 'hierarchy' ? edgeStyle : dashedEdgeStyle,
-      }),
-    )
-
-    return {
-      flowNodes: [...hierarchyFlowNodes, ...derivedFlowNodes, ...containerFlowNodes] as Node[],
-      flowEdges,
-    }
+    return reconcileNodes([...hierarchyFlowNodes, ...derivedFlowNodes, ...containerFlowNodes])
   }, [
-    workspace,
     hierarchyNodes,
     projection,
     graph,
-    phaseGraph,
+    visibleGraph,
+    visibleLayoutIds,
+    positions,
+    draftActive,
+    onRetryFeature,
+    reconcileNodes,
     activePhaseId,
     collapsedIds,
     selectedNodeIds,

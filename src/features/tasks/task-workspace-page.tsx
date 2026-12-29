@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { GenerationStateScreen } from '@/components/brand'
 import {
@@ -7,10 +7,22 @@ import {
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
 import {
-  GenerationOperation,
+  useGenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
-import { BuildGenerationView } from '@/features/generation/components/generation-progress'
+import {
+  getBuildDraftChanges,
+  isActiveGenerationStatus,
+  recoverGenerationOperations,
+  retryBuildFeature,
+  saveBuildDraftChanges,
+  type GenerationTargetOperation,
+} from '@/features/generation/generation-manager'
+import {
+  DraftInterruptionNotice,
+  GenerationAnnouncement,
+  GenerationFailurePanel,
+} from '@/features/generation/components/generation-progress'
 import { AlertTriangle, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
@@ -33,6 +45,12 @@ import {
   useSaveBuildLayoutMutation,
 } from '@/features/projects/hooks/use-projects'
 import { writeDeferredBuildState, extractDeferredBuildState } from '@/services/project-artifacts'
+import {
+  applyBuildDraftChanges,
+  EMPTY_BUILD_DRAFT_CHANGES,
+  recordBuildDraftChanges,
+} from './domain/generation/draft-workspace'
+import { unfinishedBuildUnits } from './domain/generation/provisional-plan'
 import { detectBuildPersistenceActions } from './domain/build-persistence'
 import { shouldDeferExternalWorkspaceSync } from './domain/workspace-sync'
 import {
@@ -60,6 +78,19 @@ import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
 
+/** Whether the one branch that failed already explains it and offers the retry. */
+function branchExplainsFailure(operation: GenerationTargetOperation, view: TaskViewId): boolean {
+  if (view !== 'canvas' || operation.status !== 'failed') return false
+  if (operation.failureKind !== 'generation' && operation.failureKind !== 'interrupted') {
+    return false
+  }
+  const provisional = operation.progress?.tasks?.provisional
+  const unfinished = provisional ? unfinishedBuildUnits(provisional) : []
+  return (
+    unfinished.length === 1 && unfinished[0]!.status === 'failed' && provisional!.units.length > 1
+  )
+}
+
 export interface TaskWorkspacePageProps {
   projectId: string
   initialView?: TaskViewId
@@ -81,6 +112,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const projectQuery = useProjectQuery(ownerId, projectId, undefined, { liveProgress: true })
   const project = projectQuery.data
   const generation = useGenerationWorkflow(projectId)
+  const operation = useGenerationOperation(projectId, 'tasks')
   const savePlanMutation = useMutateBuildPlanMutation(ownerId)
   const saveProgressMutation = useMutateBuildProgressMutation(ownerId)
   const saveLayoutMutation = useSaveBuildLayoutMutation(ownerId)
@@ -88,6 +120,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const restoreVersionMutation = useRestoreBuildVersionMutation(ownerId)
 
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
+  const draft = useTaskWorkspaceStore((state) => state.draft)
+  const showDraft = useTaskWorkspaceStore((state) => state.showDraft)
   const storeProjectId = useTaskWorkspaceStore((state) => state.projectId)
   const saveStatus = useTaskWorkspaceStore((state) => state.saveStatus)
   const saveError = useTaskWorkspaceStore((state) => state.saveError)
@@ -156,13 +190,42 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const persistingRef = useRef(false)
   const [retryToken, setRetryToken] = useState(0)
 
+  // Generation, interruption and the saved plan are states of one workspace, so
+  // its canvas, viewport and selection carry through all of them.
+  const draftOperation =
+    project && !resolveArtifactAvailability(project).tasks ? operation : undefined
+  const draftDocument = draftOperation?.progress?.tasks?.provisional
+  const draftActive = Boolean(draftOperation && isActiveGenerationStatus(draftOperation.status))
+  const isDraft = draftOperation !== undefined
+  useEffect(() => {
+    if (project) void recoverGenerationOperations(project)
+  }, [project])
+  useEffect(() => {
+    if (!isDraft) return
+    showDraft({
+      projectId,
+      document: draftDocument,
+      changes: getBuildDraftChanges(projectId) ?? EMPTY_BUILD_DRAFT_CHANGES,
+      active: draftActive,
+    })
+  }, [isDraft, draftDocument, draftActive, projectId, showDraft])
+  const retryFeature = useCallback(
+    (featureId: string) => void retryBuildFeature(projectId, featureId),
+    [projectId],
+  )
+
   const deferExternalSync = shouldDeferExternalWorkspaceSync({
     sameProject: storeProjectId === projectId,
     hasLocalWorkspace: workspace !== null,
     saveStatus,
   })
   useEffect(() => {
-    if (!project) {
+    if (!project || isDraft) {
+      return
+    }
+    if (draft && !project.taskWorkspaceState) {
+      // The draft was dismissed and nothing was saved.
+      reset()
       return
     }
     const key = `${projectId}:${project.taskWorkspaceState?.source.generationOperationId ?? project.taskGenerationResult?.operationId ?? 'none'}:${project.taskWorkspaceState?.updatedAt ?? ''}`
@@ -172,14 +235,21 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     // A background progress refresh must never clobber unsaved local Build
     // edits. While a save is in flight or pending, defer applying the newer
     // server snapshot until the pending mutation settles.
-    if (deferExternalSync) {
+    if (deferExternalSync && !draft) {
       return
     }
     if (storeProjectId !== projectId) {
       reset()
     }
     if (project.taskWorkspaceState) {
-      initialize(projectId, project.taskWorkspaceState)
+      const accepted = project.taskWorkspaceState
+      // A change made after the draft was handed over is not in the saved plan
+      // yet; it is persisted from there like any other.
+      const late =
+        draft && workspace && useTaskWorkspaceStore.getState().saveStatus === 'dirty'
+          ? recordBuildDraftChanges(EMPTY_BUILD_DRAFT_CHANGES, workspace)
+          : null
+      initialize(projectId, late ? applyBuildDraftChanges(accepted, late) : accepted)
     } else if (project.taskGenerationResult) {
       initialize(projectId, initializeTaskWorkspace(projectId, project.taskGenerationResult))
     }
@@ -189,7 +259,17 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     lastPersistedRef.current =
       project.taskWorkspaceState ?? useTaskWorkspaceStore.getState().workspace
     initializedRef.current = key
-  }, [project, projectId, initialize, reset, storeProjectId, workspace, deferExternalSync])
+  }, [
+    project,
+    projectId,
+    initialize,
+    reset,
+    storeProjectId,
+    workspace,
+    deferExternalSync,
+    isDraft,
+    draft,
+  ])
 
   useEffect(() => {
     if (!initialView || !workspace || storeProjectId !== projectId) {
@@ -204,7 +284,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   }, [initialView, workspace, storeProjectId, projectId, setActiveView])
 
   useEffect(() => {
-    if (!workspace || !project) {
+    if (!workspace || !project || draft) {
       return
     }
     // Deferred-only metadata (conversations, unaccepted proposals, prototype
@@ -218,10 +298,24 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     } catch {
       // Deferred metadata is best-effort; canonical state is unaffected.
     }
-  }, [workspace, project, projectId])
+  }, [workspace, project, projectId, draft])
 
   useEffect(() => {
-    if (!workspace || !project || storeProjectId !== projectId) return
+    // Changes on an unsaved plan have no canonical record yet. They are kept
+    // with its generation and written once the plan is saved.
+    if (!draft || !isDraft || !workspace || saveStatus !== 'dirty') return
+    saveBuildDraftChanges(
+      projectId,
+      recordBuildDraftChanges(
+        getBuildDraftChanges(projectId) ?? EMPTY_BUILD_DRAFT_CHANGES,
+        workspace,
+      ),
+    )
+    markSaved()
+  }, [draft, isDraft, workspace, saveStatus, projectId, markSaved])
+
+  useEffect(() => {
+    if (!workspace || !project || draft || storeProjectId !== projectId) return
     if (restoreInFlightRef.current || persistingRef.current) return
     const previous = lastPersistedRef.current
     if (!previous) return
@@ -328,6 +422,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   }, [
     workspace,
     project,
+    draft,
     projectId,
     storeProjectId,
     retryToken,
@@ -408,11 +503,15 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const designNotApplicable = project
     ? resolveDesignApplicability(project) === 'not-applicable'
     : false
+  const interrupted =
+    draftOperation && (draftOperation.status === 'failed' || draftOperation.status === 'cancelled')
+      ? draftOperation
+      : null
   const implementationActions = useWorkspaceImplementationActions(project, {
-    tasks: workspace?.tasks,
+    tasks: draft ? undefined : workspace?.tasks,
     onExportUnavailable: () => navigateToArtifact('prd'),
   })
-  const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
+  const graphIssues = workspace && !draft ? collectDependencyIssues(workspace.tasks, projectId) : []
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
   const providerTaskContext =
     assistant.selectedContext?.target === 'tasks' ? assistant.selectedContext : null
@@ -461,84 +560,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     )
   }
 
-  if (project && !artifactAvailability.tasks && generation.hasOperation('tasks')) {
-    // Generation opens on the node/connector Map skeleton unless the user
-    // explicitly requested another view.
-    const skeletonView = normalizeTaskViewId(initialView ?? 'canvas')
-    return (
-      <WorkspaceLayout
-        projectName={project.name}
-        activeArtifact="tasks"
-        hasAc={artifactAvailability.ac}
-        acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview)}
-        hasDesign={artifactAvailability.design}
-        designNotApplicable={designNotApplicable}
-        hasTasks
-        tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
-        saveState="saved"
-        activePanel={visiblePanel}
-        canvasSurface
-        implementationEntitled={implementationActions.implementationEntitled}
-        implementationAccessLoading={implementationActions.implementationAccessLoading}
-        implementationTriggerRef={implementationActions.implementationTriggerRef}
-        exportPending={implementationActions.exportPending}
-        showProjectContext={false}
-        onImplementWithAI={implementationActions.openImplementationPrompt}
-        secondaryPanelContent={
-          visiblePanel === 'ai' ? (
-            <ProjectAssistantWorkspacePanel
-              artifactTarget="tasks"
-              selectedContext={null}
-              onClearContext={() => assistant.clearSelectedContext()}
-              onReviewProposal={() => undefined}
-              onNavigateArtifact={navigateToArtifact}
-            />
-          ) : null
-        }
-        onTogglePanel={togglePanel}
-        onClosePanel={() => {
-          setActivePanel(null)
-          setAssistantOpen(false)
-        }}
-        onSelectArtifact={(target) => {
-          if (!artifactAvailability[target] && !generation.operations[target]) return
-          navigateToArtifact(target)
-        }}
-        onNavigateFeatureCanvas={() =>
-          void navigate({
-            to: '/projects/$projectId/workspace/features',
-            params: { projectId },
-            search: { from: 'tasks' },
-          })
-        }
-        onNavigateTechStack={() =>
-          void navigate({
-            to: '/projects/$projectId/workspace/tech-stack',
-            params: { projectId },
-            search: { from: 'tasks' },
-          })
-        }
-        onNavigateDiscovery={() =>
-          void navigate({
-            to: '/projects/$projectId/workspace/discovery',
-            params: { projectId },
-            search: { from: 'tasks' },
-          })
-        }
-        onBackToProjects={() => void navigate({ to: '/app' })}
-        onOpenExport={implementationActions.exportProjectZip}
-        onPrimaryAction={() => undefined}
-        onRetrySave={() => undefined}
-      >
-        <GenerationOperation projectId={project.id} target="tasks">
-          {(operation) => (
-            <BuildGenerationView project={project} operation={operation} view={skeletonView} />
-          )}
-        </GenerationOperation>
-      </WorkspaceLayout>
-    )
-  }
-
   async function confirmTaskVersionRestore(version: TaskVersion | null) {
     if (!version || !workspace || !project || restoreInFlightRef.current) return
     const expectedPlanWriteRevision = workspace.planWriteRevision
@@ -579,9 +600,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
       hasDesign={artifactAvailability.design}
       designNotApplicable={designNotApplicable}
-      hasTasks={artifactAvailability.tasks}
+      hasTasks={artifactAvailability.tasks || isDraft}
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
-      saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
+      saveState={isDraft ? 'saved' : saveStatus === 'dirty' ? 'saving' : saveStatus}
       activePanel={visiblePanel}
       canvasSurface
       implementationEntitled={implementationActions.implementationEntitled}
@@ -605,7 +626,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             }}
             onNavigateArtifact={navigateToArtifact}
           />
-        ) : visiblePanel === 'history' && workspace ? (
+        ) : visiblePanel === 'history' && workspace && !draft ? (
           <VersionHistoryPanel
             versions={workspace.versions
               .filter((version) => version.planRevision !== workspace.planRevision)
@@ -633,7 +654,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         setAssistantOpen(false)
         setHistoryView({ projectId, versionId: null, mode: 'preview' })
       }}
-      onSelectArtifact={navigateToArtifact}
+      onSelectArtifact={(target) => {
+        if (isDraft && !artifactAvailability[target] && !generation.hasOperation(target)) return
+        navigateToArtifact(target)
+      }}
       onNavigateFeatureCanvas={() =>
         void navigate({
           to: '/projects/$projectId/workspace/features',
@@ -662,7 +686,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         setRetryToken((token) => token + 1)
       }}
     >
-      {!artifactAvailability.tasks && (!workspace || storeProjectId !== projectId) ? (
+      {!artifactAvailability.tasks && !isDraft && (!workspace || storeProjectId !== projectId) ? (
         <EmptyState
           className="h-full px-6"
           title="No build plan yet"
@@ -764,7 +788,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
                   <GenerationStateScreen label="Loading build map" className="min-h-0 flex-1" />
                 }
               >
-                <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
+                <TaskCanvas
+                  hierarchyNodes={project?.featureCanvasState?.nodes}
+                  onRetryFeature={retryFeature}
+                />
               </Suspense>
             ) : null}
             {workspace.activeView === 'phases' ? (
@@ -773,12 +800,37 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             {workspace.activeView === 'kanban' ? (
               <TaskKanbanView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
             ) : null}
+            {draftOperation && draftActive ? (
+              <GenerationAnnouncement operation={draftOperation} project={project} />
+            ) : null}
+            {interrupted && !draftDocument ? (
+              <GenerationFailurePanel
+                operation={interrupted}
+                title="Couldn't generate the build plan"
+                description="Your Spec, acceptance criteria, and design are unchanged. Try again."
+                backLabel="Back to acceptance criteria"
+                onBack={() => navigateToArtifact('ac')}
+              />
+            ) : null}
+            {interrupted &&
+            draftDocument &&
+            !branchExplainsFailure(interrupted, workspace.activeView) ? (
+              <DraftInterruptionNotice
+                operation={interrupted}
+                title={
+                  interrupted.failureKind === 'save-failed'
+                    ? "Couldn't save the build plan."
+                    : "Couldn't finish the build plan."
+                }
+                openStage={() => navigateToArtifact('ac')}
+              />
+            ) : null}
           </div>
 
           {workspace.selectedTaskId ? (
             <TaskInspector
               hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
-              onEditWithAI={openEditWithAI}
+              onEditWithAI={draft ? undefined : openEditWithAI}
               onNavigateRequirement={navigateRequirement}
               acceptanceCriteria={committedCriteria}
               criteriaProjectId={projectId}

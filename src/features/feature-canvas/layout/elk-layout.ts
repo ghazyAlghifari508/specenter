@@ -65,9 +65,35 @@ function measureContainer(width: number, rowCount: number): NodeDimensions {
   return { width, height }
 }
 
-export function measureTasksContainer(taskCount: number): NodeDimensions {
-  return measureContainer(TASKS_CONTAINER_WIDTH, taskCount)
+/**
+ * Tasks a container previews. One row makes room for the state of a branch that
+ * is not fully planned when the container also links to its complete list, so
+ * such a container is never taller than a complete one.
+ */
+export function previewTaskCount(taskCount: number, hasStateRow = false): number {
+  return Math.min(
+    taskCount,
+    hasStateRow && taskCount > MAX_CONTAINER_PREVIEW_TASKS
+      ? MAX_CONTAINER_PREVIEW_TASKS - 1
+      : MAX_CONTAINER_PREVIEW_TASKS,
+  )
 }
+
+export function measureTasksContainer(taskCount: number, hasStateRow = false): NodeDimensions {
+  if (!hasStateRow) return measureContainer(TASKS_CONTAINER_WIDTH, taskCount)
+  if (taskCount > MAX_CONTAINER_PREVIEW_TASKS) {
+    return measureContainer(TASKS_CONTAINER_WIDTH, taskCount)
+  }
+  const { width, height } = measureContainer(TASKS_CONTAINER_WIDTH, taskCount)
+  return {
+    width,
+    height:
+      height + CONTAINER_PREVIEW_ROW_HEIGHT + (taskCount === 0 ? CONTAINER_PREVIEW_MARGIN_TOP : 0),
+  }
+}
+
+/** Space every task group reserves, so its branch never moves when tasks arrive. */
+const RESERVED_CONTAINER_HEIGHT = measureTasksContainer(MAX_CONTAINER_PREVIEW_TASKS + 1).height
 
 export function tasksContainerNodeId(ownerId: string): string {
   return `tasks:${ownerId}`
@@ -185,7 +211,7 @@ export function computeHierarchyLayoutPositions(
     const tasksContainer = childrenOfKind(nodes, feature.id, TASKS_CONTAINER_KIND)[0] ?? null
     const bandHeight = Math.max(
       dimOf(feature).height,
-      tasksContainer ? dimOf(tasksContainer).height : 0,
+      tasksContainer ? Math.max(dimOf(tasksContainer).height, RESERVED_CONTAINER_HEIGHT) : 0,
     )
     return { feature, tasksContainer, bandHeight }
   }

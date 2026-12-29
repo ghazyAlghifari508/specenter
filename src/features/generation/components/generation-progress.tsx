@@ -4,12 +4,7 @@ import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
-import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
-import {
-  NODE_DIMENSIONS_BY_KIND,
-  measureCapabilityNodeDimensions,
-  type FeatureHierarchyNode,
-} from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
@@ -37,14 +32,12 @@ import {
 import { AcCriterionBody } from '@/features/ac/components/ac-criterion-body'
 import type { PrdJsonNode } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import type { TaskViewId } from '@/schemas/task'
 import {
+  generationStepDetails,
   generationSteps,
   retryGeneration,
   type GenerationTargetOperation,
 } from '../generation-manager'
-import { TaskPriorityIndicator } from '@/features/tasks/components/task-priority-indicator'
-import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import { resolveGenerationFailureAction } from '../domain/generation-failure'
 
 function isActive(operation: GenerationTargetOperation): boolean {
@@ -63,11 +56,17 @@ function isInterrupted(operation: GenerationTargetOperation): boolean {
  * The visible progress lives in the assistant; this keeps the phase available to
  * screen readers when that panel is closed.
  */
-export function GenerationAnnouncement({ operation }: { operation: GenerationTargetOperation }) {
+export function GenerationAnnouncement({
+  operation,
+  project = null,
+}: {
+  operation: GenerationTargetOperation
+  project?: ProjectRecord | null
+}) {
   const { status, target, progress } = operation
   const step =
     status === 'preparing' || status === 'generating' || status === 'saving'
-      ? generationSteps(target, status, { design: progress?.design?.provisional }).at(-1)
+      ? generationSteps(target, status, generationStepDetails(project, progress)).at(-1)
       : undefined
   return (
     <p role="status" className="sr-only">
@@ -502,393 +501,6 @@ export function AcGenerationView({
           )}
         </PrdDocumentFrame>
       </DocumentViewport>
-    </div>
-  )
-}
-
-function BuildPhasesSkeleton({ phases }: { phases?: readonly { id: string; title: string }[] }) {
-  const rendered =
-    phases && phases.length > 0
-      ? phases.map((phase, index) => ({
-          key: phase.id,
-          number: index + 1,
-          title: phase.title,
-        }))
-      : [0, 1, 2].map((index) => ({
-          key: `placeholder-${index}`,
-          number: index + 1,
-          title: null,
-        }))
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="build-skeleton-phases">
-      <div className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-6 pt-4 lg:px-6">
-        <div className="w-full min-w-0">
-          <div className="flex items-center gap-2 pb-1">
-            <Skeleton className="size-4 shrink-0 rounded-[4px]" />
-            <h2 className="text-[15px] font-semibold text-foreground">Build plan</h2>
-            <Skeleton className="h-3 w-44 max-w-[45%]" />
-          </div>
-          <ol className="relative mt-2">
-            {rendered.map((phase, index) => (
-              <li key={phase.key} className="relative pb-5 last:pb-0">
-                {index < rendered.length - 1 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-[13px] top-8 w-px bg-border-subtle"
-                  />
-                ) : null}
-                <div className="relative flex items-start gap-2.5">
-                  <span className="flex size-[27px] shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-semibold tabular-nums text-foreground-muted">
-                    {String(phase.number).padStart(2, '0')}
-                  </span>
-                  <Skeleton className="mt-1.5 size-4 shrink-0 rounded-[4px]" />
-                  <div className="flex min-w-0 flex-1 items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      {phase.title ? (
-                        <span className="block text-[15px] font-semibold leading-5 break-words text-foreground">
-                          {phase.title}
-                        </span>
-                      ) : (
-                        <Skeleton className="h-5 w-44 max-w-[55%]" />
-                      )}
-                      <Skeleton className="mt-0.5 h-[18px] w-72 max-w-full" />
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1 pt-0.5">
-                      <Skeleton className="h-3 w-8" />
-                      <Skeleton className="size-4 rounded-full" />
-                    </span>
-                  </div>
-                </div>
-                {index === 0 ? (
-                  <div className="@container ml-[37px] mt-1.5 min-w-0">
-                    {[0, 1, 2].map((task) => (
-                      <div
-                        key={task}
-                        className="flex min-h-[40px] min-w-0 items-center gap-2.5 border-b border-border-subtle py-1.5 pr-1 last:border-b-0"
-                      >
-                        <Skeleton className="size-4 shrink-0 rounded-[4px]" />
-                        <Skeleton className="hidden h-3 w-[52px] shrink-0 @[560px]:block" />
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                          <Skeleton className="h-3 flex-1" />
-                        </div>
-                        <Skeleton className="hidden h-3 w-[140px] shrink-0 @[1100px]:block" />
-                        <Skeleton className="hidden h-3 w-[104px] shrink-0 @[900px]:block" />
-                        <Skeleton className="h-5 w-16 shrink-0 @[900px]:hidden" />
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-interface BuildSkeletonNode {
-  id: string
-  title: string | null
-  kind: 'project' | 'module' | 'feature'
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-interface BuildSkeletonEdge {
-  id: string
-  source: BuildSkeletonNode
-  target: BuildSkeletonNode
-}
-
-function BuildMapSkeleton({ project }: { project: ProjectRecord }) {
-  const { nodes, edges } = useMemo(() => {
-    const hierarchy = project.featureCanvasState?.nodes ?? []
-    const modules = hierarchy.filter((node) => node.kind === 'module').slice(0, 4)
-    const features = hierarchy.filter((node) => node.kind === 'feature').slice(0, 6)
-    const parentByFeatureId = new Map(
-      hierarchy.filter((node) => node.kind === 'feature').map((node) => [node.id, node.parentId]),
-    )
-    const featureHeight = measureCapabilityNodeDimensions(2).height
-    const projectNode: BuildSkeletonNode = {
-      id: 'build-skeleton-root',
-      title: project.name,
-      kind: 'project',
-      x: 40,
-      y: 210,
-      width: NODE_DIMENSIONS_BY_KIND.project.width,
-      height: NODE_DIMENSIONS_BY_KIND.project.height,
-    }
-    const moduleNodes: BuildSkeletonNode[] = (modules.length > 0 ? modules : [null]).map(
-      (module, index) => ({
-        id: module?.id ?? `build-skeleton-module-${index}`,
-        title: module?.title ?? null,
-        kind: 'module',
-        x: 360,
-        y: 60 + index * 130,
-        width: NODE_DIMENSIONS_BY_KIND.module.width,
-        height: NODE_DIMENSIONS_BY_KIND.module.height,
-      }),
-    )
-    const moduleIds = new Set(moduleNodes.map((node) => node.id))
-    const featureNodes: BuildSkeletonNode[] = (features.length > 0 ? features : [null]).map(
-      (feature, index) => {
-        const parent =
-          feature?.parentId && moduleIds.has(feature.parentId) ? feature.parentId : null
-        return {
-          id: feature?.id ?? `build-skeleton-feature-${index}`,
-          title: feature?.title ?? null,
-          kind: 'feature',
-          x: 700,
-          y: 20 + index * 105,
-          width: NODE_DIMENSIONS_BY_KIND.feature.width,
-          height: featureHeight,
-          ...(parent ? { parentId: parent } : {}),
-        }
-      },
-    )
-    const nodeById = new Map([projectNode, ...moduleNodes, ...featureNodes].map((n) => [n.id, n]))
-    const nextEdges: BuildSkeletonEdge[] = []
-    for (const moduleNode of moduleNodes) {
-      nextEdges.push({
-        id: `build-skeleton-e-${projectNode.id}-${moduleNode.id}`,
-        source: projectNode,
-        target: moduleNode,
-      })
-    }
-    for (const [index, featureNode] of featureNodes.entries()) {
-      const parentId = featureNode.id.startsWith('build-skeleton-feature-')
-        ? moduleNodes[index % moduleNodes.length]?.id
-        : parentByFeatureId.get(featureNode.id)
-      const source = (parentId ? nodeById.get(parentId) : null) ?? moduleNodes[0] ?? projectNode
-      nextEdges.push({
-        id: `build-skeleton-e-${source.id}-${featureNode.id}`,
-        source,
-        target: featureNode,
-      })
-    }
-    return { nodes: [projectNode, ...moduleNodes, ...featureNodes], edges: nextEdges }
-  }, [project.featureCanvasState?.nodes, project.name])
-
-  return (
-    <div
-      data-testid="build-skeleton-map"
-      className="feature-canvas-surface relative h-full w-full overflow-hidden"
-    >
-      <AdaptiveGridBackground viewport={null} />
-      <svg
-        data-testid="build-skeleton-connectors"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-      >
-        {edges.map(({ id, source, target }) => {
-          const sx = source.x + source.width
-          const sy = source.y + source.height / 2
-          const tx = target.x
-          const ty = target.y + target.height / 2
-          const bend = Math.max(60, (tx - sx) / 2)
-          return (
-            <path
-              key={id}
-              data-testid="build-skeleton-edge"
-              d={`M ${sx} ${sy} C ${sx + bend} ${sy}, ${tx - bend} ${ty}, ${tx} ${ty}`}
-              fill="none"
-              stroke="var(--canvas-edge)"
-              strokeWidth={1.5}
-              opacity={0.55}
-            />
-          )
-        })}
-      </svg>
-      {nodes.map((node) => (
-        <div
-          key={node.id}
-          data-testid="build-skeleton-node"
-          data-skeleton-kind={node.kind}
-          className="absolute rounded-[9px] border border-canvas-node-border/70 bg-canvas-node/70 p-3"
-          style={{
-            left: node.x,
-            top: node.y,
-            width: node.width,
-            height: node.height,
-          }}
-        >
-          <Skeleton className="h-3 w-16" />
-          {node.title ? (
-            <p className="mt-2 truncate text-[12px] font-medium text-foreground-secondary">
-              {node.title}
-            </p>
-          ) : (
-            <Skeleton className="mt-2 h-3 w-28" />
-          )}
-          <Skeleton className="mt-2 h-3 w-full" />
-          {node.kind === 'feature' ? <Skeleton className="mt-1.5 h-3 w-2/3" /> : null}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function BuildBoardSkeleton() {
-  return (
-    <div
-      data-testid="build-skeleton-board"
-      className="flex h-full min-h-0 gap-4 overflow-x-auto p-5 sm:p-6"
-    >
-      {['To do', 'In progress', 'In review', 'Done'].map((column) => (
-        <div key={column} className="flex w-[240px] shrink-0 flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-medium text-foreground-secondary">{column}</span>
-            <Skeleton className="h-3 w-6" />
-          </div>
-          {[0, 1, 2].map((card) => (
-            <div key={card} className="rounded-[9px] border border-border bg-surface p-3">
-              <Skeleton className="h-3 w-12" />
-              <Skeleton className="mt-2 h-3 w-full" />
-              <Skeleton className="mt-1.5 h-3 w-4/5" />
-              <div className="mt-3 flex gap-2">
-                <Skeleton className="h-5 w-14" />
-                <Skeleton className="h-5 w-16" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function BuildProvisionalPhases({ provisional }: { provisional: BuildProvisionalDocument }) {
-  const phases = [...provisional.phases].sort((left, right) => left.order - right.order)
-  const tasks = [...provisional.tasks].sort((left, right) => left.order - right.order)
-  return (
-    <div
-      data-testid="build-provisional-phases"
-      className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-6 pt-4 lg:px-6"
-    >
-      <div className="w-full min-w-0">
-        <div className="flex items-center gap-2 pb-1">
-          <h2 className="text-[15px] font-semibold text-foreground">Build plan</h2>
-          <span className="text-[12px] text-foreground-muted">
-            {phases.length} phases · {tasks.length} implementation tasks
-          </span>
-        </div>
-        <ol className="relative mt-2">
-          {phases.map((phase, index) => {
-            const phaseTasks = tasks.filter((task) => task.phaseId === phase.id)
-            return (
-              <li key={phase.id} className="relative pb-5 last:pb-0">
-                {index < phases.length - 1 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-[13px] top-8 w-px bg-border-subtle"
-                  />
-                ) : null}
-                <div className="relative flex items-start gap-2.5">
-                  <span className="flex size-[27px] shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-semibold tabular-nums text-foreground-muted">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold leading-5 break-words text-foreground">
-                      {phase.title}
-                    </span>
-                    {phase.description ? (
-                      <p className="mt-0.5 text-[12px] leading-[18px] text-foreground-secondary">
-                        {phase.description}
-                      </p>
-                    ) : null}
-                  </div>
-                  <span className="shrink-0 text-[12px] text-foreground-muted">
-                    {phaseTasks.length} {phaseTasks.length === 1 ? 'task' : 'tasks'}
-                  </span>
-                </div>
-                {phaseTasks.length > 0 ? (
-                  <ul className="@container ml-[37px] mt-1.5 min-w-0">
-                    {phaseTasks.map((task) => (
-                      <li
-                        key={task.id}
-                        className="flex min-h-[40px] min-w-0 items-center gap-2.5 border-b border-border-subtle py-1.5 pr-1 last:border-b-0"
-                      >
-                        <span className="hidden w-[52px] shrink-0 text-[12px] tabular-nums text-foreground-muted @[560px]:block">
-                          {task.displayId}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                          {task.title}
-                        </span>
-                        <TaskPriorityIndicator
-                          priority={task.priority}
-                          showLabel
-                          className="shrink-0"
-                        />
-                        {task.prerequisiteTaskIds.length > 0 ? (
-                          <span className="hidden shrink-0 text-[12px] text-foreground-muted @[900px]:block">
-                            {task.prerequisiteTaskIds.length}{' '}
-                            {task.prerequisiteTaskIds.length === 1 ? 'dependency' : 'dependencies'}
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-    </div>
-  )
-}
-
-export function BuildGenerationView({
-  project,
-  operation,
-  view,
-}: {
-  project: ProjectRecord
-  operation: GenerationTargetOperation
-  view: TaskViewId
-}) {
-  const navigate = useNavigate()
-  const hasDesign = (project.designGenerationResult?.screens.length ?? 0) > 0
-  const backTarget = hasDesign ? 'design' : 'ac'
-  const back = () =>
-    void navigate({
-      to: backTarget === 'design' ? '/projects/$projectId/design' : '/projects/$projectId/ac',
-      params: { projectId: project.id },
-    })
-
-  if (isInterrupted(operation)) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <GenerationFailurePanel
-          operation={operation}
-          title="Couldn't generate the build plan"
-          description="Your Spec, acceptance criteria, and design are unchanged. Try again."
-          backLabel={hasDesign ? 'Back to design' : 'Back to acceptance criteria'}
-          onBack={back}
-        />
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <GenerationAnnouncement operation={operation} />
-      <div className="min-h-0 flex-1 overflow-hidden bg-surface">
-        {view === 'canvas' ? (
-          <BuildMapSkeleton project={project} />
-        ) : view === 'kanban' ? (
-          <BuildBoardSkeleton />
-        ) : operation.progress?.tasks?.provisional ? (
-          <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <BuildProvisionalPhases provisional={operation.progress.tasks.provisional} />
-          </div>
-        ) : (
-          <BuildPhasesSkeleton />
-        )}
-      </div>
     </div>
   )
 }

@@ -10,12 +10,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   AcGenerationView,
-  BuildGenerationView,
   SpecGenerationView,
 } from '@/features/generation/components/generation-progress'
 import type { GenerationTargetOperation } from '@/features/generation/generation-manager'
-import { validateAndBuildBuildPlan } from '@/features/tasks/domain/generation/build-plan'
-import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
@@ -123,84 +120,6 @@ describe('progressive artifact previews', () => {
   it('shows the AC skeleton until a validated criterion is available', async () => {
     await renderInRouter(<AcGenerationView project={project} operation={operation('ac')} />)
     expect(container.querySelector('[data-testid="document-generation-skeleton"]')).not.toBeNull()
-  })
-
-  it('renders validated provisional Build phases and tasks read-only', async () => {
-    const built = validateAndBuildBuildPlan(
-      {
-        summary: 'Build the ledger in one phase.',
-        phases: [{ key: 'foundation', title: 'Foundation' }],
-        tasks: [
-          {
-            key: 'setup',
-            phaseKey: 'foundation',
-            title: 'Initialize the application',
-            objective: 'Create the application shell and baseline configuration.',
-            implementationScope: ['Configure the application shell.'],
-            verificationRequirements: ['Verify the application starts.'],
-            featureIds: [],
-            subfeatureIds: [],
-            requirementIds: [],
-            criterionIds: [],
-            designScreenIds: [],
-            dependsOn: [],
-          },
-        ],
-      },
-      {
-        projectId: project.id,
-        featureNodes: [],
-        requirements: [],
-        criteria: [],
-        designScreens: [],
-      },
-      '2026-12-25T00:00:00.000Z',
-    )
-    if (!built.ok) throw new Error(built.errors.join(' '))
-    const provisional: BuildProvisionalDocument = {
-      featureRevision: 'hier_1',
-      units: [],
-      phases: built.plan.phases,
-      tasks: built.plan.tasks,
-      updatedAt: '2026-12-25T00:00:00.000Z',
-    }
-    await renderInRouter(
-      <BuildGenerationView
-        project={project}
-        operation={operation('tasks', { tasks: { provisional } })}
-        view="phases"
-      />,
-    )
-    const region = container.querySelector('[data-testid="build-provisional-phases"]')
-    expect(region).not.toBeNull()
-    expect(region?.textContent).toContain('Foundation')
-    expect(region?.textContent).toContain('T-001')
-    expect(region?.textContent).toContain('Initialize the application')
-    expect(container.querySelector('[data-testid="build-skeleton-phases"]')).toBeNull()
-    // No checkboxes or editable controls exist on the provisional plan.
-    expect(container.querySelector('input[type="checkbox"]')).toBeNull()
-    expect(container.querySelector('[contenteditable="true"]')).toBeNull()
-  })
-
-  it('shows the Build phases skeleton until a validated task is available', async () => {
-    await renderInRouter(
-      <BuildGenerationView project={project} operation={operation('tasks')} view="phases" />,
-    )
-    expect(container.querySelector('[data-testid="build-skeleton-phases"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="build-provisional-phases"]')).toBeNull()
-  })
-
-  it('renders the Build map skeleton with node silhouettes and Bézier connectors', async () => {
-    await renderInRouter(
-      <BuildGenerationView project={project} operation={operation('tasks')} view="canvas" />,
-    )
-    expect(container.querySelector('[data-testid="build-skeleton-map"]')).not.toBeNull()
-    expect(
-      container.querySelectorAll('[data-testid="build-skeleton-node"]').length,
-    ).toBeGreaterThan(0)
-    const edges = container.querySelectorAll('[data-testid="build-skeleton-edge"]')
-    expect(edges.length).toBeGreaterThan(0)
-    expect(edges[0]?.getAttribute('d')).toContain('C ')
   })
 })
 

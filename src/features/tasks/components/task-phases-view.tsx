@@ -28,6 +28,7 @@ export interface TaskPhasesViewProps {
 
 export function TaskPhasesView({ hierarchyNodes = [] }: TaskPhasesViewProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
+  const generating = useTaskWorkspaceStore((state) => state.draft?.active ?? false)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const phaseId = useTaskWorkspaceStore((state) => state.phaseId)
   const selectedTaskIds = useTaskWorkspaceStore((state) => state.selectedTaskIds)
@@ -98,7 +99,11 @@ export function TaskPhasesView({ hierarchyNodes = [] }: TaskPhasesViewProps) {
       <EmptyState
         size="full"
         className="min-h-0 flex-1 px-6"
-        title="No tasks in this build plan yet."
+        title={
+          generating
+            ? 'Tasks appear here as each feature is planned.'
+            : 'No tasks in this build plan yet.'
+        }
       />
     )
   }

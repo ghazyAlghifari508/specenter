@@ -9,6 +9,11 @@ import {
   type TaskCommandResult,
 } from '../domain/task-commands'
 import {
+  composeDraftTaskWorkspace,
+  type BuildDraftChanges,
+} from '../domain/generation/draft-workspace'
+import type { BuildPlanUnit, BuildProvisionalDocument } from '../domain/generation/provisional-plan'
+import {
   captureTaskSnapshot,
   createEmptyTaskHistory,
   pushTaskHistory,
@@ -20,9 +25,18 @@ import { getActivePhaseId, getTaskPhases, getTasksByPhase } from '../domain/task
 
 export type TaskSaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
 
+/** A plan that is generated or interrupted, before it is saved. */
+export interface TaskWorkspaceDraft {
+  units: readonly BuildPlanUnit[]
+  /** Whether its generation is still running. */
+  active: boolean
+}
+
 export interface TaskWorkspaceStoreState {
   projectId: string | null
   workspace: TaskWorkspaceState | null
+  /** Present while `workspace` shows an unsaved plan; null for the saved one. */
+  draft: TaskWorkspaceDraft | null
   history: TaskHistoryState
   saveStatus: TaskSaveStatus
   saveError: string | null
@@ -47,6 +61,13 @@ export interface TaskWorkspaceStoreState {
   expandedPhaseIds: string[] | null
 
   initializeProjectTasks: (projectId: string, state: TaskWorkspaceState) => void
+  /** Shows the newest snapshot of an unsaved plan without losing what the user did. */
+  showDraft: (input: {
+    projectId: string
+    document: BuildProvisionalDocument | undefined
+    changes: BuildDraftChanges
+    active: boolean
+  }) => void
   resetTaskStore: () => void
   runCommand: (
     label: string,
@@ -78,6 +99,7 @@ export interface TaskWorkspaceStoreState {
 const INITIAL = {
   projectId: null,
   workspace: null,
+  draft: null,
   history: createEmptyTaskHistory(),
   saveStatus: 'saved' as TaskSaveStatus,
   saveError: null,
@@ -120,6 +142,22 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
       expandedPhaseIds: preservedExpansion
         ? preservedExpansion.filter((phaseId) => validPhaseIds.has(phaseId))
         : null,
+    })
+  },
+
+  showDraft({ projectId, document, changes, active }) {
+    set((store) => {
+      const continues = store.projectId === projectId && store.draft !== null
+      return {
+        ...(continues ? {} : { ...INITIAL, projectId }),
+        workspace: composeDraftTaskWorkspace({
+          projectId,
+          document,
+          changes,
+          previous: continues ? store.workspace : null,
+        }),
+        draft: { units: document?.units ?? [], active },
+      }
     })
   },
 

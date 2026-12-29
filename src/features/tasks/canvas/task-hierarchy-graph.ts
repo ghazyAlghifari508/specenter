@@ -4,11 +4,12 @@ import { getHiddenIdsByParent } from '@/features/feature-canvas/domain/hierarchy
 import {
   type HierarchyLayoutNode,
   type NodeDimensionsMap,
-  MAX_CONTAINER_PREVIEW_TASKS,
   TASKS_CONTAINER_KIND,
   measureTasksContainer,
+  previewTaskCount,
   tasksContainerNodeId,
 } from '@/features/feature-canvas/layout/elk-layout'
+import type { BuildPlanUnit } from '@/features/tasks/domain/generation/provisional-plan'
 import { getGroupLabel } from '@/features/tasks/domain/task-selectors'
 import type { ImplementationTask } from '@/schemas/task'
 
@@ -36,6 +37,9 @@ export interface TaskContainerPreviewTask {
 
 export type TaskContainerBranchKind = 'feature' | 'foundation' | 'module-technical' | 'recovery'
 
+/** Why a product branch is not fully planned yet; absent once it is. */
+export type TaskContainerState = Exclude<BuildPlanUnit['status'], 'ready'>
+
 export interface TaskContainerInfo {
   /** Stable canvas node id, unique per branch owner. */
   id: string
@@ -57,6 +61,8 @@ export interface TaskContainerInfo {
   previewTasks: TaskContainerPreviewTask[]
   doneCount: number
   totalCount: number
+  /** Generation state of the owning capability while its tasks are incomplete. */
+  state?: TaskContainerState
 }
 
 export type DerivedHierarchyNodeKind =
@@ -291,10 +297,15 @@ interface TechnicalBucket {
  * technical group → task group for area-wide work; the recovery branch
  * preserves tasks with unresolved references. Behaviors are never separate
  * graph nodes and no synthetic intermediate subfeatures container exists.
+ *
+ * `units` are the capabilities of a plan that is still being generated. A
+ * capability that is not fully planned keeps its task group with that state
+ * even before it has a task.
  */
 export function buildTaskHierarchyGraph(
   hierarchyNodes: readonly FeatureHierarchyNode[],
   tasks: readonly ImplementationTask[],
+  units: readonly BuildPlanUnit[] = [],
 ): TaskHierarchyGraph {
   const nodeById = new Map(hierarchyNodes.map((node) => [node.id, node]))
   const root = hierarchyNodes.find((node) => node.kind === 'project')
@@ -478,6 +489,7 @@ export function buildTaskHierarchyGraph(
     branchKind: TaskContainerBranchKind,
     parentId: string | null,
     entries: BranchEntry[],
+    state?: TaskContainerState,
   ): TaskContainerInfo => {
     const ownedTasks = entries.map((entry) => entry.task)
     const fallbackDirect: TaskDirectOwner = { id: ownerId, kind: ownerKind, title: ownerTitle }
@@ -489,25 +501,34 @@ export function buildTaskHierarchyGraph(
       branchKind,
       parentId,
       tasks: ownedTasks,
-      previewTasks: entries.slice(0, MAX_CONTAINER_PREVIEW_TASKS).map((entry) => {
-        const direct = entry.direct ?? fallbackDirect
-        return {
-          id: entry.task.id,
-          displayId: entry.task.displayId,
-          title: entry.task.title,
-          status: entry.task.status,
-          done: entry.task.status === 'Done',
-          directOwnerId: direct.id,
-          directOwnerTitle: direct.title,
-        }
-      }),
+      previewTasks: entries
+        .slice(0, previewTaskCount(entries.length, Boolean(state)))
+        .map((entry) => {
+          const direct = entry.direct ?? fallbackDirect
+          return {
+            id: entry.task.id,
+            displayId: entry.task.displayId,
+            title: entry.task.title,
+            status: entry.task.status,
+            done: entry.task.status === 'Done',
+            directOwnerId: direct.id,
+            directOwnerTitle: direct.title,
+          }
+        }),
       doneCount: ownedTasks.filter((task) => task.status === 'Done').length,
       totalCount: ownedTasks.length,
+      ...(state ? { state } : {}),
     }
     containersByOwner.set(ownerId, container)
-    dimensions[container.id] = measureTasksContainer(container.totalCount)
+    dimensions[container.id] = measureTasksContainer(container.totalCount, Boolean(state))
     return container
   }
+
+  const stateByFeature = new Map(
+    units.flatMap((unit) =>
+      unit.status === 'ready' ? [] : [[unit.featureId, unit.status] as const],
+    ),
+  )
 
   // Product-capability task groups in canonical hierarchy order.
   for (const node of hierarchyNodes) {
@@ -515,10 +536,11 @@ export function buildTaskHierarchyGraph(
       continue
     }
     dimensions[node.id] = measureCapabilityNodeDimensions(behaviorCountByFeature.get(node.id) ?? 0)
-    const entries = tasksByFeature.get(node.id)
-    if (entries && entries.length > 0) {
+    const entries = tasksByFeature.get(node.id) ?? []
+    const state = stateByFeature.get(node.id)
+    if (entries.length > 0 || state) {
       containers.push(
-        buildContainer(node.id, 'feature', node.title, 'feature', node.parentId, entries),
+        buildContainer(node.id, 'feature', node.title, 'feature', node.parentId, entries, state),
       )
     }
   }

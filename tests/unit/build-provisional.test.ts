@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
+import {
+  buildTaskHierarchyEdges,
+  buildTaskHierarchyGraph,
+} from '@/features/tasks/canvas/task-hierarchy-graph'
 import { setTaskStatus } from '@/features/tasks/domain/task-commands'
 import {
   applyBuildDraftChanges,
@@ -324,5 +329,53 @@ describe('user changes on a plan in progress', () => {
     expect(recordBuildDraftChanges(changes, reverted).statuses).not.toMatchObject({
       [addTasks[0]!.id]: { status: 'Done' },
     })
+  })
+})
+
+describe('Build map of a plan in progress', () => {
+  const positionsOf = (document: BuildProvisionalDocument) => {
+    const graph = buildTaskHierarchyGraph(nodes, document.tasks, document.units)
+    return {
+      graph,
+      positions: computeHierarchyLayoutPositions(graph.layoutNodes, graph.dimensions),
+      edges: buildTaskHierarchyEdges(graph, new Set(graph.layoutNodes.map((entry) => entry.id))),
+    }
+  }
+
+  it('shows the whole confirmed hierarchy without inventing a branch', () => {
+    const { graph, edges } = positionsOf(createQueuedBuildPlan(nodes, 'hier_1')!)
+    expect(graph.derivedNodes).toEqual([])
+    expect(graph.containers.map((entry) => [entry.ownerId, entry.state, entry.totalCount])).toEqual(
+      [
+        ['feat_add', 'queued', 0],
+        ['feat_list', 'queued', 0],
+        ['feat_export', 'queued', 0],
+      ],
+    )
+    expect(edges.map((edge) => edge.id)).toContain('e_feat_add__tasks:feat_add')
+  })
+
+  it('moves no confirmed node and renames no edge when tasks arrive', () => {
+    const before = positionsOf(createQueuedBuildPlan(nodes, 'hier_1')!)
+    const list = numbered(
+      plan(
+        'feat_list',
+        ['a', 'b', 'c', 'd', 'e'].map((key) => task(key, 'feat_list')),
+      ).tasks,
+      3,
+    )
+    const exported = numbered(plan('feat_export', [task('pdf', 'feat_export')]).tasks, 8)
+    for (const status of ['ready', 'failed'] as const) {
+      const after = positionsOf(
+        draft({
+          tasks: [...addTasks, ...list, ...exported],
+          units: draft().units.map((unit) => ({ featureId: unit.featureId, status })),
+        }),
+      )
+      for (const entry of nodes.filter((item) => item.kind !== 'subfeature')) {
+        expect(after.positions[entry.id]).toEqual(before.positions[entry.id])
+      }
+      expect(after.edges).toEqual(before.edges)
+    }
   })
 })
