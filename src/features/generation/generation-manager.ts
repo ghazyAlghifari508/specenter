@@ -1668,9 +1668,10 @@ function restoreDesignDraftChanges(projectId: string): void {
     const raw = window.sessionStorage.getItem(designDraftStorageKey(projectId))
     if (!raw) return
     const parsed = DesignDraftChangesSchema.safeParse(JSON.parse(raw))
-    if (parsed.success) {
-      getState(projectId).designDraft = { changes: parsed.data, applied: false }
-    }
+    if (!parsed.success) return
+    // Stored content is as untrusted as generated content.
+    const edits = parsed.data.edits.filter((edit) => validateDesignScreenHtml(edit.html).ok)
+    getState(projectId).designDraft = { changes: { ...parsed.data, edits }, applied: false }
   } catch {
     // Unreadable storage holds no recoverable changes.
   }

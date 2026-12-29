@@ -418,11 +418,12 @@ export async function acceptDesignGeneration(
   const account = await authenticatedAccount(request)
   if (!account) return { ok: false, reason: 'session' }
   if (!parsed.success) return { ok: false, reason: 'invalid' }
-  return runStore(() =>
+  const { projectId, operationId } = parsed.data
+  const result = await runStore(() =>
     acceptDesignGenerationRow({
       ownerId: account.accountId,
-      projectId: parsed.data.projectId,
-      operationId: parsed.data.operationId,
+      projectId,
+      operationId,
       ...(parsed.data.expectedProjectRevision !== undefined
         ? { expectedProjectRevision: parsed.data.expectedProjectRevision }
         : {}),
@@ -431,6 +432,13 @@ export async function acceptDesignGeneration(
         : {}),
     }),
   )
+  if (!result.ok) {
+    log.warn(
+      { projectId, operationId, stage: 'accept', reason: result.reason, detail: result.detail },
+      'Generated Design was not accepted',
+    )
+  }
+  return result
 }
 
 export async function listDesignVersionsOperation(input: unknown, request?: Request) {

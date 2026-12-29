@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { closeDatabase } from '@/db'
+import { eq } from 'drizzle-orm'
+import { closeDatabase, getDatabase } from '@/db'
+import * as schema from '@/db/schema'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { StructuredGenerator } from '@/server/ai/execution'
 import {
@@ -799,6 +801,75 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     expect(accepted.project.designGenerationResult?.screens).toHaveLength(1)
     expect(accepted.project.designGenerationResult?.screens[0]?.featureIds).toEqual([
       fixture.featureId,
+    ])
+  }, 180_000)
+
+  it('gives every frame of a mobile project a mobile size and plans no page twice', async () => {
+    const fixture = await createP09DesignProject(actor, 'mobile-frames')
+    const project = fixture.project
+    await getDatabase()
+      .update(schema.projects)
+      .set({ platform: 'mobile' })
+      .where(eq(schema.projects.id, fixture.projectId))
+    const screen = (key: string, name: string, device: string) => ({
+      key,
+      name,
+      purpose: `The ${name} screen.`,
+      screenType: 'application',
+      featureIds: [fixture.featureId],
+      acceptanceCriterionIds: [fixture.criterionId],
+      device,
+      interactions: [],
+    })
+    let manifestCalls = 0
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        manifestCalls += 1
+        // A desktop and a mobile variant are one page in a mobile project.
+        return response({
+          screens:
+            manifestCalls === 1
+              ? [screen('plots', 'Plots', 'desktop'), screen('plots-mobile', 'plots', 'mobile')]
+              : [screen('plots', 'Plots', 'desktop'), screen('planting', 'Planting', 'mobile')],
+        })
+      }
+      return response({
+        html: designHtml('Plots', '<p>Two plots are ready for planting this week.</p>'),
+      })
+    })
+    const operationId = globalThis.crypto.randomUUID()
+    const started = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId: fixture.projectId,
+        operationId,
+        expectedProjectRevision: project.revision ?? 0,
+        expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+        expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+        expectedSpecWriteRevision: project.prdWriteRevision!,
+        expectedAcRevision: project.acWorkspaceState!.revision,
+        expectedAcWriteRevision: project.acWriteRevision!,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    expect(started).toEqual({ ok: true, operationId })
+    await runJob(operationId)
+    expect(manifestCalls).toBe(2)
+    const accepted = await acceptDesignGeneration(
+      { projectId: fixture.projectId, operationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(
+      accepted.project.designGenerationResult?.screens.map(({ name, device, viewport }) => ({
+        name,
+        device,
+        viewport,
+      })),
+    ).toEqual([
+      { name: 'Plots', device: 'mobile', viewport: { width: 390, height: 844 } },
+      { name: 'Planting', device: 'mobile', viewport: { width: 390, height: 844 } },
     ])
   }, 180_000)
 

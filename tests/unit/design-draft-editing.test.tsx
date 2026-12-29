@@ -396,6 +396,21 @@ describe('Design that is still being generated', () => {
     expect(storedHtml(await saved(), 'screen_home')).toBe(html('Reloaded'))
   })
 
+  it('does not restore stored content that is not safe to show', async () => {
+    await startWith(draft('ready', 'generating', 'queued'))
+    saveDesignDraftContent(PROJECT_ID, [{ id: 'screen_home', html: html('Safe') }])
+    const [key] = Object.keys(window.sessionStorage).filter((name) => name.includes('draft'))
+    const stored = window.sessionStorage.getItem(key ?? '') ?? ''
+    window.sessionStorage.setItem(
+      key ?? '',
+      stored.replace('<p>Body copy.</p>', '<script>alert(1)</script>'),
+    )
+    expect(window.sessionStorage.getItem(key ?? '')).not.toBe(stored)
+    resetAllGenerationState()
+    open(createProject())
+    expect(getDesignDraftChanges(PROJECT_ID)?.edits).toEqual([])
+  })
+
   it('reports real frame progress in one assistant response', async () => {
     const responses = async () =>
       ((await saved()).projectAssistantState?.conversations ?? [])

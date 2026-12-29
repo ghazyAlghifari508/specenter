@@ -166,7 +166,9 @@ mobile navigation) are legitimate distinct groups.
    interactions and optional shared visual notes.
 2. The server validates the manifest against canonical feature node ids and
    criterion ids, assigns stable authoritative ids (`assignDesignScreenId`), and
-   derives viewports from `DESIGN_DEVICE_VIEWPORTS`.
+   derives viewports from `DESIGN_DEVICE_VIEWPORTS`. A plan that repeats a page
+   on the same device is sent back for repair; in a mobile project every frame
+   is mobile.
 3. The server resolves the shared design contract from the accepted manifest and
    assigns each screen its layout group deterministically.
 4. One HTML call per screen (`DesignScreenHtmlSchema`) runs with concurrency 2.
@@ -228,7 +230,6 @@ cannot overwrite them:
   finishes it.
 - Text that is being typed keeps the draft on screen until it is committed or
   discarded.
-
 - The accepted design continues the draft's undo history, as long as its frames
   hold the content the draft left behind.
 

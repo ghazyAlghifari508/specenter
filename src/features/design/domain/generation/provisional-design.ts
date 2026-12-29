@@ -4,9 +4,9 @@ import { DesignScreenSchema, DesignViewportSchema, DesignDeviceSchema } from '@/
 /**
  * Bounded provisional Design snapshot persisted while the durable multi-call
  * worker generates screens: the planned frames with their individual states,
- * plus the screens whose HTML passed the canonical safety validator. It is a
- * read-only preview: canonical Design state, direction, layout, versionId and
- * history are never written from it.
+ * plus the screens whose HTML passed the canonical safety validator. Only the
+ * worker writes it: the user's changes are kept apart (`draft-changes.ts`), and
+ * canonical Design state, layout and history are never written from it.
  */
 export const DESIGN_PROGRESS_LIMITS = {
   maxScreens: 8,
