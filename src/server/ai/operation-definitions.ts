@@ -106,11 +106,12 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 2,
     backoffBaseMs: 250,
   },
-  // One bounded structured implementation-plan call with repair. The plan is a
-  // single cohesive artifact, so a multi-stage pipeline is not justified.
+  // Build is multi-call (one call per confirmed feature). As for Design, the
+  // deadline is the shared operation budget and the pipeline bounds each call.
+  // The queue expiration exceeds this deadline.
   'build.generate-plan': {
-    timeoutMs: 300_000,
-    maxOutputTokens: 16_000,
+    timeoutMs: 420_000,
+    maxOutputTokens: 12_000,
     maxAttempts: 3,
     backoffBaseMs: 250,
   },

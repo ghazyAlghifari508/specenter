@@ -107,7 +107,8 @@ function designBuildProvisional() {
   )
   if (!built.ok) throw new Error(built.errors.join(' '))
   const provisional: BuildProvisionalDocument = {
-    summary: built.plan.summary,
+    featureRevision: 'hier_1',
+    units: [{ featureId: 'feat_setup', status: 'generating' }],
     phases: built.plan.phases,
     tasks: built.plan.tasks,
     updatedAt: NOW,
@@ -271,10 +272,7 @@ describe('durable generation clients forward validated progress', () => {
       operationRecord('build.generate-plan', 'running', { build: buildProvisional }),
     )
     expect(onProgress).toHaveBeenCalledTimes(1)
-    expect(onProgress).toHaveBeenCalledWith({
-      stages: ['Foundation'],
-      provisional: buildProvisional,
-    })
+    expect(onProgress).toHaveBeenCalledWith({ provisional: buildProvisional })
     expect(result).toEqual({
       mode: 'durable',
       operationId: OP_ID,

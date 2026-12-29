@@ -42,6 +42,7 @@ import {
   provisionalAcSize,
   type AcProvisionalDocument,
 } from '@/features/ac/domain/generation/provisional-criteria'
+import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { ScopeProvisionalProgress } from '@/features/feature-canvas/domain/generation/provisional-scope'
 import {
@@ -63,6 +64,7 @@ import {
   resolveDesignGenerationSource,
 } from './design-generation'
 import { loadRetainedDesignDraft } from './design-drafts'
+import { loadRetainedBuildDraft } from './build-drafts'
 import {
   buildExecutableInput as buildBuildExecutableInput,
   executeBuildPlanGeneration,
@@ -86,30 +88,6 @@ import { resolveAiRuntime, type AiExecutionOverrides, type ResolvedAiRuntime } f
 import { executeTechStackRecommendationCore } from './tech-stack-operations'
 
 const log = createServerLogger({ name: 'ai-worker' })
-
-/**
- * Coalesces streamed provider partials into bounded progress writes. The first
- * snapshot is written immediately; later snapshots are throttled.
- */
-function createProgressThrottle<T>(
-  write: (value: T) => Promise<void>,
-  minIntervalMs = 700,
-): (value: T) => Promise<void> {
-  let lastWriteAt = 0
-  let inFlight = false
-  return async (value) => {
-    const now = Date.now()
-    if (inFlight) return
-    if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
-    lastWriteAt = now
-    inFlight = true
-    try {
-      await write(value)
-    } finally {
-      inFlight = false
-    }
-  }
-}
 
 export interface DurableJobRunOptions {
   overrides?: AiExecutionOverrides
@@ -419,9 +397,10 @@ type PreparedExecution = (
 ) => Promise<AiOperationResultPayload>
 
 /**
- * Pre-claim and post-execution validation for one durable Build generation:
+ * Pre-claim validation for one durable Build generation:
  * ownership/access, canonical Spec/AC/Feature/Stack/Design source chain,
- * executable preconditions and absence of an existing Build artifact.
+ * executable preconditions, absence of an existing Build artifact, and the
+ * retained draft a targeted retry continues.
  */
 async function prepareBuildGeneration(operation: AiOperationRow) {
   const input = BuildGenerationExecutableInputSchema.safeParse(operation.executableInput)
@@ -463,13 +442,31 @@ async function prepareBuildGeneration(operation: AiOperationRow) {
     source,
     context,
     ...(input.data.instruction ? { instruction: input.data.instruction } : {}),
+    ...(input.data.retry ? { retry: input.data.retry } : {}),
   })
   if (stableJson(expected) !== stableJson(input.data)) {
     throw new AiOperationError('stale', 'Build generation sources changed.', {
       retryable: false,
     })
   }
-  return { context, source, instruction: input.data.instruction }
+  const { instruction, retry } = input.data
+  if (!retry) return { context, source, instruction, continuation: null }
+  const draft = await loadRetainedBuildDraft({
+    accountId: operation.accountId,
+    projectId: operation.projectId,
+    operationId: retry.operationId,
+  })
+  if (!draft) {
+    throw new AiOperationError('stale', 'The Build draft is no longer available.', {
+      retryable: false,
+    })
+  }
+  return {
+    context,
+    source,
+    instruction,
+    continuation: { draft: draft.document, featureIds: retry.featureIds },
+  }
 }
 
 async function prepareExecution(
@@ -633,22 +630,30 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
-      const writeProgress = createProgressThrottle(async (provisional) => {
-        await hooks.onProgress?.(operation.id, { build: provisional })
-      })
-      const result = await executeBuildPlanGeneration({
-        operationId: operation.id,
-        context: prepared.context,
-        source: prepared.source,
-        runtime,
-        overrides,
-        hooks,
-        signal,
-        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
-        onProvisional: writeProgress,
-      })
-      await prepareBuildGeneration(operation)
-      return { operationType: 'build.generate-plan', result }
+      const progressWriter = createLatestProgressWriter<BuildProvisionalDocument>(
+        async (provisional) => {
+          await hooks.onProgress?.(operation.id, { build: provisional })
+        },
+      )
+      try {
+        const result = await executeBuildPlanGeneration({
+          operationId: operation.id,
+          context: prepared.context,
+          source: prepared.source,
+          runtime,
+          overrides,
+          hooks,
+          signal,
+          ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+          ...(prepared.continuation ? { continuation: prepared.continuation } : {}),
+          onProvisional: (provisional) => progressWriter.push(provisional),
+        })
+        // No post-execution source re-check: canonical acceptance re-verifies the
+        // captured source, so validated tasks are never discarded here.
+        return { operationType: 'build.generate-plan', result }
+      } finally {
+        await progressWriter.flush()
+      }
     }
   }
   const prepared = await prepareDurableTechStackExecution({ operation, overrides })

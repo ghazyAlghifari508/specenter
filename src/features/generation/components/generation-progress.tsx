@@ -886,7 +886,7 @@ export function BuildGenerationView({
             <BuildProvisionalPhases provisional={operation.progress.tasks.provisional} />
           </div>
         ) : (
-          <BuildPhasesSkeleton phases={operation.progress?.tasks?.phases} />
+          <BuildPhasesSkeleton />
         )}
       </div>
     </div>

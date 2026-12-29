@@ -5,6 +5,10 @@ import {
   settleDesignFrames,
 } from '@/features/design/domain/generation/provisional-design'
 import { boundProvisionalScope } from '@/features/feature-canvas/domain/generation/provisional-scope'
+import {
+  boundBuildProvisional,
+  settleBuildUnits,
+} from '@/features/tasks/domain/generation/provisional-plan'
 import { boundProvisionalSpec } from '@/features/prd/domain/generation/provisional-document'
 import { OperationProgressSchema, type AiOperationType, type OperationProgress } from '@/schemas/ai'
 
@@ -39,6 +43,10 @@ export function recoverableOperationProgress(
     case 'design.generate-screens': {
       const design = parsed.data.design ? boundDesignProvisional(parsed.data.design) : null
       return design ? { design: settleDesignFrames(design) } : null
+    }
+    case 'build.generate-plan': {
+      const build = parsed.data.build ? boundBuildProvisional(parsed.data.build) : null
+      return build ? { build: settleBuildUnits(build) } : null
     }
     default:
       return null

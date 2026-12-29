@@ -21,14 +21,14 @@ function buildGenerationError(operation: AiOperationPublicRecord): TaskGeneratio
   }
   if (code === 'invalid' || code === 'stale') {
     return new TaskGenerationError(
-      'validation',
+      code === 'stale' ? 'stale' : 'validation',
       operation.errorMessage ??
         'The Build sources changed. Review the Spec and acceptance criteria and try again.',
     )
   }
   if (code === 'network' || code === 'timeout' || code === 'provider' || code === 'rate-limited') {
     return new TaskGenerationError(
-      'offline',
+      'failed',
       operation.errorMessage ??
         'Connection interrupted while generating your Build plan. Your saved project remains intact.',
     )
@@ -79,13 +79,18 @@ export function createServerTaskGenerationService(): TaskGenerationService {
           expectedAcRevision: request.sourceAcRevision,
           expectedAcWriteRevision: project.acWriteRevision,
           ...(request.instruction ? { instruction: request.instruction.slice(0, 2_000) } : {}),
+          ...(request.retry ? { retry: request.retry } : {}),
         },
       })
       if (!started.ok) {
         throw new TaskGenerationError(
-          started.reason === 'cancelled' ? 'cancelled' : 'failed',
+          started.reason === 'cancelled' || started.reason === 'stale' ? started.reason : 'failed',
           started.message,
         )
+      }
+      const reportDraft = (operation: AiOperationPublicRecord) => {
+        const provisional = operation.progress?.build
+        if (provisional) request.onProgress?.({ provisional })
       }
       let state
       try {
@@ -93,14 +98,7 @@ export function createServerTaskGenerationService(): TaskGenerationService {
           operationId: started.operationId,
           signal: request.signal,
           onServerOperation: request.onServerOperation,
-          onPending: (operation) => {
-            const provisional = operation.progress?.build
-            if (!provisional) return
-            request.onProgress?.({
-              stages: provisional.phases.map((phase) => phase.title),
-              provisional,
-            })
-          },
+          onPending: reportDraft,
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {
@@ -116,6 +114,9 @@ export function createServerTaskGenerationService(): TaskGenerationService {
             )
       }
       if (state.kind === 'failed') {
+        // The terminal record holds the final feature states and tasks, which can
+        // include some that no earlier poll has seen.
+        reportDraft(state.operation)
         throw buildGenerationError(state.operation)
       }
       return {

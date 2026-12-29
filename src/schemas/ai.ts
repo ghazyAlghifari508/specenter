@@ -36,7 +36,10 @@ import {
 } from './project-assistant'
 import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 import { AcProvisionalDocumentSchema } from '@/features/ac/domain/generation/provisional-criteria'
-import { BuildProvisionalDocumentSchema } from '@/features/tasks/domain/generation/provisional-plan'
+import {
+  BUILD_PROGRESS_LIMITS,
+  BuildProvisionalDocumentSchema,
+} from '@/features/tasks/domain/generation/provisional-plan'
 import { DesignProvisionalDocumentSchema } from '@/features/design/domain/generation/provisional-design'
 import { ScopeProvisionalProgressSchema } from '@/features/feature-canvas/domain/generation/provisional-scope'
 
@@ -284,8 +287,8 @@ export type AiOperationResultPayload = z.infer<typeof AiOperationResultPayloadSc
 /**
  * Bounded provisional progress for streaming worker operations, namespaced by
  * artifact target. It is a preview only: success clears it, while a failed or
- * cancelled Scope, Spec, Acceptance Criteria or Design operation keeps its validated
- * partial draft for recovery.
+ * cancelled Scope, Spec, Acceptance Criteria, Design or Build operation keeps its
+ * validated partial draft for recovery.
  */
 export const OperationProgressSchema = z.object({
   features: ScopeProvisionalProgressSchema.optional(),
@@ -561,6 +564,16 @@ export const StartDesignGenerationInputSchema = z.strictObject({
 export type StartDesignGenerationInput = z.infer<typeof StartDesignGenerationInputSchema>
 
 /**
+ * Targeted retry: the valid tasks and instruction of the referenced draft are
+ * kept, and tasks are generated for these features only.
+ */
+export const BuildFeatureRetrySchema = z.strictObject({
+  operationId: AiOperationIdSchema,
+  featureIds: z.array(z.string().min(1).max(200)).min(1).max(BUILD_PROGRESS_LIMITS.maxUnits),
+})
+export type BuildFeatureRetry = z.infer<typeof BuildFeatureRetrySchema>
+
+/**
  * Trusted Build generation worker input. Every value is server-computed from
  * canonical PostgreSQL state (committed Spec, AC, Feature Canvas, accepted
  * Tech Stack and applicable Design) plus bounded preconditions; no project
@@ -586,6 +599,8 @@ export const BuildGenerationExecutableInputSchema = z.strictObject({
   expectedDesignDirectionRevision: z.string().min(1).optional(),
   /** Bounded, validated user instruction captured at registration. */
   instruction: z.string().trim().min(1).max(BUILD_MAX_INSTRUCTION_LENGTH).optional(),
+  /** Present only when features of a retained draft are generated again. */
+  retry: BuildFeatureRetrySchema.optional(),
 })
 export type BuildGenerationExecutableInput = z.infer<typeof BuildGenerationExecutableInputSchema>
 
@@ -599,6 +614,7 @@ export const StartBuildGenerationInputSchema = z.strictObject({
   expectedAcRevision: z.string().min(1),
   expectedAcWriteRevision: z.number().int().min(0),
   instruction: z.string().trim().min(1).max(BUILD_MAX_INSTRUCTION_LENGTH).optional(),
+  retry: BuildFeatureRetrySchema.optional(),
 })
 export type StartBuildGenerationInput = z.infer<typeof StartBuildGenerationInputSchema>
 

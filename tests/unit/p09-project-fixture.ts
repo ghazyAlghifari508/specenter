@@ -35,8 +35,9 @@ function response(output: unknown) {
 export async function createP09DesignProject(
   actor: ProjectIntegrationActor,
   label: string,
+  extraFeatures: readonly { id: string; title: string }[] = [],
 ): Promise<P09DesignFixture> {
-  const planning = await createP08PlanningProject(actor, label)
+  const planning = await createP08PlanningProject(actor, label, extraFeatures)
   const featureId = planning.featureId
   const provider: StructuredGenerator = async (request) => {
     if (request.system.includes('acceptance criteria')) {
@@ -52,6 +53,16 @@ export async function createP09DesignProject(
             featureRef: featureId,
             requirementRefs: [],
           },
+          ...extraFeatures.map(({ id, title }) => ({
+            title: `${title} works`,
+            criterionKind: 'scenario',
+            givenText: 'The garden workspace is open.',
+            whenText: `The user opens ${title}.`,
+            thenText: `${title} shows the saved records.`,
+            scenarioType: 'happy-path',
+            featureRef: id,
+            requirementRefs: [],
+          })),
         ],
         document: { scope: [{ kind: 'paragraph', text: 'Covers planting behavior.' }] },
       })

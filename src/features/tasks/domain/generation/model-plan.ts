@@ -10,8 +10,9 @@ import { TaskPrioritySchema } from '@/schemas/task'
  * progress metadata or layout; those are constructed by the server.
  */
 
-export const BUILD_MAX_MODEL_PHASES = 12
-export const BUILD_MAX_MODEL_TASKS = 80
+/** An assistant revision returns the whole plan, so it may be as large as one. */
+export const BUILD_MAX_MODEL_PHASES = 24
+export const BUILD_MAX_MODEL_TASKS = 200
 export const BUILD_MAX_TASK_DEPENDENCIES = 8
 export const BUILD_MAX_TASK_REFERENCES = 40
 export const BUILD_MAX_SCOPE_ITEMS = 12

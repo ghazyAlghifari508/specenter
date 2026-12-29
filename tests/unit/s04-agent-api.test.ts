@@ -31,13 +31,12 @@ import {
   reviewAgentTask,
   startAgentTask,
 } from '@/server/agent/operations'
-import type { BuildModelPlan } from '@/features/tasks/domain/generation/model-plan'
 import {
   cleanupProjectIntegrationActors,
   createProjectIntegrationActor,
   type ProjectIntegrationActor,
 } from './project-integration-helpers'
-import { createP10BuildProject, type P10BuildFixture } from './p10-project-fixture'
+import { createP10BuildProject, p10FeatureTasks, type P10BuildFixture } from './p10-project-fixture'
 
 const HAS_INTEGRATION_ENV = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
 
@@ -47,61 +46,6 @@ function response(output: unknown) {
     usage: { inputTokens: 120, outputTokens: 90, totalTokens: 210 },
     text: JSON.stringify(output),
     finishReason: 'stop',
-  }
-}
-
-function buildModel(fixture: P10BuildFixture): BuildModelPlan {
-  return {
-    summary: 'Implement the garden planning workflow.',
-    phases: [
-      { key: 'foundation', title: 'Foundation' },
-      { key: 'plots', title: 'Plot management' },
-      { key: 'verification', title: 'Integration & Verification' },
-    ],
-    tasks: [
-      {
-        key: 'setup',
-        phaseKey: 'foundation',
-        title: 'Initialize the garden application',
-        objective: 'Create the application shell and baseline configuration.',
-        implementationScope: ['Configure the application shell and routing.'],
-        verificationRequirements: ['Verify the application starts.'],
-        featureIds: [],
-        subfeatureIds: [],
-        requirementIds: [],
-        criterionIds: [],
-        designScreenIds: [],
-        dependsOn: [],
-      },
-      {
-        key: 'plot-form',
-        phaseKey: 'plots',
-        title: 'Implement the plot form',
-        objective: 'Add and validate a garden plot from the workspace.',
-        implementationScope: ['Render the plot form.', 'Validate the plot size.'],
-        verificationRequirements: ['Verify an invalid plot is rejected.'],
-        featureIds: [fixture.featureId],
-        subfeatureIds: [],
-        requirementIds: [fixture.requirementId].filter(Boolean),
-        criterionIds: [fixture.criterionId],
-        designScreenIds: [fixture.screenId],
-        dependsOn: ['setup'],
-      },
-      {
-        key: 'verify',
-        phaseKey: 'verification',
-        title: 'Verify the garden workflow',
-        objective: 'Check the implemented workflow against the accepted criteria.',
-        implementationScope: ['Exercise the plot workflow end to end.'],
-        verificationRequirements: ['Verify the accepted criteria pass.'],
-        featureIds: [],
-        subfeatureIds: [],
-        requirementIds: [],
-        criterionIds: [fixture.criterionId],
-        designScreenIds: [],
-        dependsOn: ['plot-form'],
-      },
-    ],
   }
 }
 
@@ -120,7 +64,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('S04 Agent API operations (PostgreSQL)', () 
     fixture = await createP10BuildProject(actor, 's04-build')
     const provider = vi.fn<StructuredGenerator>(async (request) => {
       if (request.system === BUILD_GENERATION_SYSTEM_PROMPT) {
-        return response(buildModel(fixture))
+        return response(p10FeatureTasks(fixture))
       }
       throw new Error(`Unexpected provider prompt: ${request.system.slice(0, 60)}`)
     })

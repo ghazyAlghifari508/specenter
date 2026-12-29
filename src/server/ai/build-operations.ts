@@ -1,12 +1,14 @@
 import '@tanstack/react-start/server-only'
 import {
-  BuildGenerationExecutableInputSchema,
   RecoverWorkspaceGenerationInputSchema,
   StartBuildGenerationInputSchema,
+  type BuildFeatureRetry,
+  type BuildGenerationExecutableInput,
   type RecoverWorkspaceGenerationResult,
   type StartBuildGenerationInput,
   type StartDurableTechStackRecommendationResult,
 } from '@/schemas/ai'
+import { unfinishedBuildUnits } from '@/features/tasks/domain/generation/provisional-plan'
 import { createServerLogger } from '@/server/logger'
 import {
   loadAcDocument,
@@ -18,11 +20,17 @@ import {
 import { enqueueAiOperation } from './queue'
 import {
   findRecoverableDurableOperation,
+  findRecoverableWorkspaceGeneration,
   registerAndEnqueueDurableOperation,
   type DurableEnqueue,
 } from './durable-operations'
 import { resolveAuthorizedWorkspaceProject, sha256Fingerprint } from './context'
-import { buildExecutableInput, resolveBuildGenerationSource } from './build-generation'
+import { loadRetainedBuildDraft } from './build-drafts'
+import {
+  buildExecutableInput,
+  resolveBuildGenerationSource,
+  resolveBuildUnits,
+} from './build-generation'
 import { AiOperationError, summarizeAiError, toAiFailure } from './errors'
 import { resolveAiRuntime, type AiExecutionOverrides } from './runtime'
 import { authenticateAiInput } from './transport-helpers'
@@ -30,6 +38,23 @@ import { authenticateAiInput } from './transport-helpers'
 const log = createServerLogger({ name: 'ai-build-operations' })
 
 const BUILD_OPERATION_TYPE = 'build.generate-plan' as const
+
+/**
+ * Identity of the Build source being generated. The user instruction and a
+ * feature retry shape one run, not the source: leaving them out lets recovery
+ * find that run after a reload, and keeps one active operation per source.
+ */
+function buildRequestFingerprint({
+  instruction: _instruction,
+  retry: _retry,
+  ...sourceInput
+}: BuildGenerationExecutableInput): string {
+  return sha256Fingerprint({
+    operationType: BUILD_OPERATION_TYPE,
+    executionMode: 'worker',
+    executableInput: sourceInput,
+  })
+}
 
 interface BuildRegistrationSource {
   context: Awaited<ReturnType<typeof resolveAuthorizedWorkspaceProject>>
@@ -65,6 +90,40 @@ async function resolveBuildRegistrationSource(
     designDirection,
   })
   return { context, source }
+}
+
+/**
+ * Checks that the referenced draft belongs to this owner and exact source, and
+ * that every requested feature is one of its unfinished features.
+ */
+async function resolveFeatureRetry(input: {
+  accountId: string
+  projectId: string
+  retry: BuildFeatureRetry
+  fingerprint: string
+}): Promise<{ instruction?: string }> {
+  const draft = await loadRetainedBuildDraft({
+    accountId: input.accountId,
+    projectId: input.projectId,
+    operationId: input.retry.operationId,
+  })
+  if (!draft) {
+    throw new AiOperationError('invalid', 'The Build draft is not available.', {
+      retryable: false,
+    })
+  }
+  if (draft.requestFingerprint !== input.fingerprint) {
+    throw new AiOperationError('stale', 'The Build draft was created from an earlier source.', {
+      retryable: false,
+    })
+  }
+  const unfinished = new Set(unfinishedBuildUnits(draft.document).map((unit) => unit.featureId))
+  if (!input.retry.featureIds.every((featureId) => unfinished.has(featureId))) {
+    throw new AiOperationError('invalid', 'Only unfinished features can be retried.', {
+      retryable: false,
+    })
+  }
+  return draft.instruction ? { instruction: draft.instruction } : {}
 }
 
 /**
@@ -114,23 +173,33 @@ export async function startBuildGenerationForAccount(
         { retryable: false },
       )
     }
-    const executableInput = BuildGenerationExecutableInputSchema.parse(
-      buildExecutableInput({
-        source,
-        context,
-        ...(data.instruction ? { instruction: data.instruction } : {}),
-      }),
-    )
-    const requestFingerprint = sha256Fingerprint({
-      operationType: BUILD_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
+    resolveBuildUnits(source.canvas)
+    const requestFingerprint = buildRequestFingerprint(buildExecutableInput({ source, context }))
     const sameSource = await findRecoverableDurableOperation({
       accountId,
       projectId,
       operationType: BUILD_OPERATION_TYPE,
       fingerprint: requestFingerprint,
+    })
+    // A feature retry repeats the request the draft came from, so its original
+    // instruction applies again. An operation that already runs for this source
+    // is returned as is: a duplicate retry never starts a second one.
+    const instruction =
+      data.retry && !sameSource
+        ? (
+            await resolveFeatureRetry({
+              accountId,
+              projectId,
+              retry: data.retry,
+              fingerprint: requestFingerprint,
+            })
+          ).instruction
+        : data.instruction
+    const executableInput = buildExecutableInput({
+      source,
+      context,
+      ...(instruction ? { instruction } : {}),
+      ...(data.retry ? { retry: data.retry } : {}),
     })
     return await registerAndEnqueueDurableOperation({
       operationId: sameSource?.id ?? operationId,
@@ -196,19 +265,12 @@ export async function recoverBuildGenerationOperation(
   const { accountId, data } = authenticated
   try {
     const { context, source } = await resolveBuildRegistrationSource(accountId, data.projectId)
-    const executableInput = buildExecutableInput({ source, context })
-    const fingerprint = sha256Fingerprint({
-      operationType: BUILD_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
-    const operation = await findRecoverableDurableOperation({
+    return await findRecoverableWorkspaceGeneration({
       accountId,
       projectId: data.projectId,
       operationType: BUILD_OPERATION_TYPE,
-      fingerprint,
+      fingerprint: buildRequestFingerprint(buildExecutableInput({ source, context })),
     })
-    return { ok: true, operationId: operation?.id ?? null }
   } catch (error) {
     return toAiFailure(error)
   }

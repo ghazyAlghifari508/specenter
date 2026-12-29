@@ -158,7 +158,8 @@ describe('progressive artifact previews', () => {
     )
     if (!built.ok) throw new Error(built.errors.join(' '))
     const provisional: BuildProvisionalDocument = {
-      summary: built.plan.summary,
+      featureRevision: 'hier_1',
+      units: [],
       phases: built.plan.phases,
       tasks: built.plan.tasks,
       updatedAt: '2026-12-25T00:00:00.000Z',

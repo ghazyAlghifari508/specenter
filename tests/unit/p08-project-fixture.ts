@@ -35,6 +35,7 @@ export interface P08PlanningFixture {
 export async function createP08PlanningProject(
   actor: ProjectIntegrationActor,
   label: string,
+  extraFeatures: readonly { id: string; title: string }[] = [],
 ): Promise<P08PlanningFixture> {
   const ideaText =
     'A garden planning application for tracking plots, plantings and harvests with role-based access.'
@@ -98,6 +99,10 @@ export async function createP08PlanningProject(
         parentId: 'feat_plant',
         title: 'Validate planting quantity',
       },
+      ...extraFeatures.flatMap(({ id, title }) => [
+        { id, kind: 'feature' as const, parentId: 'mod_plots', title },
+        { id: `${id}_view`, kind: 'subfeature' as const, parentId: id, title: `View ${title}` },
+      ]),
     ],
     generatedAt: new Date().toISOString(),
   })

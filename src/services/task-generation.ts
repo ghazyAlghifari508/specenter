@@ -1,4 +1,5 @@
 import type { AcWorkspaceState } from '@/schemas/ac'
+import type { BuildFeatureRetry } from '@/schemas/ai'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskGenerationResult } from '@/schemas/task'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
@@ -13,6 +14,7 @@ export type TaskGenerationErrorCode =
   | 'cancelled'
   | 'validation'
   | 'existing-artifact'
+  | 'stale'
 
 export class TaskGenerationError extends Error {
   readonly code: TaskGenerationErrorCode
@@ -27,9 +29,8 @@ export class TaskGenerationError extends Error {
 }
 
 export interface TaskGenerationProgress {
-  stages: readonly string[]
-  /** Validated phases/tasks streamed by the durable worker, when available. */
-  provisional?: BuildProvisionalDocument
+  /** Feature states and the tasks validated so far. */
+  provisional: BuildProvisionalDocument
 }
 
 export interface TaskGenerationRequest {
@@ -39,6 +40,8 @@ export interface TaskGenerationRequest {
   projectId: string
   /** Concise visible instruction for the generation request. */
   instruction?: string
+  /** Generates only these features of an earlier draft instead of a new plan. */
+  retry?: BuildFeatureRetry
   sourcePrdRevision: string
   sourceAcRevision: string
   sourceFeatureRevision: string

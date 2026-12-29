@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { closeDatabase } from '@/db'
+import { eq } from 'drizzle-orm'
+import { closeDatabase, getDatabase } from '@/db'
+import { executionOperations } from '@/db/schema'
 import { BUILD_GENERATION_SYSTEM_PROMPT } from '@/server/ai/build-generation'
-import { startBuildGenerationForAccount } from '@/server/ai/build-operations'
-import type { StructuredGenerator, StructuredStreamGenerator } from '@/server/ai/execution'
-import { getAiOperationStatusOperation } from '@/server/ai/operation-control'
+import {
+  recoverBuildGenerationOperation,
+  startBuildGenerationForAccount,
+} from '@/server/ai/build-operations'
+import type { StructuredGenerator } from '@/server/ai/execution'
+import {
+  cancelAiOperationOperation,
+  getAiOperationStatusOperation,
+} from '@/server/ai/operation-control'
 import { getOperationById, listUsageRecordsForOperation } from '@/server/ai/operations-store'
 import { OperationProgressSchema } from '@/schemas/ai'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
@@ -20,7 +28,6 @@ import {
   saveBuildLayout,
   saveSpecDocument,
 } from '@/server/projects/workspace-operations'
-import type { BuildModelPlan } from '@/features/tasks/domain/generation/model-plan'
 import type { ProjectRecord } from '@/schemas/project'
 import {
   cleanupProjectIntegrationActors,
@@ -28,7 +35,7 @@ import {
   makeIntegrationProjectId,
   type ProjectIntegrationActor,
 } from './project-integration-helpers'
-import { createP10BuildProject, type P10BuildFixture } from './p10-project-fixture'
+import { createP10BuildProject, p10FeatureTasks } from './p10-project-fixture'
 
 const databaseConfigured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
 
@@ -41,58 +48,46 @@ function response(output: unknown) {
   }
 }
 
-function buildModel(fixture: P10BuildFixture): BuildModelPlan {
+const EXTRA_FEATURES = [
+  { id: 'feat_harvest', title: 'Log harvests' },
+  { id: 'feat_report', title: 'Season report' },
+]
+
+/** The feature one Build request plans tasks for. */
+function requestedFeature(prompt: string): string {
+  const data = /<feature_data>\s*([\s\S]*?)\s*<\/feature_data>/.exec(prompt)?.[1] ?? ''
+  return (JSON.parse(data) as { feature: { id: string } }).feature.id
+}
+
+function singleTask(featureId: string, parentId = `${featureId}_view`) {
   return {
-    summary: 'Implement the garden planning workflow.',
-    phases: [
-      { key: 'foundation', title: 'Foundation' },
-      { key: 'plots', title: 'Plot management' },
-      { key: 'verification', title: 'Integration & Verification' },
-    ],
     tasks: [
       {
-        key: 'setup',
-        phaseKey: 'foundation',
-        title: 'Initialize the garden application',
-        objective: 'Create the application shell and baseline configuration.',
-        implementationScope: ['Configure the application shell and routing.'],
-        verificationRequirements: ['Verify the application starts.'],
-        featureIds: [],
-        subfeatureIds: [],
+        key: 'screen',
+        parentId,
+        title: `Build ${featureId}`,
+        objective: `Deliver ${featureId} in the garden workspace.`,
+        implementationScope: ['Render the saved records.'],
+        verificationRequirements: ['Verify the saved records are listed.'],
         requirementIds: [],
         criterionIds: [],
         designScreenIds: [],
         dependsOn: [],
       },
-      {
-        key: 'plot-form',
-        phaseKey: 'plots',
-        title: 'Implement the plot form',
-        objective: 'Add and validate a garden plot from the workspace.',
-        implementationScope: ['Render the plot form.', 'Validate the plot size.'],
-        verificationRequirements: ['Verify an invalid plot is rejected.'],
-        featureIds: [fixture.featureId],
-        subfeatureIds: [],
-        requirementIds: [fixture.requirementId].filter(Boolean),
-        criterionIds: [fixture.criterionId],
-        designScreenIds: [fixture.screenId],
-        dependsOn: ['setup'],
-      },
-      {
-        key: 'verify',
-        phaseKey: 'verification',
-        title: 'Verify the garden workflow',
-        objective: 'Check the implemented workflow against the accepted criteria.',
-        implementationScope: ['Exercise the plot workflow end to end.'],
-        verificationRequirements: ['Verify the accepted criteria pass.'],
-        featureIds: [],
-        subfeatureIds: [],
-        requirementIds: [],
-        criterionIds: [fixture.criterionId],
-        designScreenIds: [],
-        dependsOn: ['plot-form'],
-      },
     ],
+  }
+}
+
+function buildRequest(project: ProjectRecord) {
+  return {
+    projectId: project.id,
+    operationId: globalThis.crypto.randomUUID(),
+    expectedProjectRevision: project.revision ?? 0,
+    expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+    expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+    expectedSpecWriteRevision: project.prdWriteRevision!,
+    expectedAcRevision: project.acWorkspaceState!.revision,
+    expectedAcWriteRevision: project.acWriteRevision!,
   }
 }
 
@@ -165,7 +160,7 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     const { projectId } = fixture
     const provider = vi.fn<StructuredGenerator>(async (request) => {
       if (request.system === BUILD_GENERATION_SYSTEM_PROMPT) {
-        return response(buildModel(fixture))
+        return response(p10FeatureTasks(fixture))
       }
       throw new Error(`Unexpected provider prompt: ${request.system.slice(0, 60)}`)
     })
@@ -248,11 +243,7 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     if (!accepted.ok) throw new Error(accepted.reason)
     const workspace = accepted.project.taskWorkspaceState!
     expect(workspace.tasks).toHaveLength(3)
-    expect(workspace.phases?.map((phase) => phase.title)).toEqual([
-      'Foundation',
-      'Plot management',
-      'Integration & Verification',
-    ])
+    expect(workspace.phases?.map((phase) => phase.title)).toEqual(['Plot management'])
     expect(workspace.versions).toHaveLength(1)
     expect(workspace.planWriteRevision).toBe(1)
     expect(workspace.progressWriteRevision).toBe(1)
@@ -548,94 +539,244 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     expect((await reload(projectId)).downstreamArtifactStatus?.tasksNeedsReview).toBe(true)
   })
 
-  it('streams validated Build phases and tasks without touching canonical progress', async () => {
-    const fixture = await createP10BuildProject(actor, 'build-progress')
+  it('publishes each feature as soon as its tasks are valid, in any order', async () => {
+    const fixture = await createP10BuildProject(actor, 'build-progress', EXTRA_FEATURES)
     const { projectId } = fixture
-    const current = fixture.project
-    const model = buildModel(fixture)
-    const request = {
-      projectId,
-      operationId: globalThis.crypto.randomUUID(),
-      expectedProjectRevision: current.revision ?? 0,
-      expectedSpecDocumentRevision: current.prdWorkspaceState!.document.documentRevision,
-      expectedSpecMeaningfulRevision: current.prdWorkspaceState!.document.meaningfulRevision,
-      expectedSpecWriteRevision: current.prdWriteRevision!,
-      expectedAcRevision: current.acWorkspaceState!.revision,
-      expectedAcWriteRevision: current.acWriteRevision!,
-    }
-    const invalidTask = {
-      ...model.tasks[0]!,
-      key: 'invalid-reference',
-      title: 'Invalid reference task',
-      featureIds: ['invented_feature'],
-    }
     const gate = deferred()
-    const stream: StructuredStreamGenerator = () => ({
-      partials: (async function* () {
-        yield {
-          summary: model.summary,
-          phases: [model.phases[0]],
-          tasks: [model.tasks[0]],
-        }
-        await gate.promise
-        yield {
-          summary: model.summary,
-          phases: model.phases,
-          tasks: [...model.tasks, invalidTask],
-        }
-      })(),
-      completed: Promise.resolve({
-        output: model,
-        usage: { inputTokens: 80, outputTokens: 60, totalTokens: 140 },
-        finishReason: 'stop',
-      }),
-    })
     const overrides = {
-      structuredStreamGenerator: stream,
+      structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
+        const featureId = requestedFeature(request.prompt)
+        if (featureId !== fixture.featureId) return response(singleTask(featureId))
+        await gate.promise
+        return response(p10FeatureTasks(fixture))
+      },
       limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
     }
-    const started = await startBuildGenerationForAccount(
-      actor.accountId,
-      request,
-      overrides,
-      fakeEnqueue,
-    )
-    if (!started.ok) throw new Error(started.reason)
-    const operationId = started.operationId
+    const request = buildRequest(fixture.project)
+    const { operationId } = request
+    expect(
+      await startBuildGenerationForAccount(actor.accountId, request, overrides, fakeEnqueue),
+    ).toEqual({ ok: true, operationId })
     const job = runDurableAiOperationJob({ operationId }, { overrides })
 
-    await vi.waitFor(
+    const running = await vi.waitFor(
       async () => {
         const row = await getOperationById(operationId)
-        expect(OperationProgressSchema.parse(row?.progress).build?.tasks).toHaveLength(1)
+        const draft = OperationProgressSchema.parse(row?.progress).build
+        expect(draft?.tasks).toHaveLength(2)
+        return { row, draft }
       },
       { interval: 50, timeout: 10_000 },
     )
-    const running = await getOperationById(operationId)
-    expect(running?.status).toBe('running')
-    const runningProgress = OperationProgressSchema.parse(running?.progress)
-    expect(runningProgress.build?.summary).toBe(model.summary)
-    expect(runningProgress.build?.tasks[0]?.displayId).toBe('T-001')
-    // Provisional tasks never initialize canonical Build state.
+    expect(running.row?.status).toBe('running')
+    expect(running.draft?.units.map((unit) => [unit.featureId, unit.status])).toEqual([
+      ['feat_plant', 'generating'],
+      ['feat_harvest', 'ready'],
+      ['feat_report', 'ready'],
+    ])
+    // A draft never initializes the canonical Build plan.
     expect((await reload(projectId)).taskWorkspaceState ?? null).toBeNull()
 
     gate.resolve()
-    const outcome = await job
-    expect(outcome.status).toBe('completed')
+    expect((await job).status).toBe('completed')
     const finished = await getOperationById(operationId)
     expect(finished?.status).toBe('succeeded')
     expect(finished?.progress).toBeNull()
 
     const accepted = await acceptBuildGeneration({ projectId, operationId }, actor.request)
     if (!accepted.ok) throw new Error(accepted.reason)
-    expect(accepted.project.taskWorkspaceState?.tasks.length).toBe(model.tasks.length)
+    const tasks = accepted.project.taskWorkspaceState?.tasks ?? []
+    // Tasks that were already visible keep their identity and number, although a
+    // feature that comes before them in the hierarchy finished later.
+    for (const visible of running.draft?.tasks ?? []) {
+      expect(tasks.find((task) => task.id === visible.id)?.displayId).toBe(visible.displayId)
+    }
+    expect(tasks.map((task) => [task.featureIds, task.subfeatureIds])).toEqual([
+      [['feat_plant'], ['sub_validate']],
+      [['feat_plant'], ['sub_validate']],
+      [['feat_plant'], ['sub_validate']],
+      [['feat_harvest'], ['feat_harvest_view']],
+      [['feat_report'], ['feat_report_view']],
+    ])
+  }, 300_000)
+
+  it('keeps finished features when one fails and retries only that feature', async () => {
+    const fixture = await createP10BuildProject(actor, 'feature-retry', EXTRA_FEATURES)
+    const { projectId } = fixture
+    let failing = true
+    const requested: string[] = []
+    const overrides = {
+      structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
+        const featureId = requestedFeature(request.prompt)
+        requested.push(featureId)
+        if (featureId === fixture.featureId) return response(p10FeatureTasks(fixture))
+        // A real node of another branch is still not a parent of this feature.
+        return response(
+          failing && featureId === 'feat_harvest'
+            ? singleTask(featureId, 'feat_report_view')
+            : singleTask(featureId),
+        )
+      },
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const request = buildRequest(fixture.project)
+    const start = (
+      accountId: string,
+      operationId: string,
+      retry?: { operationId: string; featureIds: string[] },
+    ) =>
+      startBuildGenerationForAccount(
+        accountId,
+        { ...request, operationId, ...(retry ? { retry } : {}) },
+        overrides,
+        fakeEnqueue,
+      )
+
+    const firstId = request.operationId
+    await start(actor.accountId, firstId)
+    expect((await runDurableAiOperationJob({ operationId: firstId }, { overrides })).status).toBe(
+      'failed',
+    )
+    const draft = OperationProgressSchema.parse((await getOperationById(firstId))?.progress).build
+    expect(draft?.units.map((unit) => [unit.featureId, unit.status, unit.failure])).toEqual([
+      ['feat_plant', 'ready', undefined],
+      ['feat_harvest', 'failed', 'invalid-output'],
+      ['feat_report', 'ready', undefined],
+    ])
+    expect(draft?.tasks).toHaveLength(4)
+    expect(
+      await acceptBuildGeneration({ projectId, operationId: firstId }, actor.request),
+    ).toMatchObject({ ok: false })
+    // This is what a reloaded page finds.
+    expect(await recoverBuildGenerationOperation({ projectId }, actor.request)).toMatchObject({
+      ok: true,
+      operationId: null,
+      partialOperationId: firstId,
+    })
+
+    const retry = { operationId: firstId, featureIds: ['feat_harvest'] }
+    expect(
+      await start(actor.accountId, globalThis.crypto.randomUUID(), {
+        operationId: firstId,
+        featureIds: ['feat_plant'],
+      }),
+    ).toMatchObject({ ok: false })
+    expect(await start(other.accountId, globalThis.crypto.randomUUID(), retry)).toMatchObject({
+      ok: false,
+    })
+
+    failing = false
+    requested.length = 0
+    const retryId = globalThis.crypto.randomUUID()
+    expect(await start(actor.accountId, retryId, retry)).toEqual({ ok: true, operationId: retryId })
+    // A second request while the retry is active joins it.
+    expect(await start(actor.accountId, globalThis.crypto.randomUUID(), retry)).toEqual({
+      ok: true,
+      operationId: retryId,
+    })
+    await runJob(retryId, overrides)
+    expect(requested).toEqual(['feat_harvest'])
+
+    const accepted = await acceptBuildGeneration({ projectId, operationId: retryId }, actor.request)
+    if (!accepted.ok) throw new Error(accepted.reason)
+    const workspace = accepted.project.taskWorkspaceState!
+    expect(workspace.tasks.map((task) => task.featureIds[0])).toEqual([
+      'feat_plant',
+      'feat_plant',
+      'feat_plant',
+      'feat_harvest',
+      'feat_report',
+    ])
+    expect(
+      workspace.tasks.filter((task) => draft?.tasks.some((kept) => kept.id === task.id)),
+    ).toHaveLength(4)
+
+    // Completing a task ahead of its prerequisites needs an acknowledgement.
+    const done = {
+      kind: 'set-status' as const,
+      projectId,
+      taskId: workspace.tasks[1]!.id,
+      status: 'Done' as const,
+      expectedProgressWriteRevision: workspace.progressWriteRevision!,
+    }
+    expect(await mutateBuildProgress(done, actor.request)).toMatchObject({ ok: false })
+    expect(
+      await mutateBuildProgress({ ...done, acknowledgeWarning: true }, actor.request),
+    ).toMatchObject({ ok: true })
+    expect((await reload(projectId)).taskWorkspaceState?.tasks[1]?.status).toBe('Done')
+  }, 300_000)
+
+  it('keeps finished features when the user cancels and never initializes a plan', async () => {
+    const fixture = await createP10BuildProject(actor, 'feature-cancel', EXTRA_FEATURES)
+    const { projectId } = fixture
+    const gate = deferred()
+    const requested: string[] = []
+    const overrides = {
+      structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
+        const featureId = requestedFeature(request.prompt)
+        requested.push(featureId)
+        if (featureId === fixture.featureId) return response(p10FeatureTasks(fixture))
+        await gate.promise
+        return response(singleTask(featureId))
+      },
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const request = buildRequest(fixture.project)
+    const { operationId } = request
+    await startBuildGenerationForAccount(actor.accountId, request, overrides, fakeEnqueue)
+    const job = runDurableAiOperationJob({ operationId }, { overrides })
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(operationId)
+        expect(OperationProgressSchema.parse(row?.progress).build?.tasks).toHaveLength(3)
+      },
+      { interval: 50, timeout: 10_000 },
+    )
+    expect(await cancelAiOperationOperation({ operationId }, actor.request)).toMatchObject({
+      ok: true,
+    })
+    gate.resolve()
+    expect((await job).status).toBe('failed')
+
+    const row = await getOperationById(operationId)
+    expect(row?.status).toBe('cancelled')
+    // Results that arrive after the cancellation are not added.
+    expect(OperationProgressSchema.parse(row?.progress).build?.tasks).toHaveLength(3)
+    expect(requested).toHaveLength(3)
+    expect((await reload(projectId)).taskWorkspaceState).toBeUndefined()
+  }, 300_000)
+
+  it('never accepts a plan with a task outside the confirmed Scope', async () => {
+    const fixture = await createP10BuildProject(actor, 'misplaced-task')
+    const { projectId } = fixture
+    const overrides = {
+      structuredGenerator: async () => response(p10FeatureTasks(fixture)),
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const request = buildRequest(fixture.project)
+    const { operationId } = request
+    await startBuildGenerationForAccount(actor.accountId, request, overrides, fakeEnqueue)
+    await runJob(operationId, overrides)
+
+    const stored = JSON.stringify((await getOperationById(operationId))?.result)
+    expect(stored).toContain('sub_validate')
+    await getDatabase()
+      .update(executionOperations)
+      .set({ result: JSON.parse(stored.replaceAll('sub_validate', 'sub_invented')) })
+      .where(eq(executionOperations.id, operationId))
+
+    expect(await acceptBuildGeneration({ projectId, operationId }, actor.request)).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+    })
+    expect((await reload(projectId)).taskWorkspaceState).toBeUndefined()
   }, 300_000)
 
   it('rejects acceptance after the Spec changes and never initializes an artifact', async () => {
     const fixture = await createP10BuildProject(actor, 'stale-accept')
     const provider = vi.fn<StructuredGenerator>(async (request) => {
       if (request.system === BUILD_GENERATION_SYSTEM_PROMPT) {
-        return response(buildModel(fixture))
+        return response(p10FeatureTasks(fixture))
       }
       throw new Error('Unexpected provider prompt')
     })
@@ -684,7 +825,7 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     expect((await reload(fixture.projectId)).taskWorkspaceState).toBeUndefined()
   })
 
-  it('fails honestly when a canonical source changes during execution', async () => {
+  it('never applies a plan whose canonical source changed during execution', async () => {
     const fixture = await createP10BuildProject(actor, 'source-race')
     let changed = false
     const provider = vi.fn<StructuredGenerator>(async (request) => {
@@ -704,7 +845,7 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
         )
         if (!saved.ok) throw new Error(`Spec change failed: ${saved.reason}`)
       }
-      return response(buildModel(fixture))
+      return response(p10FeatureTasks(fixture))
     })
     const overrides = {
       structuredGenerator: provider,
@@ -728,10 +869,10 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
       fakeEnqueue,
     )
     if (!started.ok) throw new Error(started.reason)
-    const outcome = await runDurableAiOperationJob({ operationId }, { overrides })
-    expect(outcome.status).toBe('failed')
-    const status = await getAiOperationStatusOperation({ operationId }, actor.request)
-    expect(status).toMatchObject({ ok: true, operation: { status: 'failed' } })
+    await runJob(operationId, overrides)
+    expect(
+      await acceptBuildGeneration({ projectId: fixture.projectId, operationId }, actor.request),
+    ).toMatchObject({ ok: false, reason: 'stale' })
     expect((await reload(fixture.projectId)).taskWorkspaceState).toBeUndefined()
   })
 })

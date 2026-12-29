@@ -10,6 +10,41 @@ import type { ProjectRecord } from '@/schemas/project'
 import { createP09DesignProject } from './p09-project-fixture'
 import type { ProjectIntegrationActor } from './project-integration-helpers'
 
+/** Tasks of the fixture feature in the per-feature shape the provider returns. */
+export function p10FeatureTasks(fixture: P10BuildFixture) {
+  const task = (
+    key: string,
+    title: string,
+    overrides: Partial<Record<'criterionIds' | 'designScreenIds' | 'dependsOn', string[]>> = {},
+  ) => ({
+    key,
+    parentId: 'sub_validate',
+    title,
+    objective: `${title} for the garden workspace.`,
+    implementationScope: [`Implement: ${title}.`],
+    verificationRequirements: [`Verify: ${title}.`],
+    requirementIds: [] as string[],
+    criterionIds: [] as string[],
+    designScreenIds: [] as string[],
+    dependsOn: [] as string[],
+    ...overrides,
+  })
+  return {
+    tasks: [
+      task('setup', 'Initialize the garden application'),
+      task('plot-form', 'Implement the plot form', {
+        criterionIds: [fixture.criterionId],
+        designScreenIds: [fixture.screenId],
+        dependsOn: ['setup'],
+      }),
+      task('verify', 'Verify the garden workflow', {
+        criterionIds: [fixture.criterionId],
+        dependsOn: ['plot-form'],
+      }),
+    ],
+  }
+}
+
 export interface P10BuildFixture {
   projectId: string
   projectName: string
@@ -41,8 +76,9 @@ function designHtml(title: string, body: string): string {
 export async function createP10BuildProject(
   actor: ProjectIntegrationActor,
   label: string,
+  extraFeatures: readonly { id: string; title: string }[] = [],
 ): Promise<P10BuildFixture> {
-  const base = await createP09DesignProject(actor, label)
+  const base = await createP09DesignProject(actor, label, extraFeatures)
   const provider: StructuredGenerator = async (request) => {
     if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
       return response({

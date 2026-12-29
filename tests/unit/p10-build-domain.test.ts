@@ -4,7 +4,10 @@ import {
   validateCanonicalBuildTasks,
   type BuildPlanValidationSource,
 } from '@/features/tasks/domain/generation/build-plan'
-import type { BuildModelPlan } from '@/features/tasks/domain/generation/model-plan'
+import {
+  BUILD_MAX_MODEL_TASKS,
+  type BuildModelPlan,
+} from '@/features/tasks/domain/generation/model-plan'
 import { AcceptanceCriterionSchema } from '@/schemas/ac'
 import type { ImplementationTask } from '@/schemas/task'
 import { buildSourceNeedsReview } from '@/features/tasks/domain/content-revision'
@@ -279,7 +282,7 @@ describe('P10 Build plan semantic validation', () => {
 
   it('rejects oversized plans instead of truncating them', () => {
     const huge = model()
-    huge.tasks = Array.from({ length: 81 }, (_, index) => ({
+    huge.tasks = Array.from({ length: BUILD_MAX_MODEL_TASKS + 1 }, (_, index) => ({
       ...model().tasks[0]!,
       key: `task-${index}`,
       title: `Task number ${index}`,

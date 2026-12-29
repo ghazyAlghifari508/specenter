@@ -1,22 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { provisionalBuildPlanFromPartial } from '@/server/ai/build-generation'
+import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { setTaskStatus } from '@/features/tasks/domain/task-commands'
 import {
+  applyBuildDraftChanges,
+  composeDraftTaskWorkspace,
+  EMPTY_BUILD_DRAFT_CHANGES,
+  recordBuildDraftChanges,
+} from '@/features/tasks/domain/generation/draft-workspace'
+import {
+  allocateFeatureTaskLimits,
+  findMisplacedBuildTasks,
+  planFeatureTasks,
+} from '@/features/tasks/domain/generation/feature-tasks'
+import {
+  BUILD_PROGRESS_LIMITS,
   boundBuildProvisional,
+  createQueuedBuildPlan,
+  queueBuildUnits,
+  reconcileBuildProvisional,
+  resolveBuildScope,
+  settleBuildUnits,
   type BuildProvisionalDocument,
 } from '@/features/tasks/domain/generation/provisional-plan'
-import { validateAndBuildBuildPlan } from '@/features/tasks/domain/generation/build-plan'
 import { AcceptanceCriterionSchema } from '@/schemas/ac'
+import type { ImplementationTask } from '@/schemas/task'
 
-const featureNodes = [
-  { id: 'root', kind: 'project' as const, parentId: null, title: 'LedgerLeaf' },
-  { id: 'mod_tx', kind: 'module' as const, parentId: 'root', title: 'Transactions' },
-  { id: 'feat_add', kind: 'feature' as const, parentId: 'mod_tx', title: 'Record expense' },
-  {
-    id: 'sub_form',
-    kind: 'subfeature' as const,
-    parentId: 'feat_add',
-    title: 'Enter expense details',
-  },
+const NOW = '2026-12-25T00:00:00.000Z'
+
+function node(
+  id: string,
+  kind: FeatureHierarchyNode['kind'],
+  parentId: string | null,
+  title: string,
+  order: number,
+): FeatureHierarchyNode {
+  return { id, kind, parentId, title, description: '', priority: null, order }
+}
+
+const nodes: FeatureHierarchyNode[] = [
+  node('root', 'project', null, 'LedgerLeaf', 0),
+  node('mod_tx', 'module', 'root', 'Transactions', 0),
+  node('feat_add', 'feature', 'mod_tx', 'Record expense', 0),
+  node('sub_form', 'subfeature', 'feat_add', 'Enter details', 0),
+  node('sub_save', 'subfeature', 'feat_add', 'Save expense', 1),
+  node('feat_list', 'feature', 'mod_tx', 'List expenses', 1),
+  node('mod_reports', 'module', 'root', 'Reports', 1),
+  node('feat_export', 'feature', 'mod_reports', 'Export report', 0),
+  node('mod_empty', 'module', 'root', 'Later', 2),
 ]
 
 const criterion = AcceptanceCriterionSchema.parse({
@@ -30,172 +60,269 @@ const criterion = AcceptanceCriterionSchema.parse({
   givenText: 'The ledger is open.',
   whenText: 'The user records an expense.',
   thenText: 'The expense is saved.',
-  createdAt: '2026-12-25T00:00:00.000Z',
-  updatedAt: '2026-12-25T00:00:00.000Z',
+  createdAt: NOW,
+  updatedAt: NOW,
 })
 
 const source = {
   projectId: 'proj_build',
-  featureNodes,
+  featureNodes: nodes,
   requirements: [{ id: 'sec_overview', text: 'Overview' }],
   criteria: [criterion],
   designScreens: [],
 }
 
-const phases = [
-  { key: 'p1', title: 'Foundation' },
-  { key: 'p2', title: 'Expense workflows' },
-]
+const scope = resolveBuildScope(nodes)
+const featureOf = (id: string) => scope.features.find((feature) => feature.id === id)!
 
-function task(key: string, phaseKey: string, dependsOn: string[] = [], overrides = {}) {
+function task(key: string, parentId: string, overrides: Record<string, unknown> = {}) {
   return {
     key,
-    phaseKey,
+    parentId,
     title: `Task ${key}`,
-    objective: 'Deliver the described implementation outcome for this project.',
+    objective: 'Deliver the described implementation outcome.',
     implementationScope: ['Implement the task scope'],
     verificationRequirements: ['Verify the task outcome'],
-    featureIds: [],
-    subfeatureIds: [],
     requirementIds: [],
     criterionIds: [],
     designScreenIds: [],
-    dependsOn,
+    dependsOn: [],
     ...overrides,
   }
 }
 
-const generatedAt = '2026-12-25T00:00:00.000Z'
+function plan(
+  featureId: string,
+  tasks: readonly unknown[],
+  planned: readonly ImplementationTask[] = [],
+  maxTasks = 8,
+) {
+  return planFeatureTasks({
+    raw: { tasks },
+    feature: featureOf(featureId),
+    source,
+    planned,
+    maxTasks,
+    generatedAt: NOW,
+  })
+}
 
-describe('provisional Build plan extraction', () => {
-  it('keeps validated phases and tasks whose dependencies are satisfied', () => {
-    const provisional = provisionalBuildPlanFromPartial(
-      {
-        summary: 'Build the ledger in two phases.',
-        phases,
-        tasks: [
-          task('t1', 'p1'),
-          task('t2', 'p2', ['t1'], {
-            featureIds: ['feat_add'],
-            subfeatureIds: ['sub_form', 'invented_subfeature'],
-            criterionIds: ['AC-001', 'display-id-not-canonical'],
-            designScreenIds: ['invented_screen'],
-          }),
-          task('t3', 'p2', ['missing_dependency']),
-          task('t4', 'p1', [], { featureIds: ['invented_feature'] }),
-          task('t5', 'p2', ['t2']),
-        ],
-      },
-      source,
-      generatedAt,
-    )
-    if (!provisional) throw new Error('Expected a provisional Build plan.')
-    expect(provisional.summary).toBe('Build the ledger in two phases.')
-    expect(provisional.phases.map((phase) => phase.title)).toEqual([
-      'Foundation',
-      'Expense workflows',
+function numbered(tasks: ReturnType<typeof plan>['tasks'], from = 1): ImplementationTask[] {
+  return tasks.map((entry, index) => ({
+    ...entry,
+    displayId: `T-${String(from + index).padStart(3, '0')}`,
+  }))
+}
+
+const addTasks = numbered(
+  plan('feat_add', [task('form', 'sub_form'), task('save', 'sub_save', { dependsOn: ['form'] })])
+    .tasks,
+)
+
+function draft(overrides: Partial<BuildProvisionalDocument> = {}): BuildProvisionalDocument {
+  return {
+    featureRevision: 'hier_1',
+    units: [
+      { featureId: 'feat_add', status: 'ready' },
+      { featureId: 'feat_list', status: 'generating', attemptId: 'attempt_1' },
+      { featureId: 'feat_export', status: 'queued' },
+    ],
+    phases: scope.phases,
+    tasks: addTasks,
+    updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+describe('Build hierarchy from the confirmed Scope', () => {
+  it('registers every feature under its area before any task exists', () => {
+    const queued = createQueuedBuildPlan(nodes, 'hier_1')
+    expect(queued?.units).toEqual([
+      { featureId: 'feat_add', status: 'queued' },
+      { featureId: 'feat_list', status: 'queued' },
+      { featureId: 'feat_export', status: 'queued' },
     ])
-    expect(provisional.tasks.map((item) => item.displayId)).toEqual([
-      'T-001',
-      'T-002',
-      'T-003',
-      'T-004',
-    ])
-    expect(provisional.tasks.map((item) => item.title)).toEqual([
-      'Task t1',
-      'Task t2',
-      'Task t4',
-      'Task t5',
-    ])
-    const t2 = provisional.tasks[1]
-    if (!t2) throw new Error('Expected the second task.')
-    expect(t2.prerequisiteTaskIds).toEqual([provisional.tasks[0]?.id])
-    expect(t2.status).toBe('To do')
-    // Unknown provider references are filtered exactly like final acceptance;
-    // valid subfeatures imply their owning feature.
-    expect(t2.featureIds).toEqual(['feat_add'])
-    expect(t2.subfeatureIds).toEqual(['sub_form'])
-    expect(t2.sourceCriterionIds).toEqual(['AC-001'])
-    expect(provisional.tasks[2]?.featureIds).toEqual([])
+    // An area without features holds no work and becomes no phase.
+    expect(queued?.phases.map((phase) => phase.title)).toEqual(['Transactions', 'Reports'])
+    expect(queued?.tasks).toEqual([])
   })
 
-  it('keeps identities stable as more tasks stream in', () => {
-    const first = provisionalBuildPlanFromPartial(
-      { summary: 'Plan', phases, tasks: [task('t1', 'p1'), task('t2', 'p1', ['t1'])] },
-      source,
-      generatedAt,
-    )
-    const second = provisionalBuildPlanFromPartial(
-      {
-        summary: 'Plan',
-        phases,
-        tasks: [task('t1', 'p1'), task('t2', 'p1', ['t1']), task('t3', 'p2')],
-      },
-      source,
-      generatedAt,
-    )
-    if (!first || !second) throw new Error('Expected provisional plans.')
-    expect(second.tasks.slice(0, 2).map((item) => item.id)).toEqual(
-      first.tasks.map((item) => item.id),
-    )
+  it('never lets the task allowances exceed what one plan can hold', () => {
+    const limits = allocateFeatureTaskLimits(scope.features)
+    expect(limits?.get('feat_add')).toBeGreaterThan(limits?.get('feat_list') ?? 0)
+    const many = Array.from({ length: BUILD_PROGRESS_LIMITS.maxTasks }, (_, index) => ({
+      ...featureOf('feat_list'),
+      id: `feat_${index}`,
+    }))
+    const total = [...allocateFeatureTaskLimits(many)!.values()].reduce((sum, max) => sum + max, 0)
+    expect(total).toBeLessThanOrEqual(BUILD_PROGRESS_LIMITS.maxTasks)
+    expect(allocateFeatureTaskLimits([...many, featureOf('feat_add')])).toBeNull()
+  })
+})
+
+describe('tasks of one feature', () => {
+  it('attaches tasks to the subfeature, or to a feature that has none', () => {
+    const [form, save] = addTasks
+    expect(form).toMatchObject({ featureIds: ['feat_add'], subfeatureIds: ['sub_form'] })
+    expect(save?.prerequisiteTaskIds).toEqual([form?.id])
+    const list = plan('feat_list', [task('table', 'feat_list')])
+    expect(list).toMatchObject({ covered: true, issues: [] })
+    expect(list.tasks[0]).toMatchObject({ featureIds: ['feat_list'], subfeatureIds: [] })
+    expect(list.tasks[0]?.phaseId).toBe(scope.phases[0]?.id)
   })
 
-  it('stops at an incomplete phase and drops tasks that reference it', () => {
-    const provisional = provisionalBuildPlanFromPartial(
-      {
-        summary: 'Plan',
-        phases: [phases[0], { key: 'p2' }],
-        tasks: [task('t1', 'p1'), task('t2', 'p2')],
-      },
-      source,
-      generatedAt,
-    )
-    if (!provisional) throw new Error('Expected a provisional Build plan.')
-    expect(provisional.phases.map((phase) => phase.title)).toEqual(['Foundation'])
-    expect(provisional.tasks.map((item) => item.title)).toEqual(['Task t1'])
+  it('refuses every parent outside the feature and keeps the valid neighbours', () => {
+    const result = plan('feat_add', [
+      task('invented', 'sub_invented'),
+      task('foreign', 'feat_list'),
+      task('root', 'root'),
+      task('area', 'mod_tx'),
+      task('whole-feature', 'feat_add'),
+      { key: 'no-parent', title: 'Task without a parent' },
+      task('form', 'sub_form'),
+    ])
+    expect(result.rejected).toEqual([
+      'unknown-parent',
+      'foreign-parent',
+      'wrong-parent-kind',
+      'wrong-parent-kind',
+      'wrong-parent-kind',
+      'malformed',
+    ])
+    expect(result.tasks.map((entry) => entry.title)).toEqual(['Task form'])
+    // A title that names the missing subfeature never stands in for its id.
+    expect(result.covered).toBe(false)
+    expect(result.issues.join(' ')).toContain('sub_save')
   })
 
-  it('returns null when no phase or task is valid', () => {
+  it('drops unknown references but keeps the task', () => {
+    const result = plan(
+      'feat_list',
+      [
+        task('table', 'feat_list', {
+          criterionIds: ['AC-001', 'AC-999'],
+          requirementIds: ['sec_invented'],
+          dependsOn: ['task_of_another_project', addTasks[0]!.id],
+        }),
+      ],
+      addTasks,
+    )
+    expect(result.issues).toEqual([])
+    expect(result.droppedReferences).toBe(3)
+    expect(result.tasks[0]).toMatchObject({
+      sourceCriterionIds: ['AC-001'],
+      sourceRequirementIds: [],
+      prerequisiteTaskIds: [addTasks[0]!.id],
+    })
+  })
+
+  it('never stores a dependency cycle', () => {
+    const result = plan('feat_add', [
+      task('form', 'sub_form', { dependsOn: ['save', 'form'] }),
+      task('save', 'sub_save', { dependsOn: ['form'] }),
+    ])
+    expect(result.issues.join(' ')).toContain('cycle')
+    const edges = result.tasks.flatMap((entry) => entry.prerequisiteTaskIds)
+    expect(edges).toHaveLength(1)
+  })
+
+  it('adds only what a retried feature is missing', () => {
+    const existing = addTasks.slice(0, 1)
+    const result = plan('feat_add', [task('form', 'sub_form'), task('save', 'sub_save')], existing)
+    expect(result.tasks.map((entry) => entry.id)).toEqual([addTasks[1]!.id])
+    expect(result.tasks[0]!.order).toBeGreaterThan(existing[0]!.order)
+    expect(result.covered).toBe(true)
+  })
+
+  it('finds tasks of a complete plan that have no valid parent', () => {
+    const [form] = addTasks
+    const orphan = { ...form!, id: 'orphan', featureIds: [], subfeatureIds: [] }
+    const foreign = { ...form!, id: 'foreign', subfeatureIds: ['sub_of_other'] }
+    const shared = { ...form!, id: 'shared', featureIds: ['feat_add', 'feat_list'] }
     expect(
-      provisionalBuildPlanFromPartial({ phases: [], tasks: [] }, source, generatedAt),
-    ).toBeNull()
-    expect(
-      provisionalBuildPlanFromPartial(
-        { summary: 'Plan', phases, tasks: [task('t1', 'p1', ['unknown'])] },
-        source,
-        generatedAt,
+      findMisplacedBuildTasks([...addTasks, orphan, foreign, shared], scope.features).map(
+        (entry) => entry.id,
       ),
-    ).toBeNull()
-    expect(provisionalBuildPlanFromPartial(null, source, generatedAt)).toBeNull()
+    ).toEqual(['orphan', 'foreign', 'shared'])
+  })
+})
+
+describe('snapshots of a plan in progress', () => {
+  it('ignores repeated and older snapshots and keeps unchanged entries', () => {
+    const current = draft()
+    expect(reconcileBuildProvisional(current, structuredClone(current))).toBe(current)
+    expect(
+      reconcileBuildProvisional(
+        current,
+        draft({ tasks: [], updatedAt: '2026-12-24T00:00:00.000Z' }),
+      ),
+    ).toBe(current)
+
+    const list = numbered(plan('feat_list', [task('table', 'feat_list')]).tasks, 3)
+    const next = reconcileBuildProvisional(
+      current,
+      structuredClone(draft({ tasks: [...addTasks, ...list], updatedAt: '2026-12-25T00:00:01Z' })),
+    )
+    expect(next.tasks).toHaveLength(3)
+    expect(next.tasks[0]).toBe(current.tasks[0])
+    expect(next.units).toBe(current.units)
   })
 
-  it('bounds the preview and preserves dependency closure when trimming', () => {
-    const tasks = Array.from({ length: 60 }, (_, index) =>
-      task(`t${index}`, index % 2 === 0 ? 'p1' : 'p2', index === 0 ? [] : [`t${index - 1}`], {
-        objective: 'A long implementation objective. '.repeat(100),
-      }),
-    )
-    const built = validateAndBuildBuildPlan(
-      { summary: 'Large plan', phases, tasks },
-      source,
-      generatedAt,
-    )
-    if (!built.ok) throw new Error(`Expected a valid plan: ${built.errors.join(' ')}`)
-    const document: BuildProvisionalDocument = {
-      summary: 'Large plan',
-      phases: built.plan.phases,
-      tasks: built.plan.tasks,
-      updatedAt: generatedAt,
+  it('stops waiting features when the operation ends and requeues only the requested one', () => {
+    const settled = settleBuildUnits(draft())
+    expect(settled.units.map((unit) => unit.status)).toEqual(['ready', 'cancelled', 'cancelled'])
+    expect(settled.tasks).toBe(addTasks)
+    expect(
+      queueBuildUnits(settled, ['feat_add', 'feat_export']).units.map((unit) => unit.status),
+    ).toEqual(['ready', 'cancelled', 'queued'])
+  })
+
+  it('refuses a snapshot that is too large instead of dropping tasks from it', () => {
+    expect(boundBuildProvisional(draft())).toEqual(draft())
+    const huge = {
+      ...addTasks[0]!,
+      description: 'x'.repeat(BUILD_PROGRESS_LIMITS.maxSerializedBytes),
     }
-    const bounded = boundBuildProvisional(document)
-    if (!bounded) throw new Error('Expected a bounded Build preview.')
-    expect(bounded.tasks.length).toBeLessThan(60)
-    expect(new TextEncoder().encode(JSON.stringify(bounded)).byteLength).toBeLessThanOrEqual(
-      64 * 1024,
-    )
-    const ids = new Set(bounded.tasks.map((item) => item.id))
-    for (const item of bounded.tasks) {
-      expect(item.prerequisiteTaskIds.every((dependency) => ids.has(dependency))).toBe(true)
-    }
+    expect(boundBuildProvisional(draft({ tasks: [huge] }))).toBeNull()
+  })
+})
+
+describe('user changes on a plan in progress', () => {
+  const compose = (
+    document: BuildProvisionalDocument,
+    previous: ReturnType<typeof composeDraftTaskWorkspace> | null = null,
+    changes = EMPTY_BUILD_DRAFT_CHANGES,
+  ) => composeDraftTaskWorkspace({ projectId: 'proj_build', document, changes, previous })
+
+  it('keeps a completed task when later snapshots arrive and after a reload', () => {
+    const first = compose(draft())
+    const selected = { ...first, selectedTaskId: addTasks[0]!.id }
+    const done = setTaskStatus(selected, addTasks[0]!.id, 'Done').state
+    const list = numbered(plan('feat_list', [task('table', 'feat_list')]).tasks, 3)
+    const later = draft({ tasks: [...addTasks, ...list], updatedAt: '2026-12-25T00:00:01Z' })
+
+    const next = compose(later, done)
+    expect(next.tasks.map((entry) => entry.status)).toEqual(['Done', 'To do', 'To do'])
+    expect(next.tasks[0]).toBe(done.tasks[0])
+    expect(next.selectedTaskId).toBe(addTasks[0]!.id)
+
+    const changes = recordBuildDraftChanges(EMPTY_BUILD_DRAFT_CHANGES, next)
+    const reloaded = compose(later, null, changes)
+    expect(reloaded.tasks[0]?.status).toBe('Done')
+    expect(reloaded.kanbanOrder.Done).toEqual([addTasks[0]!.id])
+    expect(reloaded.selectedTaskId).toBe(addTasks[0]!.id)
+
+    // The accepted plan starts without the changes and receives them once.
+    const accepted = applyBuildDraftChanges(compose(later), changes)
+    expect(accepted.tasks.map((entry) => entry.status)).toEqual(['Done', 'To do', 'To do'])
+  })
+
+  it('forgets a status that the user took back', () => {
+    const done = setTaskStatus(compose(draft()), addTasks[0]!.id, 'Done').state
+    const changes = recordBuildDraftChanges(EMPTY_BUILD_DRAFT_CHANGES, done)
+    const reverted = setTaskStatus(done, addTasks[0]!.id, 'To do').state
+    expect(recordBuildDraftChanges(changes, reverted).statuses).not.toMatchObject({
+      [addTasks[0]!.id]: { status: 'Done' },
+    })
   })
 })

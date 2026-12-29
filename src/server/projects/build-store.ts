@@ -14,6 +14,8 @@ import {
   validateCanonicalBuildTasks,
   type BuildPlanValidationSource,
 } from '@/features/tasks/domain/generation/build-plan'
+import { findMisplacedBuildTasks } from '@/features/tasks/domain/generation/feature-tasks'
+import { resolveBuildScope } from '@/features/tasks/domain/generation/provisional-plan'
 import {
   acknowledgeTaskReview,
   addTask,
@@ -451,7 +453,15 @@ export async function acceptBuildGenerationRow(
     }, 0)
     if (payload.nextDisplayNumber <= highestDisplayNumber) return failed('invalid')
     const referenceSource = await loadBuildReferenceSource(tx, row, designArtifact)
-    const errors = validateCanonicalBuildTasks(tasks, phases, referenceSource)
+    // A generated plan has one hierarchy, the confirmed Scope: every task belongs
+    // to exactly one of its features or subfeatures.
+    const scope = resolveBuildScope(row.featureCanvasState?.nodes ?? [])
+    const errors = [
+      ...findMisplacedBuildTasks(tasks, scope.features).map(
+        (task) => `Task ${task.displayId} has no valid parent.`,
+      ),
+      ...validateCanonicalBuildTasks(tasks, phases, referenceSource),
+    ]
     if (errors.length > 0) {
       log.warn({ projectId: row.id, errors }, 'Rejected accepted Build plan')
       return failed('invalid')
