@@ -16,6 +16,7 @@ import {
   ProjectDesignSourceReferencesSchema,
 } from './design'
 import {
+  ArchitectureModeSchema,
   FeatureGenerationHandoffSchema,
   StackSelectionItemSchema,
   TechStackBaselineSchema,
@@ -379,6 +380,7 @@ export const RecommendTechStackAiInputSchema = z
     projectId: ProjectIdSchema,
     projectName: z.string().min(1).max(200).optional(),
     confirmedDiscovery: ConfirmedDiscoveryContextSchema,
+    architectureMode: ArchitectureModeSchema.optional(),
   })
   .strict()
 export type RecommendTechStackAiInput = z.infer<typeof RecommendTechStackAiInputSchema>
@@ -390,6 +392,7 @@ export const RetryTechStackCategoryAiInputSchema = z
     projectName: z.string().min(1).max(200).optional(),
     confirmedDiscovery: ConfirmedDiscoveryContextSchema,
     categoryId: z.string().min(1).max(100),
+    architectureMode: ArchitectureModeSchema.optional(),
   })
   .strict()
 export type RetryTechStackCategoryAiInput = z.infer<typeof RetryTechStackCategoryAiInputSchema>

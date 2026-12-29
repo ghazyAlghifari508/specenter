@@ -1,5 +1,7 @@
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type { ProjectPlatform } from '@/schemas/project'
 import type {
+  ArchitectureMode,
   CompatibilityResult,
   FeatureGenerationHandoff,
   ProjectTechStackDraft,
@@ -37,6 +39,9 @@ export interface RecommendStackRequest {
   projectId: string
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
+  platform?: ProjectPlatform
+  architectureMode?: ArchitectureMode
+  existingSelections?: readonly StackSelectionItem[]
   signal?: AbortSignal
   delayMs?: number
   outcome?: TechStackRecommendOutcome
@@ -47,6 +52,8 @@ export interface RetryCategoryRecommendationRequest {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
   categoryId: string
+  platform?: ProjectPlatform
+  architectureMode?: ArchitectureMode
   signal?: AbortSignal
   delayMs?: number
 }
@@ -63,6 +70,7 @@ export interface GenerateFeaturesRequest {
   confirmedDiscovery: ConfirmedDiscoveryContext
   draft: ProjectTechStackDraft
   operationId: string
+  platform?: ProjectPlatform
   expectedStackWriteRevision?: number
   onStatus?: (status: 'queued' | 'running' | 'cancellation_requested', operationId: string) => void
   signal?: AbortSignal

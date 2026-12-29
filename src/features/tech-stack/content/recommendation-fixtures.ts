@@ -3,6 +3,7 @@ import type { ProjectPlatform } from '@/schemas/project'
 import {
   computeDiscoveryRevision,
   computeStackRevision,
+  type ArchitectureMode,
   type FeatureSeedNode,
   type ProjectTechStackDraft,
   type RecommendationTemplateKey,
@@ -11,6 +12,13 @@ import {
   type TechStackBaseline,
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
+import {
+  getCoreCategoryIdsForArchitecture,
+  getOptionalCategoryIdsForArchitecture,
+  isMobileArchitectureMode,
+  isSimpleInformationalProject,
+  resolveArchitectureMode,
+} from '../domain/architecture'
 import { CORE_CATEGORY_DEFINITIONS } from './technology-catalog'
 import { decomposeFeatureSeedNodes } from './feature-decomposition'
 import { extractConfirmedCapabilities, slugifyCapability } from './confirmed-scope-capabilities'
@@ -172,7 +180,7 @@ export function detectRecommendationTemplate(
   const isFinance = productDomains.includes('finance')
 
   if (
-    projectPlatform === undefined &&
+    projectPlatform !== 'mobile' &&
     (platform === 'backend-api' ||
       /\b(ledger api|fastapi|backend service|microservice)\b/.test(combined))
   ) {
@@ -194,7 +202,13 @@ export function detectRecommendationTemplate(
 }
 
 /** Core category coverage expected for each deterministic recommendation template. */
-export function getTemplateCategoryIds(templateKey: RecommendationTemplateKey): string[] {
+export function getTemplateCategoryIds(
+  templateKey: RecommendationTemplateKey,
+  architectureMode?: ArchitectureMode,
+): string[] {
+  if (architectureMode) {
+    return getCoreCategoryIdsForArchitecture(architectureMode)
+  }
   if (templateKey === 'campus-hub-mobile' || templateKey === 'generic-mobile') {
     return ['mobile-framework', 'programming-language', 'backend-service', 'local-storage']
   }
@@ -207,43 +221,107 @@ export function getTemplateCategoryIds(templateKey: RecommendationTemplateKey): 
   return ['frontend', 'framework', 'database', 'styling']
 }
 
+function defaultArchitectureForTemplate(
+  templateKey: Exclude<RecommendationTemplateKey, 'manual-web'>,
+  platform?: ProjectPlatform,
+): ArchitectureMode {
+  if (templateKey === 'ledger-api-backend' || templateKey === 'backend-api') {
+    return 'backend-only'
+  }
+  if (templateKey === 'campus-hub-mobile') {
+    return 'mobile-baas'
+  }
+  if (templateKey === 'generic-mobile' || platform === 'mobile') {
+    return 'mobile-baas'
+  }
+  return 'full-stack-framework'
+}
+
+function expandDraftCategoriesWithOptional(
+  baseCategories: readonly StackCategoryDefinition[],
+  baseItems: readonly StackSelectionItem[],
+  architectureMode: ArchitectureMode,
+): { categories: StackCategoryDefinition[]; selections: StackSelectionItem[] } {
+  const categories = baseCategories.map((cat) => ({ ...cat }))
+  const selections = baseItems.map((item) => ({ ...item }))
+  const existingIds = new Set(categories.map((cat) => cat.id))
+
+  for (const optionalId of getOptionalCategoryIdsForArchitecture(architectureMode)) {
+    if (existingIds.has(optionalId)) continue
+    const def = CORE_CATEGORY_DEFINITIONS[optionalId]
+    if (!def) continue
+    existingIds.add(optionalId)
+    categories.push({ ...def, required: false })
+    selections.push({
+      categoryId: optionalId,
+      technologyId: null,
+      recommendationStatus: 'manual',
+      rationale: def.description,
+    })
+  }
+
+  return { categories, selections }
+}
+
 export function buildManualOnlyDraft(options: {
   projectId: string
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
   platform?: ProjectPlatform
+  architectureMode?: ArchitectureMode
   templateHint?: Exclude<RecommendationTemplateKey, 'manual-web'>
 }): ProjectTechStackDraft {
   const discoveryRevision = computeDiscoveryRevision(options.confirmedDiscovery)
   const detected =
     options.templateHint ??
     detectRecommendationTemplate(options.confirmedDiscovery, options.platform)
+  const architectureMode =
+    options.architectureMode ?? defaultArchitectureForTemplate(detected, options.platform)
 
-  const categories: StackCategoryDefinition[] =
-    detected === 'fintrack-web' || detected === 'generic-web'
-      ? pickCategories(['frontend', 'framework', 'database', 'styling'])
-      : pickCategories(getTemplateCategoryIds(detected))
+  const coreIds =
+    !options.architectureMode && (detected === 'fintrack-web' || detected === 'generic-web')
+      ? ['frontend', 'framework', 'database', 'styling']
+      : getTemplateCategoryIds(detected, architectureMode)
 
-  const selections: StackSelectionItem[] = categories.map((cat) => ({
+  const coreCategories = pickCategories(coreIds).map((cat) => ({
+    ...cat,
+    required:
+      cat.id === 'backend-runtime'
+        ? false
+        : cat.id === 'local-storage' && architectureMode === 'mobile-baas'
+          ? false
+          : cat.id === 'programming-language' && isMobileArchitectureMode(architectureMode)
+            ? false
+            : cat.required,
+  }))
+  const coreSelections: StackSelectionItem[] = coreCategories.map((cat) => ({
     categoryId: cat.id,
     technologyId: null,
     recommendationStatus: 'manual',
     rationale: cat.description,
   }))
 
+  const { categories, selections } = expandDraftCategoriesWithOptional(
+    coreCategories,
+    coreSelections,
+    architectureMode,
+  )
+
   const baseline: TechStackBaseline = {
     discoveryRevision,
     mode: 'manual-only',
     templateKey: 'manual-web',
+    architectureMode,
     subtitle: `Choose technologies for each layer of ${options.projectName}.`,
     summary: '',
     reasoningGroups: [],
-    items: selections,
-    categories,
+    items: coreSelections,
+    categories: coreCategories,
   }
 
   const customTechnologies: Record<string, TechnologyDefinition> = {}
   const stackRevision = computeStackRevision({
+    architectureMode,
     categories,
     selections,
     customTechnologies,
@@ -253,6 +331,7 @@ export function buildManualOnlyDraft(options: {
     projectId: options.projectId,
     discoveryRevision,
     stackRevision,
+    architectureMode,
     categories,
     baseline,
     selections,
@@ -270,17 +349,244 @@ export function buildRecommendedBaseline(options: {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
   platform?: ProjectPlatform
+  architectureMode?: ArchitectureMode
   mode?: Exclude<RecommendationMode, 'manual-only'>
 }): TechStackBaseline {
   const { projectName, confirmedDiscovery, platform, mode = 'complete' } = options
   const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
   const templateKey = detectRecommendationTemplate(confirmedDiscovery, platform)
+  const effectiveArchitecture =
+    options.architectureMode ?? defaultArchitectureForTemplate(templateKey, platform)
   const requirementContext = `${confirmedDiscovery.ideaText} ${confirmedDiscovery.items
     .map((item) => item.displayValue)
     .join(' ')}`.toLocaleLowerCase()
   const offlineStorageRequired = /\boffline\b|local cache|on-device storage/.test(
     requirementContext,
   )
+  const isSimpleSite = isSimpleInformationalProject(confirmedDiscovery)
+
+  // Explicit mobile + API backend architecture
+  if (effectiveArchitecture === 'mobile-with-backend') {
+    const categories = pickCategories(getCoreCategoryIdsForArchitecture('mobile-with-backend')).map(
+      (cat) => ({
+        ...cat,
+        required: cat.id === 'programming-language' ? false : cat.required,
+      }),
+    )
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'mobile-framework',
+        technologyId: 'flutter',
+        recommendationStatus: 'recommended',
+        rationale: `Single cross-platform mobile codebase for ${projectName}.`,
+      },
+      {
+        categoryId: 'programming-language',
+        technologyId: 'dart',
+        recommendationStatus: 'recommended',
+        rationale: 'Typed language powering the selected Flutter client.',
+      },
+      {
+        categoryId: 'backend-framework',
+        technologyId: 'fastapi',
+        recommendationStatus: 'recommended',
+        rationale: 'Independent typed REST API server for mobile client requests.',
+      },
+      {
+        categoryId: 'database',
+        technologyId: mode === 'partial' ? null : 'postgresql',
+        recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
+        rationale:
+          mode === 'partial'
+            ? "Couldn't load database recommendation. Retry or choose manually."
+            : 'Relational database for persistent server-side application data.',
+      },
+    ]
+    return {
+      discoveryRevision,
+      mode,
+      templateKey: templateKey === 'campus-hub-mobile' ? 'campus-hub-mobile' : 'generic-mobile',
+      architectureMode: 'mobile-with-backend',
+      subtitle: `Mobile client with independent API backend recommended for ${projectName}.`,
+      summary:
+        'Flutter mobile client paired with an independent FastAPI backend and PostgreSQL database.',
+      reasoningGroups: [
+        {
+          label: 'Architecture',
+          text: 'Separates the mobile UI client from an independent HTTP API backend so either layer can evolve freely.',
+        },
+        {
+          label: 'Data layer',
+          text: 'PostgreSQL stores structured domain data behind the API server.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  // Explicit client-only mobile architecture (no server backend or BaaS required)
+  if (effectiveArchitecture === 'mobile-client-only') {
+    const categories = pickCategories(getCoreCategoryIdsForArchitecture('mobile-client-only')).map(
+      (cat) => ({
+        ...cat,
+        required: cat.id === 'programming-language' ? false : cat.required,
+      }),
+    )
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'mobile-framework',
+        technologyId: 'flutter',
+        recommendationStatus: 'recommended',
+        rationale: `On-device mobile application codebase for ${projectName}.`,
+      },
+      {
+        categoryId: 'programming-language',
+        technologyId: 'dart',
+        recommendationStatus: 'recommended',
+        rationale: 'Typed language powering the selected Flutter client.',
+      },
+      {
+        categoryId: 'local-storage',
+        technologyId: 'sqlite',
+        recommendationStatus: 'recommended',
+        rationale: 'Embedded on-device database for offline persistence without a backend server.',
+      },
+    ]
+    return {
+      discoveryRevision,
+      mode,
+      templateKey: 'generic-mobile',
+      architectureMode: 'mobile-client-only',
+      subtitle: `Client-only mobile stack recommended for ${projectName}.`,
+      summary: 'Flutter mobile app with on-device SQLite storage and no server backend required.',
+      reasoningGroups: [
+        {
+          label: 'Architecture',
+          text: 'Runs entirely on the device without introducing backend infrastructure or BaaS overhead.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  // Explicit separate frontend & backend web architecture
+  if (effectiveArchitecture === 'separate-frontend-backend') {
+    const categories = pickCategories(
+      getCoreCategoryIdsForArchitecture('separate-frontend-backend'),
+    ).map((cat) => ({
+      ...cat,
+      required:
+        isSimpleSite &&
+        (cat.id === 'backend-framework' || cat.id === 'database' || cat.id === 'orm')
+          ? false
+          : cat.required,
+    }))
+    const items: StackSelectionItem[] = isSimpleSite
+      ? [
+          {
+            categoryId: 'frontend',
+            technologyId: 'astro',
+            recommendationStatus: 'recommended',
+            rationale: `Lightweight content-first frontend tailored for ${projectName}.`,
+          },
+          {
+            categoryId: 'backend-framework',
+            technologyId: null,
+            recommendationStatus: 'manual',
+            rationale:
+              'Unneeded for a static/informational site unless server APIs are added later.',
+          },
+          {
+            categoryId: 'database',
+            technologyId: null,
+            recommendationStatus: 'manual',
+            rationale: 'No primary database is required for static informational pages.',
+          },
+          {
+            categoryId: 'orm',
+            technologyId: null,
+            recommendationStatus: 'manual',
+            rationale: 'Not required without a primary server database.',
+          },
+          {
+            categoryId: 'styling',
+            technologyId: 'tailwindcss',
+            recommendationStatus: 'recommended',
+            rationale: 'Fast responsive styling with minimal runtime overhead.',
+          },
+        ]
+      : [
+          {
+            categoryId: 'frontend',
+            technologyId: 'react',
+            recommendationStatus: 'recommended',
+            rationale: `Independent component-based browser UI for ${projectName}.`,
+          },
+          {
+            categoryId: 'backend-framework',
+            technologyId: 'fastapi',
+            recommendationStatus: 'recommended',
+            rationale: 'Independent typed REST API server decoupled from the frontend.',
+          },
+          {
+            categoryId: 'database',
+            technologyId: mode === 'partial' ? null : 'postgresql',
+            recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
+            rationale:
+              mode === 'partial'
+                ? "Couldn't load database recommendation. Retry or choose manually."
+                : 'Relational persistence for structured application data.',
+          },
+          {
+            categoryId: 'orm',
+            technologyId: mode === 'partial' ? null : 'sqlalchemy',
+            recommendationStatus: mode === 'partial' ? 'manual' : 'recommended',
+            rationale:
+              mode === 'partial'
+                ? 'Select a data access layer after choosing your database.'
+                : 'Python SQL toolkit matching the selected FastAPI backend.',
+          },
+          {
+            categoryId: 'styling',
+            technologyId: 'tailwindcss',
+            recommendationStatus: 'recommended',
+            rationale: 'Responsive utility-first CSS for web views.',
+          },
+        ]
+    return {
+      discoveryRevision,
+      mode,
+      templateKey: templateKey === 'fintrack-web' ? 'fintrack-web' : 'generic-web',
+      architectureMode: 'separate-frontend-backend',
+      subtitle: isSimpleSite
+        ? `Lightweight frontend stack recommended for ${projectName}.`
+        : `Separate frontend and backend stack recommended for ${projectName}.`,
+      summary: isSimpleSite
+        ? 'Astro + Tailwind CSS keeps static informational sites lean without unnecessary backend infrastructure.'
+        : 'React frontend paired with an independent FastAPI backend, PostgreSQL, SQLAlchemy, and Tailwind CSS.',
+      reasoningGroups: isSimpleSite
+        ? [
+            {
+              label: 'Lean architecture',
+              text: 'Avoids databases, ORMs, authentication, and backend servers that static content does not need.',
+            },
+          ]
+        : [
+            {
+              label: 'Architecture',
+              text: 'Decouples the React browser client from the FastAPI HTTP API so frontend and backend ecosystems remain independent.',
+            },
+            {
+              label: 'Data requirements',
+              text: 'PostgreSQL + SQLAlchemy aligns relational persistence with the Python backend.',
+            },
+          ],
+      categories,
+      items,
+    }
+  }
 
   if (templateKey === 'campus-hub-mobile') {
     const categories = pickCategories(getTemplateCategoryIds(templateKey))
@@ -305,7 +611,7 @@ export function buildRecommendedBaseline(options: {
       },
       {
         categoryId: 'local-storage',
-        technologyId: 'sqlite-local',
+        technologyId: 'sqlite',
         recommendationStatus: 'recommended',
         rationale: 'Offline access to saved campus events and organization schedules.',
       },
@@ -315,6 +621,7 @@ export function buildRecommendedBaseline(options: {
       discoveryRevision,
       mode: 'complete',
       templateKey: 'campus-hub-mobile',
+      architectureMode: 'mobile-baas',
       subtitle: `Cross-platform mobile stack recommended for ${projectName}.`,
       summary:
         'Cross-platform Flutter mobile architecture with Firebase auth/sync and local SQLite caching for campus events.',
@@ -366,6 +673,7 @@ export function buildRecommendedBaseline(options: {
       discoveryRevision,
       mode: 'complete',
       templateKey: 'ledger-api-backend',
+      architectureMode: 'backend-only',
       subtitle: `Backend service stack recommended for ${projectName}.`,
       summary:
         'Python + FastAPI REST service backed by PostgreSQL and Docker for reproducible deployment.',
@@ -419,6 +727,7 @@ export function buildRecommendedBaseline(options: {
       discoveryRevision,
       mode,
       templateKey,
+      architectureMode: 'backend-only',
       subtitle: `Backend service technologies for ${projectName}.`,
       summary: 'A typed Python API stack with relational persistence and repeatable packaging.',
       reasoningGroups: [
@@ -459,7 +768,7 @@ export function buildRecommendedBaseline(options: {
       },
       {
         categoryId: 'local-storage',
-        technologyId: offlineStorageRequired ? 'sqlite-local' : null,
+        technologyId: offlineStorageRequired ? 'sqlite' : null,
         recommendationStatus: offlineStorageRequired ? 'recommended' : 'manual',
         rationale: offlineStorageRequired
           ? 'SQLite supports the confirmed offline or on-device data requirement.'
@@ -470,6 +779,7 @@ export function buildRecommendedBaseline(options: {
       discoveryRevision,
       mode,
       templateKey,
+      architectureMode: 'mobile-baas',
       subtitle: `Mobile technologies for ${projectName}.`,
       summary: 'Flutter and Dart support a shared mobile application codebase.',
       reasoningGroups: [
@@ -495,101 +805,155 @@ export function buildRecommendedBaseline(options: {
     'database',
     'orm',
     'styling',
-  ])
+  ]).map((cat) => ({
+    ...cat,
+    required:
+      isSimpleSite && (cat.id === 'database' || cat.id === 'orm' || cat.id === 'backend-runtime')
+        ? false
+        : cat.required,
+  }))
 
-  const completeItems: StackSelectionItem[] = [
-    {
-      categoryId: 'frontend',
-      technologyId: 'react',
-      recommendationStatus: 'recommended',
-      rationale: isFintrack
-        ? 'Component model suited for interactive expense forms and spending charts.'
-        : `Component model suited for interactive workflows in ${projectName}.`,
-    },
-    {
-      categoryId: 'framework',
-      technologyId: 'nextjs',
-      recommendationStatus: 'recommended',
-      rationale: 'Combines server rendering, routing, and API endpoints in one workspace.',
-    },
-    {
-      categoryId: 'backend-runtime',
-      technologyId: 'nodejs',
-      recommendationStatus: 'recommended',
-      rationale: 'Shared TypeScript ecosystem across client UI and backend logic.',
-    },
-    {
-      categoryId: 'database',
-      technologyId: mode === 'partial' ? null : 'postgresql',
-      recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
-      rationale:
-        mode === 'partial'
-          ? "Couldn't load database recommendation. Retry or choose manually."
-          : isFintrack
-            ? 'Suitable for structured financial records and transactional consistency.'
-            : `Suitable for structured application records and relational queries in ${projectName}.`,
-    },
-    {
-      categoryId: 'orm',
-      technologyId: mode === 'partial' ? null : 'drizzle',
-      recommendationStatus: mode === 'partial' ? 'manual' : 'recommended',
-      rationale:
-        mode === 'partial'
-          ? 'Select a data access layer after choosing your database.'
-          : 'Type-safe SQL queries and straightforward schema migrations.',
-    },
-    {
-      categoryId: 'styling',
-      technologyId: 'tailwindcss',
-      recommendationStatus: 'recommended',
-      rationale: 'Rapid responsive interface development for desktop and mobile views.',
-    },
-  ]
+  const completeItems: StackSelectionItem[] = isSimpleSite
+    ? [
+        {
+          categoryId: 'frontend',
+          technologyId: 'astro',
+          recommendationStatus: 'recommended',
+          rationale: `Minimal client JavaScript for ${projectName}.`,
+        },
+        {
+          categoryId: 'framework',
+          technologyId: 'astro',
+          recommendationStatus: 'recommended',
+          rationale: 'Content-first routing and static pre-rendering without server overhead.',
+        },
+        {
+          categoryId: 'backend-runtime',
+          technologyId: null,
+          recommendationStatus: 'manual',
+          rationale: 'Not required for static informational pages.',
+        },
+        {
+          categoryId: 'database',
+          technologyId: null,
+          recommendationStatus: 'manual',
+          rationale: 'No database needed for static informational content.',
+        },
+        {
+          categoryId: 'orm',
+          technologyId: null,
+          recommendationStatus: 'manual',
+          rationale: 'Not required without a primary database.',
+        },
+        {
+          categoryId: 'styling',
+          technologyId: 'tailwindcss',
+          recommendationStatus: 'recommended',
+          rationale: 'Rapid responsive interface styling.',
+        },
+      ]
+    : [
+        {
+          categoryId: 'frontend',
+          technologyId: 'react',
+          recommendationStatus: 'recommended',
+          rationale: isFintrack
+            ? 'Component model suited for interactive expense forms and spending charts.'
+            : `Component model suited for interactive workflows in ${projectName}.`,
+        },
+        {
+          categoryId: 'framework',
+          technologyId: 'nextjs',
+          recommendationStatus: 'recommended',
+          rationale: 'Combines server rendering, routing, and API endpoints in one workspace.',
+        },
+        {
+          categoryId: 'backend-runtime',
+          technologyId: 'nodejs',
+          recommendationStatus: 'recommended',
+          rationale: 'Shared TypeScript ecosystem across client UI and backend logic.',
+        },
+        {
+          categoryId: 'database',
+          technologyId: mode === 'partial' ? null : 'postgresql',
+          recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
+          rationale:
+            mode === 'partial'
+              ? "Couldn't load database recommendation. Retry or choose manually."
+              : isFintrack
+                ? 'Suitable for structured financial records and transactional consistency.'
+                : `Suitable for structured application records and relational queries in ${projectName}.`,
+        },
+        {
+          categoryId: 'orm',
+          technologyId: mode === 'partial' ? null : 'drizzle',
+          recommendationStatus: mode === 'partial' ? 'manual' : 'recommended',
+          rationale:
+            mode === 'partial'
+              ? 'Select a data access layer after choosing your database.'
+              : 'Type-safe SQL queries and straightforward schema migrations.',
+        },
+        {
+          categoryId: 'styling',
+          technologyId: 'tailwindcss',
+          recommendationStatus: 'recommended',
+          rationale: 'Rapid responsive interface development for desktop and mobile views.',
+        },
+      ]
 
   return {
     discoveryRevision,
     mode,
     templateKey,
+    architectureMode: 'full-stack-framework',
     subtitle: `Technologies recommended for ${projectName}.`,
-    summary:
-      mode === 'partial'
+    summary: isSimpleSite
+      ? 'Astro + Tailwind CSS keeps static informational sites lean without unnecessary database, ORM, or auth infrastructure.'
+      : mode === 'partial'
         ? '4 of 6 categories recommended. Select a database and ORM to complete your stack.'
         : isFintrack
           ? 'A TypeScript-based stack with relational storage for financial records and monthly budget tracking.'
           : `A TypeScript-based web stack tailored to the core workflows of ${projectName}.`,
-    reasoningGroups: isFintrack
+    reasoningGroups: isSimpleSite
       ? [
           {
-            label: 'Architecture',
-            text: 'Next.js + React keeps UI rendering and API routes in one TypeScript codebase.',
-          },
-          {
-            label: 'Data requirements',
-            text: 'PostgreSQL + Drizzle ensures strict relational integrity for expenses and monthly budgets.',
-          },
-          {
-            label: 'Development workflow',
-            text: 'Shared TypeScript types across database schema, server handlers, and UI components.',
-          },
-          {
-            label: 'Deployment',
-            text: 'Standard Node.js runtime compatible with managed PostgreSQL and serverless or container hosts.',
+            label: 'Lean architecture',
+            text: 'Avoids databases, ORMs, authentication, and backend services that static content does not require.',
           },
         ]
-      : [
-          {
-            label: 'Architecture',
-            text: `Next.js + React organizes UI views and server handlers for ${projectName} in one codebase.`,
-          },
-          {
-            label: 'Data requirements',
-            text: 'PostgreSQL + Drizzle pairs relational integrity with type-safe queries.',
-          },
-          {
-            label: 'Development workflow',
-            text: 'Shared TypeScript interfaces from UI components down to database tables.',
-          },
-        ],
+      : isFintrack
+        ? [
+            {
+              label: 'Architecture',
+              text: 'Next.js + React keeps UI rendering and API routes in one TypeScript codebase.',
+            },
+            {
+              label: 'Data requirements',
+              text: 'PostgreSQL + Drizzle ensures strict relational integrity for expenses and monthly budgets.',
+            },
+            {
+              label: 'Development workflow',
+              text: 'Shared TypeScript types across database schema, server handlers, and UI components.',
+            },
+            {
+              label: 'Deployment',
+              text: 'Standard Node.js runtime compatible with managed PostgreSQL and serverless or container hosts.',
+            },
+          ]
+        : [
+            {
+              label: 'Architecture',
+              text: `Next.js + React organizes UI views and server handlers for ${projectName} in one codebase.`,
+            },
+            {
+              label: 'Data requirements',
+              text: 'PostgreSQL + Drizzle pairs relational integrity with type-safe queries.',
+            },
+            {
+              label: 'Development workflow',
+              text: 'Shared TypeScript interfaces from UI components down to database tables.',
+            },
+          ],
     categories,
     items: completeItems,
   }
@@ -599,9 +963,25 @@ export function createDraftFromBaseline(options: {
   projectId: string
   baseline: TechStackBaseline
 }): ProjectTechStackDraft {
+  const architectureMode =
+    options.baseline.architectureMode ??
+    resolveArchitectureMode({
+      architectureMode: options.baseline.architectureMode,
+      baseline: options.baseline,
+      categories: options.baseline.categories,
+      selections: options.baseline.items,
+    })
+
+  const { categories, selections } = expandDraftCategoriesWithOptional(
+    options.baseline.categories,
+    options.baseline.items,
+    architectureMode,
+  )
+
   const stackRevision = computeStackRevision({
-    categories: options.baseline.categories,
-    selections: options.baseline.items,
+    architectureMode,
+    categories,
+    selections,
     customTechnologies: {},
   })
 
@@ -609,9 +989,10 @@ export function createDraftFromBaseline(options: {
     projectId: options.projectId,
     discoveryRevision: options.baseline.discoveryRevision,
     stackRevision,
-    categories: options.baseline.categories.map((cat) => ({ ...cat })),
+    architectureMode,
+    categories,
     baseline: options.baseline,
-    selections: options.baseline.items.map((item) => ({ ...item })),
+    selections,
     customTechnologies: {},
     compatibility: {
       stackRevision,
@@ -641,6 +1022,7 @@ export function applyResetToRecommended(draft: ProjectTechStackDraft): ProjectTe
   })
 
   const stackRevision = computeStackRevision({
+    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: nextSelections,
     customTechnologies: draft.customTechnologies,
@@ -722,7 +1104,9 @@ export function mergeStackAfterRequirementsRefresh(options: {
     return newBase ? { ...newBase } : { ...oldSel }
   })
 
+  const architectureMode = nextBaseline.architectureMode ?? previousDraft.architectureMode
   const stackRevision = computeStackRevision({
+    architectureMode,
     categories: mergedCategories,
     selections: mergedSelections,
     customTechnologies: previousDraft.customTechnologies,
@@ -732,6 +1116,7 @@ export function mergeStackAfterRequirementsRefresh(options: {
     projectId: previousDraft.projectId,
     discoveryRevision: nextBaseline.discoveryRevision,
     stackRevision,
+    ...(architectureMode ? { architectureMode } : {}),
     categories: mergedCategories,
     baseline: nextBaseline,
     selections: mergedSelections,

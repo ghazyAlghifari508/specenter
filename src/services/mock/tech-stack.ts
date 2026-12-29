@@ -60,12 +60,13 @@ function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
 export async function buildPrototypeFeatureHandoff(
   request: Pick<
     GenerateFeaturesRequest,
-    'operationId' | 'projectId' | 'projectName' | 'confirmedDiscovery' | 'draft'
+    'operationId' | 'projectId' | 'projectName' | 'confirmedDiscovery' | 'draft' | 'platform'
   >,
 ): Promise<FeatureGenerationHandoff> {
   const seedNodes = buildFeatureSeedNodes({
     projectName: request.projectName,
     confirmedDiscovery: request.confirmedDiscovery,
+    ...(request.platform ? { platform: request.platform } : {}),
   })
   // R38.40: a newly generated hierarchy is only handed off once every
   // product feature has meaningful canonical subfeatures.
@@ -82,6 +83,7 @@ export async function buildPrototypeFeatureHandoff(
     projectName: request.projectName,
     discoveryRevision: request.draft.discoveryRevision,
     stackRevision: request.draft.stackRevision,
+    ...(request.draft.architectureMode ? { architectureMode: request.draft.architectureMode } : {}),
     status: 'ready',
     confirmedDiscovery: request.confirmedDiscovery,
     categories: request.draft.categories.map((cat) => ({ ...cat })),
@@ -131,6 +133,8 @@ export function createMockTechStackService(options?: {
       return buildRecommendedBaseline({
         projectName: request.projectName,
         confirmedDiscovery: request.confirmedDiscovery,
+        ...(request.platform ? { platform: request.platform } : {}),
+        ...(request.architectureMode ? { architectureMode: request.architectureMode } : {}),
         mode: outcome,
       })
     },
@@ -147,6 +151,8 @@ export function createMockTechStackService(options?: {
       const complete = buildRecommendedBaseline({
         projectName: request.projectName,
         confirmedDiscovery: request.confirmedDiscovery,
+        ...(request.platform ? { platform: request.platform } : {}),
+        ...(request.architectureMode ? { architectureMode: request.architectureMode } : {}),
         mode: 'complete',
       })
       const match = complete.items.find((item) => item.categoryId === request.categoryId)
