@@ -37,7 +37,10 @@ import {
   summarizeAiError,
 } from './errors'
 import { stableJson } from '@/lib/stable-json'
-import type { AcProvisionalDocument } from '@/features/ac/domain/generation/provisional-criteria'
+import {
+  provisionalAcSize,
+  type AcProvisionalDocument,
+} from '@/features/ac/domain/generation/provisional-criteria'
 import type { ScopeProvisionalProgress } from '@/features/feature-canvas/domain/generation/provisional-scope'
 import {
   provisionalSpecSize,
@@ -539,7 +542,7 @@ async function prepareExecution(
         async (provisional) => {
           await hooks.onProgress?.(operation.id, { ac: provisional })
         },
-        { measure: (provisional) => provisional.criteria.length },
+        { measure: provisionalAcSize },
       )
       try {
         const result = await executeAcceptanceCriteriaGeneration({

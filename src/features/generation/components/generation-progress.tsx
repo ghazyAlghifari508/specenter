@@ -29,7 +29,9 @@ import { useDocumentNavigation } from '@/features/prd/hooks/use-document-navigat
 import { buildProvisionalSpecDocument } from '@/features/prd/domain/generation/provisional-document'
 import { CanvasInlineError } from '@/features/feature-canvas/components/canvas-inline-error'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
+import { AcDocumentSections } from '@/features/ac/components/ac-document-sections'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { acDocumentSections } from '@/features/ac/domain/document-sections'
 import {
   getAcCriterionAnchor,
   getAcGroupAnchor,
@@ -372,8 +374,13 @@ export function AcGenerationView({
         : [],
     [nodes, partial, project.id],
   )
+  const document = partial?.document
+  const sections = useMemo(() => acDocumentSections(document), [document])
   const headings = useMemo(() => {
     const result: ExtractedTocHeading[] = []
+    for (const { id, title } of sections.intro) {
+      result.push({ sectionId: id, level: 2, text: title, index: result.length })
+    }
     for (const [groupIndex, group] of groups.entries()) {
       result.push({
         sectionId: getAcGroupAnchor(group.id),
@@ -390,8 +397,11 @@ export function AcGenerationView({
         })
       }
     }
+    for (const { id, title } of sections.appendix) {
+      result.push({ sectionId: id, level: 2, text: title, index: result.length })
+    }
     return result
-  }, [groups])
+  }, [groups, sections])
 
   const hasDraft = headings.length > 0
   const interrupted = isInterrupted(operation)
@@ -454,6 +464,7 @@ export function AcGenerationView({
         <PrdDocumentFrame>
           {hasDraft ? (
             <article className="prd-document-body">
+              <AcDocumentSections sections={sections.intro} />
               {groups.map((group, groupIndex) => (
                 <section key={group.id} id={getAcGroupAnchor(group.id)} className="scroll-mt-5">
                   <h2>
@@ -482,6 +493,7 @@ export function AcGenerationView({
                   ))}
                 </section>
               ))}
+              <AcDocumentSections sections={sections.appendix} />
             </article>
           ) : interrupted ? (
             <GenerationFailurePanel

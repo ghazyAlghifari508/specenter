@@ -424,6 +424,37 @@ describe('streaming documents', () => {
     expect(container.querySelector('[data-testid="document-generation-skeleton"]')).toBeNull()
   })
 
+  it('lists generated AC document sections around the criteria as they arrive', async () => {
+    const paragraph = (text: string) => ({ kind: 'paragraph' as const, text })
+    await renderInRouter(
+      <AcGenerationView
+        project={project}
+        operation={operation('ac', {
+          ac: {
+            result: {
+              ...acProvisional,
+              document: {
+                scope: [paragraph('Covers the ledger.')],
+                glossary: null,
+                calculationReference: null,
+                confirmedDecisions: null,
+                nonFunctional: [],
+                definitionOfDone: [paragraph('All criteria pass.')],
+              },
+            },
+          },
+        })}
+      />,
+    )
+    const headings = Array.from(container.querySelectorAll('article h2')).map(
+      (heading) => heading.textContent,
+    )
+    expect(headings).toEqual(['Scope', '1. Project-wide', 'Definition of Done'])
+    expect(outline().at(0)).toBe('Scope')
+    expect(outline().at(-1)).toBe('Definition of Done')
+    expect(container.querySelector('article')?.textContent).toContain('All criteria pass.')
+  })
+
   it('keeps an interrupted AC draft readable with its outline', async () => {
     await renderInRouter(
       <AcGenerationView

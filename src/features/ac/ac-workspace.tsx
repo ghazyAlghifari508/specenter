@@ -99,7 +99,8 @@ import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
-import { AcDocumentBlocks } from './components/ac-rich-content'
+import { AcDocumentSections } from './components/ac-document-sections'
+import { acDocumentSections } from './domain/document-sections'
 import { useSessionStore } from '@/stores/session'
 
 export interface AcWorkspacePageProps {
@@ -535,18 +536,15 @@ function AcWorkspaceSession({
       requirementOptions.find((item) => /non-functional requirements/i.test(item.label))?.id,
     )
     const headings: ExtractedTocHeading[] = []
+    const addSection = (sectionId: string, text: string) =>
+      headings.push({ sectionId, level: 2, text, index: headings.length })
+    const { intro, appendix } = acDocumentSections(generatedDocument)
     if (!selectedVersion) {
-      if (!generatedDocument || generatedDocument.scope.length > 0) {
-        headings.push({ sectionId: 'ac-scope', level: 2, text: 'Scope', index: headings.length })
+      if (!generatedDocument) {
+        addSection('ac-scope', 'Scope')
+        if (legacyGlossaryText) addSection('ac-glossary', 'Glossary')
       }
-      if (generatedDocument?.glossary || (!generatedDocument && legacyGlossaryText)) {
-        headings.push({
-          sectionId: 'ac-glossary',
-          level: 2,
-          text: generatedDocument ? 'Glossary & Conventions' : 'Glossary',
-          index: headings.length,
-        })
-      }
+      for (const section of intro) addSection(section.id, section.title)
     }
     const outlineGroups = selectedVersion
       ? groupHistoricalCriteria(selectedVersion.criteria)
@@ -568,40 +566,10 @@ function AcWorkspaceSession({
       }
     }
     if (!selectedVersion) {
-      if (generatedDocument?.calculationReference) {
-        headings.push({
-          sectionId: 'ac-calculation-reference',
-          level: 2,
-          text: 'Calculation Reference',
-          index: headings.length,
-        })
+      if (!generatedDocument && legacyNonFunctionalText) {
+        addSection('ac-nfr', 'Non-Functional Requirements')
       }
-      if (generatedDocument?.confirmedDecisions) {
-        headings.push({
-          sectionId: 'ac-confirmed-decisions',
-          level: 2,
-          text: 'Confirmed Decisions',
-          index: headings.length,
-        })
-      }
-      if (
-        generatedDocument ? generatedDocument.nonFunctional.length > 0 : legacyNonFunctionalText
-      ) {
-        headings.push({
-          sectionId: 'ac-nfr',
-          level: 2,
-          text: 'Non-Functional Requirements',
-          index: headings.length,
-        })
-      }
-      if (generatedDocument && generatedDocument.definitionOfDone.length > 0) {
-        headings.push({
-          sectionId: 'ac-definition-of-done',
-          level: 2,
-          text: 'Definition of Done',
-          index: headings.length,
-        })
-      }
+      for (const section of appendix) addSection(section.id, section.title)
     }
     return headings
   }, [
@@ -1057,6 +1025,7 @@ function AcWorkspaceSession({
     ? groupHistoricalCriteria(historicalVersion.criteria)
     : allGroups
   const generatedDocument = historicalVersion ? null : (workspaceState.document ?? null)
+  const documentSections = acDocumentSections(generatedDocument)
   const legacyScopeText =
     getPrdSectionText(
       document,
@@ -1370,25 +1339,14 @@ function AcWorkspaceSession({
                     <article className="prd-document-body">
                       {!historicalVersion ? (
                         <>
-                          <section id="ac-scope" className="scroll-mt-5">
-                            <h2>Scope</h2>
-                            {generatedDocument && generatedDocument.scope.length > 0 ? (
-                              <AcDocumentBlocks blocks={generatedDocument.scope} className="mt-2" />
-                            ) : (
+                          {documentSections.intro.some(({ id }) => id === 'ac-scope') ? null : (
+                            <section id="ac-scope" className="scroll-mt-5">
+                              <h2>Scope</h2>
                               <p>{legacyScopeText}</p>
-                            )}
-                          </section>
-                          {generatedDocument ? (
-                            generatedDocument.glossary ? (
-                              <section id="ac-glossary" className="scroll-mt-5">
-                                <h2>Glossary &amp; Conventions</h2>
-                                <AcDocumentBlocks
-                                  blocks={[generatedDocument.glossary]}
-                                  className="mt-2"
-                                />
-                              </section>
-                            ) : null
-                          ) : legacyGlossaryText ? (
+                            </section>
+                          )}
+                          <AcDocumentSections sections={documentSections.intro} />
+                          {!generatedDocument && legacyGlossaryText ? (
                             <section id="ac-glossary" className="scroll-mt-5">
                               <h2>Glossary</h2>
                               <p className="whitespace-pre-line">{legacyGlossaryText}</p>
@@ -1502,50 +1460,12 @@ function AcWorkspaceSession({
                       })}
                       {!historicalVersion ? (
                         <>
-                          {generatedDocument?.calculationReference ? (
-                            <section id="ac-calculation-reference" className="scroll-mt-5">
-                              <h2>Calculation Reference</h2>
-                              <AcDocumentBlocks
-                                blocks={[generatedDocument.calculationReference]}
-                                className="mt-2"
-                              />
-                            </section>
-                          ) : null}
-                          {generatedDocument?.confirmedDecisions ? (
-                            <section id="ac-confirmed-decisions" className="scroll-mt-5">
-                              <h2>Confirmed Decisions</h2>
-                              <AcDocumentBlocks
-                                blocks={[generatedDocument.confirmedDecisions]}
-                                className="mt-2"
-                              />
-                            </section>
-                          ) : null}
-                          {generatedDocument ? (
-                            generatedDocument.nonFunctional.length > 0 ? (
-                              <section id="ac-nfr" className="scroll-mt-5">
-                                <h2>Non-Functional Requirements</h2>
-                                <AcDocumentBlocks
-                                  blocks={generatedDocument.nonFunctional}
-                                  className="mt-2"
-                                />
-                              </section>
-                            ) : null
-                          ) : nonFunctionalText ? (
+                          <AcDocumentSections sections={documentSections.appendix} />
+                          {!generatedDocument && nonFunctionalText ? (
                             <section id="ac-nfr" className="scroll-mt-5">
                               <h2>Non-Functional Requirements</h2>
                               <p className="whitespace-pre-line">{nonFunctionalText}</p>
                             </section>
-                          ) : null}
-                          {generatedDocument ? (
-                            generatedDocument.definitionOfDone.length > 0 ? (
-                              <section id="ac-definition-of-done" className="scroll-mt-5">
-                                <h2>Definition of Done</h2>
-                                <AcDocumentBlocks
-                                  blocks={generatedDocument.definitionOfDone}
-                                  className="mt-2"
-                                />
-                              </section>
-                            ) : null
                           ) : null}
                         </>
                       ) : null}

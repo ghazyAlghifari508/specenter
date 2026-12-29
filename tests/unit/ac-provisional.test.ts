@@ -6,7 +6,10 @@ import {
 import {
   AC_PROGRESS_LIMITS,
   boundAcProvisional,
+  provisionalAcSize,
+  type AcProvisionalDocument,
 } from '@/features/ac/domain/generation/provisional-criteria'
+import { createLatestProgressWriter } from '@/server/ai/progress-writer'
 import { ProjectFeatureCanvasStateSchema } from '@/features/feature-canvas/domain/hierarchy-schema'
 
 const canvas = ProjectFeatureCanvasStateSchema.parse({
@@ -136,6 +139,71 @@ describe('provisional acceptance criteria extraction', () => {
     expect(closed?.criteria.map((item) => item.title)).toEqual([
       'Record an expense',
       'List expenses',
+    ])
+  })
+
+  it('adds each document section once the provider has finished writing it', () => {
+    const paragraph = (text: string) => ({ kind: 'paragraph', text })
+    const read = (document: Record<string, unknown>) =>
+      provisionalAcResultFromPartial(
+        { criteria: [criterion('Record an expense')], document },
+        context,
+        generatedAt,
+      )?.document
+    expect(read({ scope: [paragraph('Covers exp')] })?.scope ?? []).toEqual([])
+    expect(read({ scope: [paragraph('Covers expenses.'), paragraph('And')] })?.scope).toEqual([
+      paragraph('Covers expenses.'),
+    ])
+    const later = read({
+      scope: [paragraph('Covers expenses.')],
+      glossary: paragraph('Ledger: the list of expenses.'),
+      nonFunctional: [{ kind: 'unknown' }],
+      definitionOfDone: [],
+    })
+    expect(later?.scope).toHaveLength(1)
+    expect(later?.glossary).toEqual(paragraph('Ledger: the list of expenses.'))
+    expect(later?.nonFunctional).toEqual([])
+  })
+
+  it('shows document sections the provider wrote before the first criterion', () => {
+    const provisional = provisionalAcResultFromPartial(
+      {
+        document: { scope: [{ kind: 'paragraph', text: 'Covers expenses.' }] },
+        criteria: [criterion('Being written')],
+      },
+      context,
+      generatedAt,
+    )
+    expect(provisional?.criteria).toEqual([])
+    expect(provisional?.document?.scope).toHaveLength(1)
+  })
+
+  it('keeps document sections on screen while a repair attempt catches up', async () => {
+    const read = (count: number, document?: Record<string, unknown>) =>
+      provisionalAcResultFromPartial(
+        {
+          criteria: Array.from({ length: count }, (_, index) => criterion(`Criterion ${index}`)),
+          document: document ?? {},
+        },
+        context,
+        generatedAt,
+      )!
+    const written: Array<[number, number]> = []
+    const writer = createLatestProgressWriter<AcProvisionalDocument>(
+      (value) => {
+        written.push([value.criteria.length, value.document?.scope.length ?? 0])
+        return Promise.resolve()
+      },
+      { minIntervalMs: 0, measure: provisionalAcSize },
+    )
+    const scope = [{ kind: 'paragraph', text: 'Covers expenses.' }]
+    for (const value of [read(2), read(2, { scope, glossary: null }), read(1), read(2)]) {
+      writer.push(value)
+      await writer.flush()
+    }
+    expect(written).toEqual([
+      [2, 0],
+      [2, 1],
     ])
   })
 

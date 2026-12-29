@@ -1,7 +1,9 @@
 import '@tanstack/react-start/server-only'
+import { acDocumentSections } from '@/features/ac/domain/document-sections'
 import { collectRequirementIds } from '@/features/prd/domain/document-validation'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import {
+  AcModelDocumentSchema,
   AcModelOutputSchema,
   validateAcBlockBounds,
   type AcModelCriterion,
@@ -359,8 +361,36 @@ export function buildCanonicalAcResult(
 const PartialAcModelSchema = z
   .object({
     criteria: z.array(z.unknown()).optional(),
+    document: z.unknown().optional(),
   })
   .loose()
+
+/**
+ * Document sections the provider has finished writing. The section being
+ * written is the last key of an unfinished document: a list section shows its
+ * closed blocks, a single-block section waits until it is complete.
+ */
+function closedAcDocument(value: unknown, isBeingWritten: boolean): AcGeneratedDocument | null {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(value)
+  if (!parsed.success) return null
+  const openKey = isBeingWritten ? Object.keys(parsed.data).at(-1) : undefined
+  const sections: Record<string, unknown> = {}
+  for (const [key, content] of Object.entries(parsed.data)) {
+    if (key !== openKey) sections[key] = content
+    else if (Array.isArray(content)) sections[key] = content.slice(0, -1)
+  }
+  const complete = Object.fromEntries(
+    Object.entries(sections).filter(([key, content]) => {
+      const section = AcModelDocumentSchema.safeParse({ [key]: content })
+      if (!section.success) return false
+      const { intro, appendix } = acDocumentSections(section.data)
+      return (
+        validateAcBlockBounds([...intro, ...appendix].flatMap(({ blocks }) => blocks)).length === 0
+      )
+    }),
+  )
+  return AcModelDocumentSchema.parse(complete)
+}
 
 /**
  * Extracts only structurally complete, reference-valid criteria from a partial
@@ -377,26 +407,22 @@ export function provisionalAcResultFromPartial(
   const parsed = PartialAcModelSchema.safeParse(partial)
   if (!parsed.success) return null
   const raw = parsed.data.criteria ?? []
-  const closed = Object.keys(parsed.data).at(-1) === 'criteria' ? raw.slice(0, -1) : raw
+  const openKey = Object.keys(partial ?? {}).at(-1)
+  const closed = openKey === 'criteria' ? raw.slice(0, -1) : raw
+  const document = closedAcDocument(parsed.data.document, openKey === 'document')
+  const build = (criteria: AcModelCriterion[]) =>
+    buildCanonicalAcResult({ criteria, ...(document ? { document } : {}) }, context, generatedAt)
   const criteria: AcModelCriterion[] = []
   for (const candidate of closed) {
     const criterion = AcModelCriterionSchema.safeParse(candidate)
     if (!criterion.success) break
     criteria.push(criterion.data)
   }
-  if (criteria.length === 0) return null
-  const all = buildCanonicalAcResult({ criteria }, context, generatedAt)
+  const all = build(criteria)
   if (all.ok) return boundAcProvisional(all.value)
   // A reference is invalid somewhere: keep the criteria that precede it.
-  const firstInvalid = criteria.findIndex(
-    (criterion) => !buildCanonicalAcResult({ criteria: [criterion] }, context, generatedAt).ok,
-  )
-  if (firstInvalid <= 0) return null
-  const valid = buildCanonicalAcResult(
-    { criteria: criteria.slice(0, firstInvalid) },
-    context,
-    generatedAt,
-  )
+  const firstInvalid = criteria.findIndex((criterion) => !build([criterion]).ok)
+  const valid = build(criteria.slice(0, Math.max(0, firstInvalid)))
   return valid.ok ? boundAcProvisional(valid.value) : null
 }
 
