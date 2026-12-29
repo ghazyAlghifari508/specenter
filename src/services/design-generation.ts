@@ -1,4 +1,5 @@
 import type { AcWorkspaceState } from '@/schemas/ac'
+import type { DesignFrameRetry } from '@/schemas/ai'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { PrdDocument } from '@/schemas/prd'
@@ -12,6 +13,7 @@ export type DesignGenerationErrorCode =
   | 'missing-prerequisites'
   | 'not-applicable'
   | 'existing-artifact'
+  | 'stale'
 
 export class DesignGenerationError extends Error {
   readonly code: DesignGenerationErrorCode
@@ -24,10 +26,8 @@ export class DesignGenerationError extends Error {
 }
 
 export interface DesignGenerationProgress {
-  stage: 'direction' | 'screens' | 'assembling'
-  screens?: readonly { id: string; name: string }[]
-  /** Validated screens streamed by the durable worker, when available. */
-  provisional?: DesignProvisionalDocument
+  /** Planned frames with their states, and the screens validated so far. */
+  provisional: DesignProvisionalDocument
 }
 
 export interface GenerateDesignRequest {
@@ -37,6 +37,8 @@ export interface GenerateDesignRequest {
   acWorkspace: AcWorkspaceState
   /** Concise visible instruction for the generation request. */
   instruction?: string
+  /** Generates only these frames of an earlier draft instead of a new design. */
+  retry?: DesignFrameRetry
   signal?: AbortSignal
   delayMs?: number
   onProgress?: (progress: DesignGenerationProgress) => void

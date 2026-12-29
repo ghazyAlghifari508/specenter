@@ -8,7 +8,15 @@ import { detectWorkspaceDrift } from '@/features/ac/domain/drift'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
-import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
+import {
+  queueDesignFrames,
+  reconcileDesignProvisional,
+  settleDesignFrames,
+  summarizeDesignFrames,
+  unfinishedDesignFrames,
+  type DesignFrameSummary,
+  type DesignProvisionalDocument,
+} from '@/features/design/domain/generation/provisional-design'
 import {
   hasCommittedAcceptanceCriteria,
   hasCommittedDesign,
@@ -76,7 +84,7 @@ import {
   recoverDesignGenerationFn,
   recoverSpecGenerationFn,
 } from '@/services/ai-functions'
-import type { AiOperationPublicRecord } from '@/schemas/ai'
+import type { AiOperationPublicRecord, DesignFrameRetry } from '@/schemas/ai'
 import {
   DOCUMENT_GENERATION_POLL_INTERVAL_MS,
   waitForDurableOperation,
@@ -109,11 +117,7 @@ export type GenerationFailureKind =
 export interface GenerationProgress {
   prd?: { handoff?: InitialPrdHandoff; provisional?: SpecProvisionalDocument }
   ac?: { result: AcceptanceCriteriaGenerationResult }
-  design?: {
-    stage?: string
-    frames: { id: string; name: string }[]
-    provisional?: DesignProvisionalDocument
-  }
+  design?: { provisional: DesignProvisionalDocument }
   tasks?: {
     phases?: { id: string; title: string }[]
     stages?: string[]
@@ -128,12 +132,7 @@ function progressFromOperation(operation: AiOperationPublicRecord): GenerationPr
   const mapped: GenerationProgress = {}
   if (progress.prd) mapped.prd = { provisional: progress.prd }
   if (progress.ac) mapped.ac = { result: progress.ac }
-  if (progress.design) {
-    mapped.design = {
-      provisional: progress.design,
-      frames: progress.design.screens.map((screen) => ({ id: screen.id, name: screen.name })),
-    }
-  }
+  if (progress.design) mapped.design = { provisional: progress.design }
   if (progress.build) {
     mapped.tasks = {
       provisional: progress.build,
@@ -205,6 +204,8 @@ export interface GenerationContinuation {
   conversationId: string
   /** Previous draft, readable until the new attempt delivers its own content. */
   progress?: GenerationProgress
+  /** Design only: the frames of the previous draft that are generated again. */
+  frameRetry?: DesignFrameRetry
 }
 
 type GenerationRestart = (continuation: GenerationContinuation) => StartGenerationResult
@@ -232,6 +233,8 @@ interface InternalOperation {
   completedAssistant?: boolean
   /** Durable server operation id, set once the server owns the operation. */
   serverOperationId?: string
+  /** Draft this attempt continues; still valid when the attempt never wrote one. */
+  frameRetry?: DesignFrameRetry
 }
 
 function isDurableHandle(value: unknown): value is DurableGenerationHandle {
@@ -303,7 +306,7 @@ function emit(projectId: string): void {
   }
 }
 
-function isActiveStatus(status: GenerationStatus): boolean {
+export function isActiveGenerationStatus(status: GenerationStatus): boolean {
   return status === 'preparing' || status === 'generating' || status === 'saving'
 }
 
@@ -394,7 +397,7 @@ function persistActiveOperations(projectId: string, state: ProjectGenerationStat
     const active = Object.values(state.internals)
       .filter((item): item is InternalOperation => Boolean(item))
       .filter((item) => SESSION_DEFERRED_TARGETS.includes(item.snapshot.target))
-      .filter((item) => isActiveStatus(item.snapshot.status))
+      .filter((item) => isActiveGenerationStatus(item.snapshot.status))
       .map((item) => ({
         target: item.snapshot.target,
         operationId: item.snapshot.operationId,
@@ -538,7 +541,7 @@ export function getGenerationPhases(projectId: string): GenerationPhasesSnapshot
 export function isGenerationActive(
   operation: Pick<GenerationTargetOperation, 'status'> | undefined,
 ): boolean {
-  return Boolean(operation && isActiveStatus(operation.status))
+  return Boolean(operation && isActiveGenerationStatus(operation.status))
 }
 
 function getCachedProject(config: ResolvedGenerationProjectConfig): ProjectRecord | null {
@@ -642,14 +645,42 @@ const GENERATION_SAVE_LABEL: Record<GenerationTarget, string> = {
 type GenerationPhase = 'preparing' | 'generating' | 'saving' | 'complete'
 type GenerationInterruption = 'error' | 'cancelled'
 
-function screenStepLabel(phase: GenerationPhase, completedScreens: number, totalScreens: number) {
-  const total = Math.max(1, totalScreens)
-  const completed = Math.max(0, Math.min(completedScreens, total))
-  const noun = total === 1 ? 'screen' : 'screens'
-  if (phase === 'complete') return `Generated ${total} ${noun}`
-  return completed >= total
-    ? `Validated ${total} ${noun}`
-    : `Generating screen ${completed + 1} of ${total}`
+function frameStepLabel({ ready, total }: DesignFrameSummary, interrupted: boolean): string {
+  if (interrupted) return `${ready} of ${total} frames ready`
+  if (ready >= total) return `Generated ${total} ${total === 1 ? 'frame' : 'frames'}`
+  return `Generating designs · ${ready} of ${total} ready`
+}
+
+/** Explains a partial Design result by what the user has and what is missing. */
+function designInterruptionMessage(
+  internal: InternalOperation,
+  failureKind: GenerationFailureKind,
+  fallback: string,
+): string {
+  if (failureKind !== 'generation' && failureKind !== 'interrupted') return fallback
+  // A request the server never accepted produced nothing; its own reason counts.
+  if (!internal.serverOperationId) return fallback
+  const provisional = internal.snapshot.progress?.design?.provisional
+  if (!provisional?.frames) return fallback
+  const { ready, total } = summarizeDesignFrames(provisional)
+  const missing = total - ready
+  if (ready === 0 || missing === 0) return fallback
+  return `${ready} of ${total} frames are ready. ${
+    missing === 1 ? 'One frame needs' : `${missing} frames need`
+  } a retry.`
+}
+
+/** Draft of an operation that ended: its unfinished frames stop loading. */
+function settledProgress(internal: InternalOperation): Pick<GenerationTargetOperation, 'progress'> {
+  const { progress } = internal.snapshot
+  return progress?.design
+    ? {
+        progress: {
+          ...progress,
+          design: { provisional: settleDesignFrames(progress.design.provisional) },
+        },
+      }
+    : { progress }
 }
 
 /**
@@ -663,11 +694,13 @@ export function generationSteps(
   phase: GenerationPhase,
   options: {
     interruption?: GenerationInterruption
-    /** Validated screen counts, known once the Design manifest was planned. */
-    screens?: Pick<DesignProvisionalDocument, 'completedScreens' | 'totalScreens'>
+    /** Frame states, known once the Design screens were planned. */
+    design?: DesignProvisionalDocument
   } = {},
 ): ProjectAssistantExecutionStep[] {
-  const { interruption, screens } = options
+  const { interruption, design } = options
+  // Until the plan exists, planning is the only work that is happening.
+  const planning = target === 'design' && !design && phase === 'generating'
   const order: Array<Omit<ProjectAssistantExecutionStep, 'state'> & { phase: GenerationPhase }> = [
     {
       phase: 'preparing',
@@ -675,17 +708,31 @@ export function generationSteps(
       kind: 'context',
       label: GENERATION_CONTEXT_LABEL[target],
     },
-    ...(screens
-      ? [{ phase: 'preparing', id: 'plan', kind: 'plan', label: 'Planning screens' } as const]
+    ...(design || planning
+      ? [
+          {
+            phase: planning ? 'generating' : 'preparing',
+            id: 'plan',
+            kind: 'plan',
+            label: 'Planning screens',
+          } as const,
+        ]
       : []),
-    {
-      phase: 'generating',
-      id: 'write',
-      kind: GENERATION_WRITE_KIND[target],
-      label: screens
-        ? screenStepLabel(phase, screens.completedScreens, screens.totalScreens)
-        : GENERATION_WRITE_LABEL[target],
-    },
+    ...(planning
+      ? []
+      : [
+          {
+            phase: 'generating',
+            id: 'write',
+            kind: GENERATION_WRITE_KIND[target],
+            label: design
+              ? frameStepLabel(
+                  summarizeDesignFrames(design),
+                  interruption !== undefined && phase === 'generating',
+                )
+              : GENERATION_WRITE_LABEL[target],
+          } as const,
+        ]),
     { phase: 'saving', id: 'save', kind: 'save', label: GENERATION_SAVE_LABEL[target] },
   ]
   const phases: GenerationPhase[] = ['preparing', 'generating', 'saving', 'complete']
@@ -909,7 +956,7 @@ function buildResponseEvent(
       projectId,
       status: args.status,
       steps: generationSteps(target, args.phase, {
-        screens: progress?.design?.provisional,
+        design: progress?.design?.provisional,
         ...(args.status === 'error' || args.status === 'cancelled'
           ? { interruption: args.status }
           : {}),
@@ -935,7 +982,7 @@ function buildCompletionConversationEvent(
       projectId,
       status: 'complete',
       artifactRevision: args.artifactRevision,
-      steps: generationSteps(target, 'complete', { screens: progress?.design?.provisional }),
+      steps: generationSteps(target, 'complete', { design: progress?.design?.provisional }),
       ...(sourceRevision ? { sourceRevision } : {}),
     },
   }
@@ -1003,10 +1050,16 @@ function applyProgress(
   if (!config || !current || current.snapshot.operationId !== operationId) return
   // Polling repeats the last snapshot while the provider is quiet. Subscribers
   // are only notified when the received content actually changed.
-  if (JSON.stringify(current.snapshot.progress) !== JSON.stringify(progress)) {
+  if (progress.design) {
+    const previous = current.snapshot.progress?.design?.provisional
+    const provisional = reconcileDesignProvisional(previous, progress.design.provisional)
+    if (provisional !== previous) {
+      updateOperation(projectId, target, { progress: { design: { provisional } } })
+    }
+  } else if (JSON.stringify(current.snapshot.progress) !== JSON.stringify(progress)) {
     updateOperation(projectId, target, { progress })
   }
-  const designProvisional = progress.design?.provisional
+  const designProvisional = current.snapshot.progress?.design?.provisional
   if (designProvisional) {
     const key = `${projectId}:${operationId}:design-steps`
     const signature = `${designProvisional.completedScreens}/${designProvisional.totalScreens}`
@@ -1059,7 +1112,7 @@ async function executeOperation(
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!config || !internal || internal.snapshot.operationId !== operationId) return
-  if (!isActiveStatus(internal.snapshot.status)) return
+  if (!isActiveGenerationStatus(internal.snapshot.status)) return
 
   const controller = new AbortController()
   internal.controller = controller
@@ -1219,17 +1272,21 @@ async function executeOperation(
         status: 'cancelled',
         failureKind: undefined,
         error: GENERATION_STOPPED_MESSAGE,
+        ...settledProgress(internal),
       })
       publishInterruption(GENERATION_STOPPED_MESSAGE, 'cancelled', phase)
       return
     }
-    const message =
+    const failureKind = mapFailureKind(code)
+    const reported =
       caught instanceof Error && caught.message ? caught.message : "Couldn't complete generation."
+    const message = designInterruptionMessage(internal, failureKind, reported)
     updateOperation(projectId, target, {
       status: 'failed',
-      failureKind: mapFailureKind(code),
+      failureKind,
       canUpgrade: errorCanUpgrade(caught),
       error: message,
+      ...settledProgress(internal),
     })
     publishInterruption(message, 'error', phase)
   } finally {
@@ -1267,7 +1324,7 @@ function beginOperation(
   }
   const state = getState(projectId)
   const existing = state.internals[args.target]
-  if (existing && isActiveStatus(existing.snapshot.status)) {
+  if (existing && isActiveGenerationStatus(existing.snapshot.status)) {
     return { ok: true, alreadyRunning: true }
   }
   if (existing && existing.snapshot.status === 'completed') {
@@ -1295,6 +1352,7 @@ function beginOperation(
     retry: args.retry,
     saveResult: args.saveResult,
     ...(args.restart ? { restart: args.restart } : {}),
+    ...(args.continuation?.frameRetry ? { frameRetry: args.continuation.frameRetry } : {}),
   }
   setNewOperation(projectId, internal)
   void executeOperation(projectId, args.target, operationId)
@@ -1321,6 +1379,38 @@ async function readSettledOperation(operationId: string): Promise<AiOperationPub
 }
 
 /**
+ * Decides what a new Design attempt has to generate. The plan and the ready
+ * frames of the last retained draft are kept; without one, or when no frame is
+ * missing, the whole design is generated again. Null when frames were requested
+ * that cannot be generated on their own.
+ */
+function planDesignRetry(
+  internal: InternalOperation,
+  operation: AiOperationPublicRecord | null,
+  frameIds: readonly string[] | undefined,
+): Pick<GenerationContinuation, 'progress' | 'frameRetry'> | null {
+  const retained = operation?.progress?.design
+  const draftOperationId = retained?.frames ? operation?.id : internal.frameRetry?.operationId
+  const provisional = retained?.frames ? retained : internal.snapshot.progress?.design?.provisional
+  if (!draftOperationId || !provisional) return frameIds ? null : {}
+  const unfinished = unfinishedDesignFrames(provisional).map((frame) => frame.id)
+  const requested = frameIds ? unfinished.filter((id) => frameIds.includes(id)) : unfinished
+  if (requested.length === 0) return frameIds ? null : {}
+  return {
+    progress: { design: { provisional: queueDesignFrames(provisional, requested) } },
+    frameRetry: { operationId: draftOperationId, frameIds: requested },
+  }
+}
+
+/** Generates one frame of an unfinished design again and leaves the others alone. */
+export function retryDesignFrame(
+  projectId: string,
+  frameId: string,
+): Promise<StartGenerationResult> {
+  return retryGeneration(projectId, 'design', [frameId])
+}
+
+/**
  * Retries the correct responsibility for the current operation state:
  * - acceptance retry when a result was generated but not saved;
  * - status retry when the durable operation is still queued/running or already
@@ -1333,11 +1423,13 @@ async function readSettledOperation(operationId: string): Promise<AiOperationPub
 export async function retryGeneration(
   projectId: string,
   target: GenerationTarget,
+  /** Design only: limits the new attempt to these unfinished frames. */
+  frameIds?: readonly string[],
 ): Promise<StartGenerationResult> {
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!internal) return { ok: false, error: 'Nothing to retry.' }
-  if (isActiveStatus(internal.snapshot.status)) return { ok: true, alreadyRunning: true }
+  if (isActiveGenerationStatus(internal.snapshot.status)) return { ok: true, alreadyRunning: true }
   if (internal.snapshot.status === 'completed') {
     return { ok: false, error: 'This artifact has already been generated.' }
   }
@@ -1358,21 +1450,37 @@ export async function retryGeneration(
     return resume()
   }
 
-  if (internal.serverOperationId) {
+  if (internal.serverOperationId || internal.frameRetry) {
     const { snapshot } = internal
     const previous = {
       status: snapshot.status,
       error: snapshot.error,
       failureKind: snapshot.failureKind,
       canUpgrade: snapshot.canUpgrade,
+      progress: snapshot.progress,
     }
+    const draft = snapshot.progress?.design?.provisional
     updateOperation(projectId, target, {
       status: 'preparing',
       error: undefined,
       failureKind: undefined,
       canUpgrade: undefined,
+      ...(draft
+        ? {
+            progress: {
+              design: {
+                provisional: queueDesignFrames(
+                  draft,
+                  frameIds ?? unfinishedDesignFrames(draft).map((frame) => frame.id),
+                ),
+              },
+            },
+          }
+        : {}),
     })
-    const operation = await readSettledOperation(internal.serverOperationId)
+    const operation = internal.serverOperationId
+      ? await readSettledOperation(internal.serverOperationId)
+      : null
     // Stopped, replaced or signed out while the status was being read.
     if (state.internals[target] !== internal || internal.snapshot.status !== 'preparing') {
       return { ok: false, error: 'Generation was stopped.' }
@@ -1394,15 +1502,42 @@ export async function retryGeneration(
       } satisfies DurableGenerationHandle
       return resume()
     }
+    const frameRetry = target === 'design' ? planDesignRetry(internal, operation, frameIds) : {}
+    // Without its status the server draft of this attempt is unknown. Starting
+    // over would regenerate frames that are already finished.
+    const draftUnknown = Boolean(internal.serverOperationId && !operation && draft?.frames)
+    if (draftUnknown || !frameRetry) {
+      const error = draftUnknown
+        ? "Couldn't reach the server. Check your connection and try again."
+        : 'This frame can no longer be retried on its own.'
+      updateOperation(projectId, target, {
+        ...previous,
+        error,
+        ...(draftUnknown ? { failureKind: 'offline' } : {}),
+      })
+      return { ok: false, error }
+    }
     // Terminal failure/interruption or unavailable status: a new generation is
     // the only correct action. Historical attempt counters are never reset.
     const restart = internal.restart ?? buildRecoveredRestart(projectId, target)
     if (restart) {
-      clearOperation(projectId, target)
-      return restart({
+      delete state.internals[target]
+      const restarted = restart({
         conversationId: internal.conversationId,
-        ...(internal.snapshot.progress ? { progress: internal.snapshot.progress } : {}),
+        ...(target !== 'design' && internal.snapshot.progress
+          ? { progress: internal.snapshot.progress }
+          : {}),
+        ...frameRetry,
       })
+      if (!restarted.ok) {
+        // Nothing replaced the previous attempt, so its draft stays readable.
+        state.internals[target] = internal
+        updateOperation(projectId, target, {
+          ...previous,
+          error: restarted.error ?? previous.error,
+        })
+      }
+      return restarted
     }
     updateOperation(projectId, target, previous)
     return {
@@ -1465,7 +1600,7 @@ export function cancelGeneration(projectId: string, target: GenerationTarget): v
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!internal) return
-  if (!isActiveStatus(internal.snapshot.status)) return
+  if (!isActiveGenerationStatus(internal.snapshot.status)) return
   const phase = phaseOf(internal)
   if (internal.execution) {
     internal.execution.cancelRequested = true
@@ -1476,6 +1611,7 @@ export function cancelGeneration(projectId: string, target: GenerationTarget): v
     status: 'cancelled',
     failureKind: undefined,
     error: GENERATION_STOPPED_MESSAGE,
+    ...settledProgress(internal),
   })
   clearAssistantText(projectId, internal.snapshot.operationId)
   const config = CONFIGS.get(projectId)
@@ -1494,7 +1630,7 @@ export function dismissGeneration(projectId: string, target: GenerationTarget): 
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!internal) return
-  if (isActiveStatus(internal.snapshot.status)) return
+  if (isActiveGenerationStatus(internal.snapshot.status)) return
   clearOperation(projectId, target)
 }
 
@@ -1667,10 +1803,16 @@ function adoptRecoveredOperation(
     internal.retry = durableRetryFor(operation.id, project.id, target)
   } else {
     snapshot.status = operation.status === 'cancelled' ? 'cancelled' : 'failed'
-    snapshot.failureKind = mapFailureKind(operation.errorCode)
+    const failureKind = mapFailureKind(operation.errorCode)
+    snapshot.failureKind = failureKind
     snapshot.error =
-      operation.errorMessage ??
-      (operation.status === 'cancelled' ? GENERATION_STOPPED_MESSAGE : 'Generation failed.')
+      operation.status === 'cancelled'
+        ? (operation.errorMessage ?? GENERATION_STOPPED_MESSAGE)
+        : designInterruptionMessage(
+            internal,
+            failureKind,
+            operation.errorMessage ?? 'Generation failed.',
+          )
     const restart = buildRecoveredRestart(project.id, target)
     if (restart) {
       internal.restart = restart
@@ -1759,25 +1901,6 @@ export function resetAllGenerationState(): void {
   STATES.clear()
   CONFIGS.clear()
   resetAssistantPersistenceQueues()
-}
-
-export function deriveDesignSkeletonFrames(project: ProjectRecord): { id: string; name: string }[] {
-  const nodes = project.featureCanvasState?.nodes ?? []
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const features = nodes
-    .filter((node) => node.kind === 'feature')
-    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-  const seen = new Set<string>()
-  const frames: { id: string; name: string }[] = []
-  for (const feature of features) {
-    const title = feature.title.trim()
-    if (!title || seen.has(title.toLowerCase())) continue
-    seen.add(title.toLowerCase())
-    const parent = feature.parentId ? byId.get(feature.parentId) : null
-    const moduleSuffix = parent?.kind === 'module' ? parent.id : feature.id
-    frames.push({ id: `skeleton_${moduleSuffix}_${frames.length}`, name: title })
-  }
-  return frames
 }
 
 export interface StartSpecGenerationArgs {
@@ -2023,21 +2146,16 @@ export function startDesignGeneration(
   const sourceRevision = `${document.documentRevision}|${acWorkspace.revision}`
   const conversationContext = createDesignGenerationContext(project, document, acWorkspace)
   const startConversation = buildGenerationStartMessages(conversationContext)
-  // Prefer real screen names once the generator reports them; until then derive
-  // skeleton frame titles from the confirmed feature hierarchy.
-  const skeletonFrames = deriveDesignSkeletonFrames(project)
   return beginOperation(projectId, {
     target: 'design',
     jobIdPrefix: 'designgen',
     conversationContext,
     startConversation,
     sourceRevision,
-    progress: { design: { frames: skeletonFrames } },
     continuation: args.continuation,
     restart: (continuation) =>
       startDesignGeneration(projectId, { project, document, acWorkspace, continuation }),
     retry: async (operationId, signal, reportProgress, onServerOperation) => {
-      let frames = skeletonFrames
       const result = await config.designGenerationService.generateDesign({
         operationId,
         project,
@@ -2047,18 +2165,8 @@ export function startDesignGeneration(
         signal,
         delayMs: config.designGenerationDelayMs,
         onServerOperation,
-        onProgress: (progress) => {
-          if (progress.screens && progress.screens.length > 0) {
-            frames = progress.screens.map((screen) => ({ id: screen.id, name: screen.name }))
-          }
-          reportProgress({
-            design: {
-              stage: progress.stage,
-              frames,
-              ...(progress.provisional ? { provisional: progress.provisional } : {}),
-            },
-          })
-        },
+        ...(args.continuation?.frameRetry ? { retry: args.continuation.frameRetry } : {}),
+        onProgress: ({ provisional }) => reportProgress({ design: { provisional } }),
       })
       if (isDurableHandle(result)) {
         return result

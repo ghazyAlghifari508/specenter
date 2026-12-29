@@ -27,7 +27,7 @@ function designGenerationError(operation: AiOperationPublicRecord): DesignGenera
     )
   }
   return new DesignGenerationError(
-    'failed',
+    code === 'stale' ? 'stale' : 'failed',
     operation.errorMessage ?? "Couldn't generate your Design. Please try again.",
   )
 }
@@ -63,13 +63,18 @@ export function createServerDesignGenerationService(): DesignGenerationService {
           expectedAcRevision: acWorkspace.revision,
           expectedAcWriteRevision: project.acWriteRevision,
           ...(request.instruction ? { instruction: request.instruction.slice(0, 2_000) } : {}),
+          ...(request.retry ? { retry: request.retry } : {}),
         },
       })
       if (!started.ok) {
         throw new DesignGenerationError(
-          started.reason === 'cancelled' ? 'cancelled' : 'failed',
+          started.reason === 'cancelled' || started.reason === 'stale' ? started.reason : 'failed',
           started.message,
         )
+      }
+      const reportDraft = (operation: AiOperationPublicRecord) => {
+        const provisional = operation.progress?.design
+        if (provisional) request.onProgress?.({ provisional })
       }
       let state
       try {
@@ -77,15 +82,7 @@ export function createServerDesignGenerationService(): DesignGenerationService {
           operationId: started.operationId,
           signal: request.signal,
           onServerOperation: request.onServerOperation,
-          onPending: (operation) => {
-            const provisional = operation.progress?.design
-            if (!provisional) return
-            request.onProgress?.({
-              stage: 'screens',
-              screens: provisional.screens.map((screen) => ({ id: screen.id, name: screen.name })),
-              provisional,
-            })
-          },
+          onPending: reportDraft,
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {
@@ -94,13 +91,16 @@ export function createServerDesignGenerationService(): DesignGenerationService {
         throw error instanceof DesignGenerationError
           ? error
           : new DesignGenerationError(
-              'failed',
+              'offline',
               error instanceof Error
                 ? error.message
                 : 'Connection interrupted while generating your Design.',
             )
       }
       if (state.kind === 'failed') {
+        // The terminal record holds the final frame states, which can include
+        // frames that no earlier poll has seen.
+        reportDraft(state.operation)
         throw designGenerationError(state.operation)
       }
       return {

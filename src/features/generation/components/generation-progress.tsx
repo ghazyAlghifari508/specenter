@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router'
-import { FileText } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { Button } from '@/components/ui/button'
@@ -11,8 +10,6 @@ import {
   measureCapabilityNodeDimensions,
   type FeatureHierarchyNode,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
-import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
@@ -42,15 +39,11 @@ import type { PrdJsonNode } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskViewId } from '@/schemas/task'
 import {
-  deriveDesignSkeletonFrames,
   generationSteps,
   retryGeneration,
   type GenerationTargetOperation,
 } from '../generation-manager'
 import { TaskPriorityIndicator } from '@/features/tasks/components/task-priority-indicator'
-import { DesignCanvas } from '@/features/design/components/design-canvas'
-import { resolveDesignDirection } from '@/features/design/domain/design-generation'
-import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import { resolveGenerationFailureAction } from '../domain/generation-failure'
 
@@ -70,11 +63,11 @@ function isInterrupted(operation: GenerationTargetOperation): boolean {
  * The visible progress lives in the assistant; this keeps the phase available to
  * screen readers when that panel is closed.
  */
-function GenerationAnnouncement({ operation }: { operation: GenerationTargetOperation }) {
-  const { status, target } = operation
+export function GenerationAnnouncement({ operation }: { operation: GenerationTargetOperation }) {
+  const { status, target, progress } = operation
   const step =
     status === 'preparing' || status === 'generating' || status === 'saving'
-      ? generationSteps(target, status).at(-1)
+      ? generationSteps(target, status, { design: progress?.design?.provisional }).at(-1)
       : undefined
   return (
     <p role="status" className="sr-only">
@@ -104,7 +97,7 @@ function useGenerationRecovery(operation: GenerationTargetOperation, openStage: 
  * Explains why a draft is incomplete without taking the draft away. It sits
  * below the document so appearing does not move what is being read.
  */
-function DraftInterruptionNotice({
+export function DraftInterruptionNotice({
   operation,
   title,
   openStage,
@@ -144,7 +137,7 @@ function DraftInterruptionNotice({
  * workspace shell, tabs, assistant and any existing canonical document stay
  * visible; the recovery action matches the real failure responsibility.
  */
-function GenerationFailurePanel({
+export function GenerationFailurePanel({
   operation,
   title,
   description,
@@ -509,195 +502,6 @@ export function AcGenerationView({
           )}
         </PrdDocumentFrame>
       </DocumentViewport>
-    </div>
-  )
-}
-
-export function DesignGenerationView({
-  project,
-  operation,
-}: {
-  project: ProjectRecord
-  operation: GenerationTargetOperation
-}) {
-  const navigate = useNavigate()
-  const [zoom, setZoom] = useState(1)
-  const [tool, setTool] = useState<'select' | 'hand'>('select')
-  const [pan, setPan] = useState({ x: 0, y: 0 })
-  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
-
-  const frames = useMemo(() => {
-    const reported = operation.progress?.design?.frames
-    if (reported && reported.length > 0) return reported
-    return deriveDesignSkeletonFrames(project)
-  }, [operation.progress?.design?.frames, project])
-
-  const provisional = operation.progress?.design?.provisional
-  const active = isActive(operation)
-  const provisionalArtifact = useMemo<ProjectDesignArtifact | null>(() => {
-    if (!provisional || !active) return null
-    const direction = resolveDesignDirection(project)
-    return {
-      id: `provisional_${operation.operationId}`,
-      projectId: project.id,
-      versionId: `provisional_${operation.operationId}`,
-      sourceReferences: {
-        specificationVersionId:
-          project.prdWorkspaceState?.document.documentRevision ?? 'provisional',
-        acceptanceCriteriaVersionId: project.acWorkspaceState?.revision ?? 'provisional',
-        designDirectionId: direction.id,
-      },
-      designDirection: direction,
-      screens: provisional.screens,
-      createdAt: provisional.updatedAt,
-      updatedAt: provisional.updatedAt,
-    }
-  }, [active, operation.operationId, project, provisional])
-
-  const backToAc = () =>
-    void navigate({ to: '/projects/$projectId/ac', params: { projectId: project.id } })
-
-  if (isInterrupted(operation)) {
-    return (
-      <div className="relative h-full w-full overflow-hidden bg-canvas-bg">
-        <AdaptiveGridBackground viewport={null} />
-        <div className="relative z-10 h-full overflow-y-auto">
-          <GenerationFailurePanel
-            operation={operation}
-            title="Couldn't generate the design"
-            description="Your Spec and acceptance criteria are unchanged. Try again."
-            backLabel="Back to acceptance criteria"
-            onBack={backToAc}
-          />
-        </div>
-      </div>
-    )
-  }
-
-  if (provisionalArtifact && provisional) {
-    return (
-      <div
-        data-testid="design-provisional-workspace"
-        className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas-bg"
-      >
-        <GenerationAnnouncement operation={operation} />
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          <DesignCanvas artifact={provisionalArtifact} readOnly onPersistLayout={() => undefined} />
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div
-      data-testid="design-generation-canvas"
-      className="feature-canvas-surface relative h-full w-full overflow-hidden"
-      onPointerDown={(event) => {
-        if (tool !== 'hand') return
-        if (event.button !== 0) return
-        dragRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          panX: pan.x,
-          panY: pan.y,
-        }
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-      }}
-      onPointerMove={(event) => {
-        const drag = dragRef.current
-        if (!drag) return
-        setPan({
-          x: drag.panX + (event.clientX - drag.x),
-          y: drag.panY + (event.clientY - drag.y),
-        })
-      }}
-      onPointerUp={() => {
-        dragRef.current = null
-      }}
-      onPointerCancel={() => {
-        dragRef.current = null
-      }}
-    >
-      <AdaptiveGridBackground viewport={{ x: pan.x, y: pan.y, zoom }} />
-      <div
-        className="absolute top-0 left-0 origin-top-left"
-        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
-      >
-        {frames.map((frame, index) => {
-          const column = index % 3
-          const row = Math.floor(index / 3)
-          return (
-            <div
-              key={frame.id}
-              data-testid="design-skeleton-frame"
-              data-skeleton-frame-name={frame.name}
-              className="absolute w-[320px]"
-              style={{ left: 80 + column * 360, top: 96 + row * 420 }}
-            >
-              <div className="mb-2 flex items-center gap-2 text-[12px] font-medium text-foreground-secondary">
-                <FileText className="size-3.5" aria-hidden="true" />
-                <span className="truncate">{frame.name}</span>
-              </div>
-              <div className="h-[340px] overflow-hidden rounded-[10px] border border-border bg-white p-4 shadow-[var(--shadow-composer)]">
-                <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-5 w-14" />
-                </div>
-                <Skeleton className="mt-5 h-6 w-40" />
-                <Skeleton className="mt-2 h-3 w-56" />
-                <div className="mt-6 grid grid-cols-3 gap-3">
-                  {[0, 1, 2].map((card) => (
-                    <div key={card} className="space-y-2 rounded-[8px] border border-border/70 p-2">
-                      <Skeleton className="h-16 w-full" />
-                      <Skeleton className="h-3 w-4/5" />
-                      <Skeleton className="h-3 w-3/5" />
-                      <Skeleton className="h-5 w-full" />
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-5 space-y-2">
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-11/12" />
-                  <Skeleton className="h-3 w-3/4" />
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      <GenerationAnnouncement operation={operation} />
-      <div className="pointer-events-none absolute top-4 left-4 z-20">
-        <div className="pointer-events-auto">
-          <FloatingTools
-            toolMode={tool === 'hand' ? 'pan' : 'select'}
-            onChangeToolMode={(mode) => setTool(mode === 'pan' ? 'hand' : 'select')}
-          />
-        </div>
-      </div>
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
-        <div className="pointer-events-auto">
-          <CanvasZoomControls
-            zoom={zoom}
-            hasSelection={false}
-            onZoomIn={() => setZoom((current) => Math.min(2, Number((current + 0.15).toFixed(2))))}
-            onZoomOut={() =>
-              setZoom((current) => Math.max(0.4, Number((current - 0.15).toFixed(2))))
-            }
-            onSelectZoomPreset={(preset) => setZoom(preset)}
-            onFitToView={() => {
-              setZoom(1)
-              setPan({ x: 0, y: 0 })
-            }}
-            onZoomToSelection={() => undefined}
-          />
-        </div>
-      </div>
-      {frames.length === 0 ? (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-          <Skeleton className="h-[260px] w-[300px] rounded-[10px]" />
-        </div>
-      ) : null}
     </div>
   )
 }

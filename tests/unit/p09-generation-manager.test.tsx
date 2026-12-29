@@ -2,10 +2,16 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiOperationPublicRecord } from '@/schemas/ai'
+import type {
+  DesignFrameStatus,
+  DesignProvisionalDocument,
+} from '@/features/design/domain/generation/provisional-design'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import type { ProjectService } from '@/services/projects'
+import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import { createMockProjectService } from '@/services/mock/projects'
+import { serverDesignGenerationService } from '@/services/design-generation-client'
 import {
   cancelAiOperationFn,
   getAiOperationStatusFn,
@@ -13,6 +19,7 @@ import {
   recoverBuildGenerationFn,
   recoverDesignGenerationFn,
   recoverSpecGenerationFn,
+  startDesignGenerationFn,
 } from '@/services/ai-functions'
 
 vi.mock('@/services/ai-functions', () => ({
@@ -34,6 +41,7 @@ import {
   getGenerationOperations,
   recoverGenerationOperations,
   resetAllGenerationState,
+  retryDesignFrame,
 } from '@/features/generation/generation-manager'
 
 const PROJECT_ID = 'proj_p09_manager'
@@ -173,7 +181,10 @@ function acceptedProject(): ProjectRecord {
   })
 }
 
-function operationRecord(status: 'running' | 'succeeded'): AiOperationPublicRecord {
+function operationRecord(
+  status: 'running' | 'succeeded' | 'failed',
+  overrides: Partial<AiOperationPublicRecord> = {},
+): AiOperationPublicRecord {
   return {
     id: OP_ID,
     projectId: PROJECT_ID,
@@ -189,7 +200,54 @@ function operationRecord(status: 'running' | 'succeeded'): AiOperationPublicReco
     startedAt: NOW,
     completedAt: status === 'succeeded' ? NOW : null,
     cancelledAt: null,
+    ...overrides,
   }
+}
+
+/** Home is ready; the given states belong to Catalog and Checkout. */
+function draft(
+  catalog: DesignFrameStatus,
+  checkout: DesignFrameStatus,
+  updatedAt = NOW,
+): DesignProvisionalDocument {
+  const frame = (id: string, status: DesignFrameStatus) => ({
+    id: `screen_${id}`,
+    key: id,
+    name: id,
+    description: `The ${id} screen.`,
+    screenType: 'application',
+    featureIds: ['feat'],
+    acceptanceCriterionIds: [],
+    interactions: [],
+    device: 'desktop' as const,
+    viewport: { width: 1440, height: 900 },
+    status,
+  })
+  return {
+    screens: [
+      {
+        id: 'screen_home',
+        name: 'home',
+        featureIds: ['feat'],
+        acceptanceCriterionIds: [],
+        screenType: 'application',
+        viewport: { width: 1440, height: 900 },
+        html: '<!DOCTYPE html><html><body><h1>Home</h1></body></html>',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+    frames: [frame('home', 'ready'), frame('catalog', catalog), frame('checkout', checkout)],
+    totalScreens: 3,
+    completedScreens: 1,
+    updatedAt,
+  }
+}
+
+function frameStates() {
+  return getGenerationOperations(PROJECT_ID).design?.progress?.design?.provisional.frames?.map(
+    (frame) => frame.status,
+  )
 }
 
 function configure(projectService: ProjectService, ownerId = OWNER_ID) {
@@ -209,6 +267,7 @@ describe('P09 generation manager durable Design recovery', () => {
       .mockResolvedValue({ ok: true, operationId: null })
     vi.mocked(recoverAcGenerationFn).mockReset().mockResolvedValue({ ok: true, operationId: null })
     vi.mocked(recoverDesignGenerationFn).mockReset()
+    vi.mocked(startDesignGenerationFn).mockReset()
     vi.mocked(recoverBuildGenerationFn)
       .mockReset()
       .mockResolvedValue({ ok: true, operationId: null })
@@ -283,5 +342,128 @@ describe('P09 generation manager durable Design recovery', () => {
 
     configure(projectService, 'owner_p09_switched')
     expect(getGenerationOperations(PROJECT_ID)).toEqual({})
+  })
+  describe('partially generated Design', () => {
+    const RETRY_OP_ID = '7e4d33c6-8f2c-4b3a-9d62-3b5a0c1e2f30'
+
+    /** A project returned to after a generation that ended with two frames missing. */
+    async function openInterruptedProject() {
+      const projectService = createMockProjectService()
+      configure(projectService)
+      const project = fixtureProject()
+      project.acWorkspaceState?.criteria.push({
+        id: 'ac_1',
+        displayId: 'AC-1.1',
+        projectId: PROJECT_ID,
+        featureId: 'feat',
+        moduleTitle: 'Design feature',
+        sourceRequirementIds: [],
+        title: 'Shows the catalog',
+        givenText: 'The shop is open.',
+        whenText: 'The visitor opens the catalog.',
+        thenText: 'The products are listed.',
+        additionalConditions: [],
+        scenarioType: null,
+        sourcePrdRevision: null,
+        order: 0,
+        createdAt: NOW,
+        updatedAt: NOW,
+      })
+      const queryClient = new QueryClient()
+      queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), project)
+      configureGenerationProject(PROJECT_ID, {
+        ownerId: OWNER_ID,
+        projectId: PROJECT_ID,
+        queryClient,
+        projectService,
+        designGenerationService: serverDesignGenerationService,
+      })
+      vi.mocked(recoverDesignGenerationFn).mockResolvedValue({
+        ok: true,
+        operationId: null,
+        partialOperationId: OP_ID,
+      })
+      vi.mocked(getAiOperationStatusFn).mockResolvedValue({
+        ok: true,
+        operation: operationRecord('failed', {
+          errorCode: 'invalid-output',
+          errorMessage: 'The AI model returned an invalid response.',
+          progress: { design: draft('failed', 'cancelled') },
+        }),
+      })
+      await recoverGenerationOperations(project)
+    }
+
+    it('restores the finished frames and says what is missing', async () => {
+      await openInterruptedProject()
+      const operation = getGenerationOperations(PROJECT_ID).design
+      expect(operation?.status).toBe('failed')
+      expect(operation?.error).toBe('1 of 3 frames are ready. 2 frames need a retry.')
+      expect(operation?.progress?.design?.provisional.screens).toHaveLength(1)
+    })
+
+    it('retries one frame once, and leaves every other frame as it was', async () => {
+      await openInterruptedProject()
+      const home =
+        getGenerationOperations(PROJECT_ID).design?.progress?.design?.provisional.screens[0]
+      vi.mocked(startDesignGenerationFn).mockResolvedValue({ ok: true, operationId: RETRY_OP_ID })
+
+      const first = retryDesignFrame(PROJECT_ID, 'screen_catalog')
+      expect(frameStates()).toEqual(['ready', 'queued', 'cancelled'])
+      await expect(retryDesignFrame(PROJECT_ID, 'screen_catalog')).resolves.toMatchObject({
+        alreadyRunning: true,
+      })
+      await first
+      await vi.waitFor(() => expect(startDesignGenerationFn).toHaveBeenCalledTimes(1))
+      expect(startDesignGenerationFn).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          retry: { operationId: OP_ID, frameIds: ['screen_catalog'] },
+        }),
+      })
+      expect(
+        getGenerationOperations(PROJECT_ID).design?.progress?.design?.provisional.screens[0],
+      ).toEqual(home)
+    })
+
+    it('stops loading frames and keeps finished ones when the user cancels', async () => {
+      const projectService = createMockProjectService()
+      configure(projectService)
+      vi.mocked(recoverDesignGenerationFn).mockResolvedValue({ ok: true, operationId: OP_ID })
+      vi.mocked(getAiOperationStatusFn).mockResolvedValue({
+        ok: true,
+        operation: operationRecord('running', {
+          progress: { design: draft('generating', 'queued') },
+        }),
+      })
+      await recoverGenerationOperations(fixtureProject())
+      expect(frameStates()).toEqual(['ready', 'generating', 'queued'])
+
+      cancelGeneration(PROJECT_ID, 'design')
+      expect(frameStates()).toEqual(['ready', 'cancelled', 'cancelled'])
+      expect(getGenerationOperations(PROJECT_ID).design?.status).toBe('cancelled')
+    })
+
+    it('keeps the draft when the retry never reaches the server', async () => {
+      await openInterruptedProject()
+      vi.mocked(startDesignGenerationFn).mockResolvedValue({
+        ok: false,
+        reason: 'unavailable',
+        message: 'Service unavailable.',
+      })
+      await retryDesignFrame(PROJECT_ID, 'screen_catalog')
+      await vi.waitFor(() => {
+        expect(getGenerationOperations(PROJECT_ID).design?.status).toBe('failed')
+      })
+      expect(frameStates()).toEqual(['ready', 'cancelled', 'cancelled'])
+
+      // The next retry targets the frame that is asked for, from the same draft.
+      await retryDesignFrame(PROJECT_ID, 'screen_checkout')
+      await vi.waitFor(() => expect(startDesignGenerationFn).toHaveBeenCalledTimes(2))
+      expect(startDesignGenerationFn).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          retry: { operationId: OP_ID, frameIds: ['screen_checkout'] },
+        }),
+      })
+    })
   })
 })

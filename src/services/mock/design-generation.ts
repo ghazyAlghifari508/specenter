@@ -2,6 +2,8 @@ import {
   buildDesignScreensFromState,
   resolveDesignDirection,
 } from '@/features/design/domain/design-generation'
+import { deviceForViewport } from '@/features/design/domain/canvas-layout'
+import { DESIGN_PROGRESS_LIMITS } from '@/features/design/domain/generation/provisional-design'
 import {
   hasCommittedDesign,
   resolveDesignApplicability,
@@ -93,7 +95,6 @@ export function createMockDesignGenerationService(): {
       // Stage 1: resolve the Design Direction (recorded selection or
       // the deterministic default — never presented as AI-generated).
       await waitWithAbort(stageMs, signal)
-      request.onProgress?.({ stage: 'direction' })
       const designDirection = resolveDesignDirection(project)
 
       // Stage 2: map confirmed features to structural screens.
@@ -116,14 +117,30 @@ export function createMockDesignGenerationService(): {
       }
 
       request.onProgress?.({
-        stage: 'screens',
-        screens: screens.map((screen) => ({ id: screen.id, name: screen.name })),
+        provisional: {
+          screens: [],
+          frames: screens.slice(0, DESIGN_PROGRESS_LIMITS.maxScreens).map((screen) => ({
+            id: screen.id,
+            key: screen.id.slice(0, 60),
+            name: screen.name,
+            description: screen.description ?? screen.name,
+            screenType: screen.screenType,
+            featureIds: screen.featureIds,
+            acceptanceCriterionIds: screen.acceptanceCriterionIds,
+            interactions: [],
+            device: screen.device ?? deviceForViewport(screen.viewport),
+            viewport: screen.viewport,
+            status: 'generating',
+          })),
+          totalScreens: screens.length,
+          completedScreens: 0,
+          updatedAt: nowIso,
+        },
       })
 
       // Stage 3: assemble the canonical artifact against the exact source
       // versions the controller validated before generation.
       await waitWithAbort(stageMs, signal)
-      request.onProgress?.({ stage: 'assembling' })
       return {
         id: `design_${project.id}_${request.operationId}`,
         projectId: project.id,

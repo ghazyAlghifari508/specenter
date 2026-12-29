@@ -157,6 +157,19 @@ export function useGenerationWorkflow(projectId: string): GenerationWorkflowValu
   }
 }
 
+/** The live operation of one target, including its streamed content. */
+export function useGenerationOperation(
+  projectId: string,
+  target: GenerationTarget,
+): GenerationTargetOperation | undefined {
+  const read = () => getGenerationOperations(projectId)[target]
+  return useSyncExternalStore(
+    (listener) => subscribeGenerationProject(projectId, listener),
+    read,
+    read,
+  )
+}
+
 /** Renders the live operation of one target, including its streamed content. */
 export function GenerationOperation({
   projectId,
@@ -167,11 +180,7 @@ export function GenerationOperation({
   target: GenerationTarget
   children: (operation: GenerationTargetOperation) => React.ReactNode
 }) {
-  const operation = useSyncExternalStore(
-    (listener) => subscribeGenerationProject(projectId, listener),
-    () => getGenerationOperations(projectId)[target],
-    () => getGenerationOperations(projectId)[target],
-  )
+  const operation = useGenerationOperation(projectId, target)
   return operation ? <>{children(operation)}</> : null
 }
 

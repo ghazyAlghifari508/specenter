@@ -25,11 +25,11 @@ import {
   useUpdateDesignContentMutation,
   useUpdateDesignLayoutMutation,
 } from '@/features/projects/hooks/use-projects'
-import {
-  DesignCanvas,
-  type DesignContentCommitInput,
-  type DesignContentCommitResult,
+import type {
+  DesignContentCommitInput,
+  DesignContentCommitResult,
 } from './components/design-canvas'
+import { DesignSurface } from './components/design-surface'
 import { resolveDesignArtifactScreens } from './domain/artifact-content'
 import type { DesignEditElementInfo } from './domain/editing-bridge'
 import type { DesignElementTarget } from './domain/content-editing'
@@ -45,11 +45,9 @@ import type { ProjectRecord } from '@/schemas/project'
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
-  GenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import { recoverGenerationOperations } from '@/features/generation/generation-manager'
-import { DesignGenerationView } from '@/features/generation/components/generation-progress'
 import {
   createAcWorkspaceFromGeneration,
   createEmptyWorkspace,
@@ -729,9 +727,10 @@ function DesignWorkspacePageContent({
           <div className="min-h-0 flex-1 overflow-hidden">
             {projectQuery.isLoading && !project ? (
               <GenerationStateScreen label="Loading design" className="h-full" />
-            ) : displayedArtifact && hasScreens ? (
-              <DesignCanvas
-                artifact={displayedArtifact}
+            ) : project && (hasScreens || designPending) ? (
+              <DesignSurface
+                project={project}
+                artifact={designPending ? null : displayedArtifact}
                 readOnly={previewReadOnly}
                 initialScreenId={initialScreenId}
                 featureTitles={featureTitles}
@@ -760,10 +759,6 @@ function DesignWorkspacePageContent({
                 onElementDeleted={previewReadOnly ? undefined : handleElementDeleted}
                 onCanvasDeselect={previewReadOnly ? undefined : handleCanvasDeselect}
               />
-            ) : project && designPending ? (
-              <GenerationOperation projectId={project.id} target="design">
-                {(operation) => <DesignGenerationView project={project} operation={operation} />}
-              </GenerationOperation>
             ) : (
               <div className="flex h-full items-center justify-center p-6">
                 <EmptyState

@@ -242,11 +242,7 @@ describe('durable generation clients forward validated progress', () => {
       operationRecord('design.generate-screens', 'running', { design: designProvisional }),
     )
     expect(onProgress).toHaveBeenCalledTimes(1)
-    expect(onProgress).toHaveBeenCalledWith({
-      stage: 'screens',
-      screens: [{ id: 'ds_garden_dashboard', name: 'Garden dashboard' }],
-      provisional: designProvisional,
-    })
+    expect(onProgress).toHaveBeenCalledWith({ provisional: designProvisional })
     expect(result).toEqual({
       mode: 'durable',
       operationId: OP_ID,
@@ -285,6 +281,30 @@ describe('durable generation clients forward validated progress', () => {
       projectId: project.id,
       target: 'tasks',
     })
+  })
+
+  it('reports the final Design frames of a failed record before it rejects', async () => {
+    const onProgress = vi.fn()
+    aiFns.startDesignGenerationFn.mockResolvedValue({ ok: true, operationId: OP_ID })
+    aiFns.getAiOperationStatusFn.mockResolvedValue({
+      ok: true,
+      operation: {
+        ...operationRecord('design.generate-screens', 'running', { design: designProvisional }),
+        status: 'failed',
+        errorCode: 'invalid-output',
+        errorMessage: 'Some Design frames could not be generated.',
+      },
+    })
+    await expect(
+      createServerDesignGenerationService().generateDesign({
+        operationId: OP_ID,
+        project,
+        document: prdDocument,
+        acWorkspace,
+        onProgress,
+      }),
+    ).rejects.toMatchObject({ code: 'failed' })
+    expect(onProgress).toHaveBeenLastCalledWith({ provisional: designProvisional })
   })
 
   it('reports the server operation from registration on and the draft of a failed record', async () => {
