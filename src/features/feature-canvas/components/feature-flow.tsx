@@ -153,10 +153,10 @@ function FeatureFlowCanvasInner({
   const userInteractedViewportRef = useRef(false)
   const activeFitTimerRef = useRef<number | null>(null)
   const lastFitNonceRef = useRef(fitViewNonce)
-  const prevFlowNodesRef = useRef<Map<string, Node>>(new Map())
-  const prevFlowEdgesRef = useRef<Map<string, Edge>>(new Map())
   const onSelectNodesRef = useRef(onSelectNodes)
-  onSelectNodesRef.current = onSelectNodes
+  useEffect(() => {
+    onSelectNodesRef.current = onSelectNodes
+  }, [onSelectNodes])
 
   const handleSelectBehavior = useCallback((behaviorId: string) => {
     onSelectNodesRef.current([behaviorId], true)
@@ -164,6 +164,42 @@ function FeatureFlowCanvasInner({
   const handleViewAllBehaviors = useCallback((featureId: string) => {
     setViewAllFeatureId(featureId)
   }, [])
+
+  const [projectionCache] = useState(() => {
+    let prevNodes = new Map<string, Node>()
+    let prevEdges = new Map<string, Edge>()
+    return {
+      reconcileNodes(result: Node[]): Node[] {
+        const nextMap = new Map<string, Node>()
+        const reconciled = result.map((candidate) => {
+          const previous = prevNodes.get(candidate.id)
+          const chosen =
+            previous && areFlowNodesEquivalent(previous, candidate) ? previous : candidate
+          nextMap.set(chosen.id, chosen)
+          return chosen
+        })
+        prevNodes = nextMap
+        return reconciled
+      },
+      reconcileEdges(result: Edge[]): Edge[] {
+        const nextMap = new Map<string, Edge>()
+        const reconciled = result.map((candidate) => {
+          const previous = prevEdges.get(candidate.id)
+          const chosen =
+            previous &&
+            previous.source === candidate.source &&
+            previous.target === candidate.target &&
+            previous.style?.opacity === candidate.style?.opacity
+              ? previous
+              : candidate
+          nextMap.set(chosen.id, chosen)
+          return chosen
+        })
+        prevEdges = nextMap
+        return reconciled
+      },
+    }
+  })
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
   const visibleProjection = useMemo(
@@ -297,17 +333,9 @@ function FeatureFlowCanvasInner({
       })
     }
 
-    const prevMap = prevFlowNodesRef.current
-    const nextMap = new Map<string, Node>()
-    const reconciled = result.map((candidate) => {
-      const previous = prevMap.get(candidate.id)
-      const chosen = previous && areFlowNodesEquivalent(previous, candidate) ? previous : candidate
-      nextMap.set(chosen.id, chosen)
-      return chosen
-    })
-    prevFlowNodesRef.current = nextMap
-    return reconciled
+    return projectionCache.reconcileNodes(result)
   }, [
+    projectionCache,
     visibleProjection.visibleNodes,
     positions,
     nodes,
@@ -382,28 +410,14 @@ function FeatureFlowCanvasInner({
       })
     }
 
-    const prevMap = prevFlowEdgesRef.current
-    const nextMap = new Map<string, Edge>()
-    const reconciled = result.map((candidate) => {
-      const previous = prevMap.get(candidate.id)
-      const chosen =
-        previous &&
-        previous.source === candidate.source &&
-        previous.target === candidate.target &&
-        previous.style?.opacity === candidate.style?.opacity
-          ? previous
-          : candidate
-      nextMap.set(chosen.id, chosen)
-      return chosen
-    })
-    prevFlowEdgesRef.current = nextMap
-    return reconciled
+    return projectionCache.reconcileEdges(result)
   }, [
+    projectionCache,
     visibleProjection.visibleNodes,
     visibleProjection.edges,
     skeletonSpec,
     pendingArea,
-    counts.moduleCount,
+    counts,
   ])
 
   const cancelPendingFit = useCallback(() => {
@@ -630,9 +644,11 @@ function FeatureFlowCanvasInner({
             cancelPendingFit()
           }
         }}
-        onMoveEnd={(_event, viewport) => {
-          setZoom(viewport.zoom)
-          if (!skeleton) onViewportChange(viewport)
+        onMoveEnd={(_event, nextViewport) => {
+          setZoom(nextViewport.zoom)
+          if (!skeleton && userInteractedViewportRef.current) {
+            onViewportChange(nextViewport)
+          }
         }}
       >
         <ReactFlowAdaptiveGridBackground />

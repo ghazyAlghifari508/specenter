@@ -52,6 +52,8 @@ export interface ScopeGenerationState {
   operationId: string | null
   provisional: ScopeProvisionalProgress | null
   hasPartialDraft: boolean
+  /** True when displaying a preserved draft from an earlier failed attempt while a retry runs. */
+  isShowingPreviousDraft: boolean
   isGenerating: boolean
   isActive: boolean
   counts: HierarchyCounts & { unresolvedRefCount: number }
@@ -101,7 +103,14 @@ function deriveStatusLabel(input: {
   phase: ProgressiveOperationPhase
   counts: HierarchyCounts
   hasPartialDraft: boolean
+  isShowingPreviousDraft: boolean
 }): string {
+  if (
+    input.isShowingPreviousDraft &&
+    (input.phase === 'preparing' || input.phase === 'generating')
+  ) {
+    return 'Retrying scope generation'
+  }
   switch (input.phase) {
     case 'preparing':
       return 'Preparing your feature map'
@@ -125,6 +134,26 @@ function deriveStatusLabel(input: {
   }
 }
 
+interface ScopeGenerationSnapshotState {
+  projectId: string | null
+  status: ScopeGenerationStatus
+  phase: ProgressiveOperationPhase
+  operationId: string | null
+  provisional: ScopeProvisionalProgress | null
+  error: ScopeGenerationError | null
+}
+
+function createInitialSnapshotState(projectId: string | null): ScopeGenerationSnapshotState {
+  return {
+    projectId,
+    status: 'idle',
+    phase: 'idle',
+    operationId: null,
+    provisional: null,
+    error: null,
+  }
+}
+
 /**
  * Single page-level authority for durable Scope generation recovery,
  * progressive polling, partial draft preservation, and canonical acceptance.
@@ -136,42 +165,28 @@ function deriveStatusLabel(input: {
 export function useScopeGeneration(input: ScopeGenerationInput): ScopeGenerationState {
   const { project, ownerId, projectService, enabled, hasAcceptedArtifact, onAccepted } = input
   const completeTechStack = useCompleteTechStackMutation(ownerId, projectService)
-  const [status, setStatus] = useState<ScopeGenerationStatus>('idle')
-  const [phase, setPhase] = useState<ProgressiveOperationPhase>('idle')
-  const [operationId, setOperationId] = useState<string | null>(null)
-  const [provisional, setProvisional] = useState<ScopeProvisionalProgress | null>(null)
-  const [error, setError] = useState<ScopeGenerationError | null>(null)
-  const [attempt, setAttempt] = useState(0)
-
-  const projectRef = useRef(project)
-  projectRef.current = project
-  const completeRef = useRef(completeTechStack)
-  completeRef.current = completeTechStack
-  const onAcceptedRef = useRef(onAccepted)
-  onAcceptedRef.current = onAccepted
-  const pendingHandoffRef = useRef<FeatureGenerationHandoff | null>(null)
-  const eventGuardRef = useRef(createOperationEventGuard())
-  const provisionalRef = useRef<ScopeProvisionalProgress | null>(null)
-  provisionalRef.current = provisional
-  const lastProjectIdRef = useRef<string | null>(null)
-
   const projectId = project?.id ?? null
   const planningStage = project?.planningStage ?? null
   const hasAcceptedFeatures = hasAcceptedArtifact ?? hasAcceptedFeatureHierarchy(project)
   const canRecover = Boolean(project?.techStackDraft && project.confirmedDiscovery)
 
-  // Reset transient state strictly when switching to a different project.
+  const [state, setState] = useState<ScopeGenerationSnapshotState>(() =>
+    createInitialSnapshotState(projectId),
+  )
+  const [attempt, setAttempt] = useState(0)
+
+  const projectRef = useRef(project)
+  const completeRef = useRef(completeTechStack)
+  const onAcceptedRef = useRef(onAccepted)
+  const pendingHandoffRef = useRef<FeatureGenerationHandoff | null>(null)
+  const eventGuardRef = useRef(createOperationEventGuard())
+  const provisionalRef = useRef<ScopeProvisionalProgress | null>(null)
+
   useEffect(() => {
-    if (lastProjectIdRef.current === projectId) return
-    lastProjectIdRef.current = projectId
-    pendingHandoffRef.current = null
-    eventGuardRef.current.reset()
-    setOperationId(null)
-    setProvisional(null)
-    setError(null)
-    setPhase('idle')
-    setStatus('idle')
-  }, [projectId])
+    projectRef.current = project
+    completeRef.current = completeTechStack
+    onAcceptedRef.current = onAccepted
+  }, [completeTechStack, onAccepted, project])
 
   useEffect(() => {
     if (!enabled || !projectId || !canRecover) {
@@ -179,12 +194,8 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
     }
     if (hasAcceptedFeatures) {
       pendingHandoffRef.current = null
+      provisionalRef.current = null
       eventGuardRef.current.reset()
-      setProvisional(null)
-      setOperationId(null)
-      setError(null)
-      setPhase('completed')
-      setStatus('ready')
       return undefined
     }
     if (planningStage === 'workspace') {
@@ -194,6 +205,15 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
     let cancelled = false
     const controller = new AbortController()
 
+    const patchState = (partial: Partial<ScopeGenerationSnapshotState>) => {
+      if (cancelled) return
+      setState((prev) =>
+        prev.projectId === projectId
+          ? { ...prev, ...partial }
+          : { ...createInitialSnapshotState(projectId), ...partial },
+      )
+    }
+
     const applyProvisionalIfCurrent = (
       nextOperationId: string,
       snapshot: ScopeProvisionalProgress | undefined,
@@ -201,12 +221,11 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
       if (!snapshot || cancelled) return
       if (snapshot.projectId !== projectId || snapshot.operationId !== nextOperationId) return
       if (!eventGuardRef.current.accept(nextOperationId, snapshot.sequence)) return
-      setProvisional(snapshot)
-      if (snapshot.stage === 'validating') {
-        setPhase('validating')
-      } else {
-        setPhase('generating')
-      }
+      provisionalRef.current = snapshot
+      patchState({
+        provisional: snapshot,
+        phase: snapshot.stage === 'validating' ? 'validating' : 'generating',
+      })
     }
 
     const hasNodes = (snapshot: ScopeProvisionalProgress | null) =>
@@ -214,10 +233,8 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
 
     const accept = async (handoff: FeatureGenerationHandoff) => {
       const current = projectRef.current
-      if (!current?.techStackDraft) return
-      if (cancelled) return
-      setPhase('persisting')
-      setStatus('accepting')
+      if (!current?.techStackDraft || cancelled) return
+      patchState({ phase: 'persisting', status: 'accepting' })
       try {
         const updated = await completeRef.current.mutateAsync({
           projectId: current.id,
@@ -228,43 +245,55 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         })
         if (cancelled) return
         pendingHandoffRef.current = null
+        provisionalRef.current = null
         eventGuardRef.current.reset()
-        setProvisional(null)
-        setError(null)
-        setPhase('completed')
-        setStatus('ready')
+        patchState({
+          provisional: null,
+          operationId: null,
+          error: null,
+          phase: 'completed',
+          status: 'ready',
+        })
         onAcceptedRef.current?.(updated)
       } catch (caught) {
         if (cancelled) return
         const message = caught instanceof Error ? caught.message : ''
         if (/changed in another tab|no longer valid/i.test(message)) {
           pendingHandoffRef.current = null
-          setError({
-            category: 'prerequisite',
-            message: 'Requirements changed while saving your scope. Review Tech Stack to retry.',
+          patchState({
+            error: {
+              category: 'prerequisite',
+              message: 'Requirements changed while saving your scope. Review Tech Stack to retry.',
+            },
+            phase: 'failed',
+            status: 'failed',
           })
         } else {
           // Keep the validated provider result so Retry saves it without
           // requesting the provider again.
           pendingHandoffRef.current = handoff
-          setError({
-            category: 'save',
-            message: hasNodes(provisionalRef.current)
-              ? "Couldn't save your scope. Your generated features have been preserved."
-              : "Couldn't save features.",
+          patchState({
+            error: {
+              category: 'save',
+              message: hasNodes(provisionalRef.current)
+                ? "Couldn't save your scope. Your generated features have been preserved."
+                : "Couldn't save features.",
+            },
+            phase: 'failed',
+            status: 'failed',
           })
         }
-        setPhase('failed')
-        setStatus('failed')
       }
     }
 
     const poll = async (activeOperationId: string) => {
       if (cancelled) return
       eventGuardRef.current.activate(activeOperationId)
-      setOperationId(activeOperationId)
-      setStatus('active')
-      setPhase('generating')
+      patchState({
+        operationId: activeOperationId,
+        status: 'active',
+        phase: 'preparing',
+      })
       const deadline = Date.now() + POLL_DEADLINE_MS
       while (!cancelled && Date.now() < deadline) {
         let result: GetAiOperationStatusResult
@@ -275,26 +304,30 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
           })
         } catch {
           if (cancelled || controller.signal.aborted) return
-          setError({
-            category: 'reconnect',
-            message: hasNodes(provisionalRef.current)
-              ? "Couldn't reconnect to generation. Your generated features have been preserved."
-              : "Couldn't reconnect to generation.",
+          patchState({
+            error: {
+              category: 'reconnect',
+              message: hasNodes(provisionalRef.current)
+                ? "Couldn't reconnect to generation. Your generated features have been preserved."
+                : "Couldn't reconnect to generation.",
+            },
+            phase: 'failed',
+            status: 'failed',
           })
-          setPhase('failed')
-          setStatus('failed')
           return
         }
         if (cancelled || controller.signal.aborted) return
         if (!result.ok) {
-          setError({
-            category: 'reconnect',
-            message: hasNodes(provisionalRef.current)
-              ? "Couldn't reconnect to generation. Your generated features have been preserved."
-              : "Couldn't reconnect to generation.",
+          patchState({
+            error: {
+              category: 'reconnect',
+              message: hasNodes(provisionalRef.current)
+                ? "Couldn't reconnect to generation. Your generated features have been preserved."
+                : "Couldn't reconnect to generation.",
+            },
+            phase: 'failed',
+            status: 'failed',
           })
-          setPhase('failed')
-          setStatus('failed')
           return
         }
         const operation = result.operation
@@ -308,8 +341,13 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
           operation.status === 'running' ||
           operation.status === 'cancellation_requested'
         ) {
-          if (operation.status === 'queued' && !hasNodes(provisionalRef.current)) {
-            setPhase('preparing')
+          if (operation.status === 'queued') {
+            patchState({ phase: 'preparing' })
+          } else if (
+            operation.status === 'running' &&
+            provisionalRef.current?.operationId !== operation.id
+          ) {
+            patchState({ phase: 'generating' })
           }
           await waitWithSignal(POLL_INTERVAL_MS, controller.signal)
           continue
@@ -328,35 +366,39 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         const isCancelledOp = operation.status === 'cancelled'
         const keptNodes =
           hasNodes(operation.progress?.features ?? null) || hasNodes(provisionalRef.current)
-        setError({
-          category: prerequisite ? 'prerequisite' : 'generation',
-          message: keptNodes
-            ? isCancelledOp
-              ? 'Scope generation cancelled. Your generated features have been preserved.'
-              : 'Scope generation interrupted. Your generated features have been preserved.'
-            : isCancelledOp
-              ? 'Scope generation cancelled.'
-              : "Couldn't generate features.",
+        patchState({
+          error: {
+            category: prerequisite ? 'prerequisite' : 'generation',
+            message: keptNodes
+              ? isCancelledOp
+                ? 'Scope generation cancelled. Your generated features have been preserved.'
+                : 'Scope generation interrupted. Your generated features have been preserved.'
+              : isCancelledOp
+                ? 'Scope generation cancelled.'
+                : "Couldn't generate features.",
+          },
+          phase: isCancelledOp ? 'cancelled' : 'failed',
+          status: 'failed',
         })
-        setPhase(isCancelledOp ? 'cancelled' : 'failed')
-        setStatus('failed')
         return
       }
       if (!cancelled) {
-        setError({
-          category: 'reconnect',
-          message: hasNodes(provisionalRef.current)
-            ? "Couldn't reconnect to generation. Your generated features have been preserved."
-            : "Couldn't reconnect to generation.",
+        patchState({
+          error: {
+            category: 'reconnect',
+            message: hasNodes(provisionalRef.current)
+              ? "Couldn't reconnect to generation. Your generated features have been preserved."
+              : "Couldn't reconnect to generation.",
+          },
+          phase: 'failed',
+          status: 'failed',
         })
-        setPhase('failed')
-        setStatus('failed')
       }
     }
 
     const restorePartialOperation = async (partialOpId: string) => {
       eventGuardRef.current.activate(partialOpId)
-      setOperationId(partialOpId)
+      patchState({ operationId: partialOpId })
       let result: GetAiOperationStatusResult
       try {
         result = await getAiOperationStatusFn({
@@ -365,16 +407,20 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         })
       } catch {
         if (cancelled || controller.signal.aborted) return
-        setError({ category: 'reconnect', message: "Couldn't reconnect to generation." })
-        setPhase('failed')
-        setStatus('failed')
+        patchState({
+          error: { category: 'reconnect', message: "Couldn't reconnect to generation." },
+          phase: 'failed',
+          status: 'failed',
+        })
         return
       }
       if (cancelled || controller.signal.aborted) return
       if (!result.ok || !eventGuardRef.current.isCurrent(result.operation.id)) {
-        setError({ category: 'generation', message: "Couldn't generate features." })
-        setPhase('failed')
-        setStatus('failed')
+        patchState({
+          error: { category: 'generation', message: "Couldn't generate features." },
+          phase: 'failed',
+          status: 'failed',
+        })
         return
       }
       const snapshot = result.operation.progress?.features
@@ -382,16 +428,18 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         applyProvisionalIfCurrent(result.operation.id, snapshot)
       }
       const isCancelledOp = result.operation.status === 'cancelled'
-      setError({
-        category: 'generation',
-        message: hasNodes(snapshot ?? null)
-          ? isCancelledOp
-            ? 'Scope generation cancelled. Your generated features have been preserved.'
-            : 'Scope generation interrupted. Your generated features have been preserved.'
-          : "Couldn't generate features.",
+      patchState({
+        error: {
+          category: 'generation',
+          message: hasNodes(snapshot ?? null)
+            ? isCancelledOp
+              ? 'Scope generation cancelled. Your generated features have been preserved.'
+              : 'Scope generation interrupted. Your generated features have been preserved.'
+            : "Couldn't generate features.",
+        },
+        phase: isCancelledOp ? 'cancelled' : 'failed',
+        status: 'failed',
       })
-      setPhase(isCancelledOp ? 'cancelled' : 'failed')
-      setStatus('failed')
     }
 
     const run = async () => {
@@ -399,9 +447,7 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         await accept(pendingHandoffRef.current)
         return
       }
-      setError(null)
-      setStatus('recovering')
-      setPhase('preparing')
+      patchState({ error: null, status: 'recovering', phase: 'preparing' })
       let recoveredOperationId: string | null = null
       let partialOperationId: string | null = null
       try {
@@ -411,9 +457,11 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         })
         if (cancelled || controller.signal.aborted) return
         if (!recovered.ok) {
-          setError({ category: 'reconnect', message: "Couldn't reconnect to generation." })
-          setPhase('failed')
-          setStatus('failed')
+          patchState({
+            error: { category: 'reconnect', message: "Couldn't reconnect to generation." },
+            phase: 'failed',
+            status: 'failed',
+          })
           return
         }
         recoveredOperationId = recovered.operationId
@@ -423,9 +471,11 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
             : null
       } catch {
         if (cancelled || controller.signal.aborted) return
-        setError({ category: 'reconnect', message: "Couldn't reconnect to generation." })
-        setPhase('failed')
-        setStatus('failed')
+        patchState({
+          error: { category: 'reconnect', message: "Couldn't reconnect to generation." },
+          phase: 'failed',
+          status: 'failed',
+        })
         return
       }
 
@@ -440,16 +490,17 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
           return
         }
         // Direct entry with neither an artifact nor a recoverable operation.
-        setError({ category: 'generation', message: "Couldn't generate features." })
-        setPhase('failed')
-        setStatus('failed')
+        patchState({
+          error: { category: 'generation', message: "Couldn't generate features." },
+          phase: 'failed',
+          status: 'failed',
+        })
         return
       }
 
       const current = projectRef.current
       if (!current?.techStackDraft) return
-      setStatus('recovering')
-      setPhase('preparing')
+      patchState({ status: 'recovering', phase: 'preparing' })
       try {
         const started = await startFeatureGenerationFn({
           data: {
@@ -461,37 +512,40 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
         })
         if (cancelled || controller.signal.aborted) return
         if (!started.ok) {
-          setError({
-            category:
-              started.reason === 'stale' ||
-              started.reason === 'invalid' ||
-              started.reason === 'conflict'
-                ? 'prerequisite'
-                : 'generation',
-            message: hasNodes(provisionalRef.current)
-              ? "Couldn't restart scope generation. Your generated features have been preserved."
-              : "Couldn't generate features.",
+          patchState({
+            error: {
+              category:
+                started.reason === 'stale' ||
+                started.reason === 'invalid' ||
+                started.reason === 'conflict'
+                  ? 'prerequisite'
+                  : 'generation',
+              message: hasNodes(provisionalRef.current)
+                ? "Couldn't restart scope generation. Your generated features have been preserved."
+                : "Couldn't generate features.",
+            },
+            phase: 'failed',
+            status: 'failed',
           })
-          setPhase('failed')
-          setStatus('failed')
           return
         }
         if (started.reused) {
-          setPhase('completed')
-          setStatus('ready')
+          patchState({ phase: 'completed', status: 'ready' })
           return
         }
         await poll(started.operationId)
       } catch {
         if (cancelled || controller.signal.aborted) return
-        setError({
-          category: 'generation',
-          message: hasNodes(provisionalRef.current)
-            ? "Couldn't restart scope generation. Your generated features have been preserved."
-            : "Couldn't generate features.",
+        patchState({
+          error: {
+            category: 'generation',
+            message: hasNodes(provisionalRef.current)
+              ? "Couldn't restart scope generation. Your generated features have been preserved."
+              : "Couldn't generate features.",
+          },
+          phase: 'failed',
+          status: 'failed',
         })
-        setPhase('failed')
-        setStatus('failed')
       }
     }
 
@@ -503,41 +557,70 @@ export function useScopeGeneration(input: ScopeGenerationInput): ScopeGeneration
   }, [attempt, canRecover, enabled, hasAcceptedFeatures, planningStage, projectId])
 
   const retry = () => {
-    setError(null)
-    setPhase('preparing')
-    setStatus('recovering')
+    setState((prev) => ({
+      ...(prev.projectId === projectId ? prev : createInitialSnapshotState(projectId)),
+      operationId: null,
+      error: null,
+      phase: 'preparing',
+      status: 'recovering',
+    }))
     setAttempt((value) => value + 1)
   }
 
-  const hasPartialDraft = Boolean(
-    provisional && provisional.nodes.some((node) => node.kind !== 'project'),
-  )
-  const counts = provisional
+  // Derive clean state for accepted projects or project switches without synchronous setState in effects.
+  const effective: ScopeGenerationSnapshotState = hasAcceptedFeatures
     ? {
-        ...computeHierarchyCounts(provisional.nodes),
-        unresolvedRefCount: provisional.unresolvedRefCount,
+        projectId,
+        status: 'ready',
+        phase: 'completed',
+        operationId: null,
+        provisional: null,
+        error: null,
+      }
+    : state.projectId === projectId
+      ? state
+      : createInitialSnapshotState(projectId)
+
+  const hasPartialDraft = Boolean(
+    effective.provisional && effective.provisional.nodes.some((node) => node.kind !== 'project'),
+  )
+  const isShowingPreviousDraft = Boolean(
+    hasPartialDraft &&
+    effective.provisional &&
+    effective.provisional.operationId !== effective.operationId,
+  )
+  const counts = effective.provisional
+    ? {
+        ...computeHierarchyCounts(effective.provisional.nodes),
+        unresolvedRefCount: effective.provisional.unresolvedRefCount,
       }
     : EMPTY_COUNTS
-  const isGenerating = status === 'recovering' || status === 'active'
-  const isActive = isGenerating || status === 'accepting'
+  const isGenerating = effective.status === 'recovering' || effective.status === 'active'
+  const isActive = isGenerating || effective.status === 'accepting'
   const presentation: ScopeCanvasPresentation = hasAcceptedFeatures
     ? 'ready'
-    : status === 'failed'
+    : effective.status === 'failed'
       ? 'error'
       : 'progressive'
-  const statusLabel = deriveStatusLabel({ phase, counts, hasPartialDraft })
+  const statusLabel = deriveStatusLabel({
+    phase: effective.phase,
+    counts,
+    hasPartialDraft,
+    isShowingPreviousDraft,
+  })
 
   return {
-    status,
-    phase,
-    operationId,
-    provisional,
+    status: effective.status,
+    phase: effective.phase,
+    operationId: effective.operationId,
+    provisional: effective.provisional,
     hasPartialDraft,
+    isShowingPreviousDraft,
     isGenerating,
     isActive,
     counts,
     statusLabel,
-    error,
+    error: effective.error,
     presentation,
     hasAcceptedFeatures,
     retry,

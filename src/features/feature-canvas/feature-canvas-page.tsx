@@ -30,6 +30,7 @@ import {
   measureCapabilityNodeDimensions,
   type FeatureHierarchyNode,
   type ProjectFeatureCanvasState,
+  type ViewportState,
 } from './domain/hierarchy-schema'
 import {
   buildInitialCanvasStateFromHandoff,
@@ -119,9 +120,12 @@ function FeatureCanvasPageContent({
   const [provisionalSelectedIds, setProvisionalSelectedIds] = useState<string[]>([])
   const [provisionalInspectorOpen, setProvisionalInspectorOpen] = useState(false)
   const provisionalSelectedIdsRef = useRef<string[]>([])
-  provisionalSelectedIdsRef.current = provisionalSelectedIds
   const provisionalInspectorOpenRef = useRef(false)
-  provisionalInspectorOpenRef.current = provisionalInspectorOpen
+  const provisionalViewportRef = useRef<ViewportState | null>(null)
+  useEffect(() => {
+    provisionalSelectedIdsRef.current = provisionalSelectedIds
+    provisionalInspectorOpenRef.current = provisionalInspectorOpen
+  }, [provisionalInspectorOpen, provisionalSelectedIds])
   const initialLayoutProjectRef = useRef<string | null>(null)
   const lastAutoLayoutRevisionRef = useRef<string | null>(null)
   const lastCollapsedSignatureRef = useRef('')
@@ -137,11 +141,23 @@ function FeatureCanvasPageContent({
   const hasAcceptedForServer = project
     ? hasAcceptedFeatureHierarchy(project) || project.planningStage === 'workspace'
     : false
+  const handleProvisionalViewportChange = useCallback((nextViewport: ViewportState) => {
+    provisionalViewportRef.current = nextViewport
+  }, [])
+
   const handleScopeAccepted = useCallback(
     (updated: ProjectRecord) => {
       if (updated.featureCanvasState) {
-        initializeProjectCanvas(updated.id, updated.featureCanvasState)
-        const nextNodeIds = new Set(updated.featureCanvasState.nodes.map((node) => node.id))
+        const preservedViewport = provisionalViewportRef.current
+        const nextCanvas: ProjectFeatureCanvasState =
+          preservedViewport && !updated.featureCanvasState.viewport
+            ? { ...updated.featureCanvasState, viewport: preservedViewport }
+            : updated.featureCanvasState
+        initializeProjectCanvas(updated.id, nextCanvas)
+        if (preservedViewport && !updated.featureCanvasState.viewport) {
+          useFeatureCanvasStore.setState({ saveStatus: 'dirty' })
+        }
+        const nextNodeIds = new Set(nextCanvas.nodes.map((node) => node.id))
         const preservedSelection = provisionalSelectedIdsRef.current.filter((id) =>
           nextNodeIds.has(id),
         )
@@ -149,6 +165,7 @@ function FeatureCanvasPageContent({
           setSelection(preservedSelection, { openInspector: provisionalInspectorOpenRef.current })
         }
       }
+      provisionalViewportRef.current = null
       setProvisionalCollapsedIds([])
       setProvisionalSelectedIds([])
       setProvisionalInspectorOpen(false)
@@ -464,7 +481,10 @@ function FeatureCanvasPageContent({
     )
   }, [])
 
-  const displayedNodes = showCanonicalGraph ? (canvasState?.nodes ?? []) : provisionalNodes
+  const displayedNodes = useMemo(
+    () => (showCanonicalGraph ? (canvasState?.nodes ?? []) : provisionalNodes),
+    [canvasState?.nodes, provisionalNodes, showCanonicalGraph],
+  )
   const displayedPositions = showCanonicalGraph
     ? (canvasState?.positions ?? {})
     : provisionalPositions
@@ -706,11 +726,21 @@ function FeatureCanvasPageContent({
     }
   }
 
+  const hasInvalidCanonicalHierarchy = Boolean(
+    canvasState &&
+    (!validation.valid ||
+      (counts.moduleCount === 0 && canvasState.nodes.some((node) => node.kind !== 'project'))),
+  )
+
   // Prioritize active recovery banner. Only validate an accepted canvas: while
   // generation is pending or has failed there is no canonical hierarchy yet,
   // and the inline progressive status/recovery surface owns that state.
   let activeBanner: CanvasShellRecoveryBanner | null = null
-  if (showCanonicalGraph && canvasState && (!validation.valid || counts.moduleCount === 0)) {
+  if (
+    (showCanonicalGraph || hasInvalidCanonicalHierarchy) &&
+    canvasState &&
+    (!validation.valid || counts.moduleCount === 0)
+  ) {
     activeBanner = {
       kind: 'invalid-parent',
       title: validation.valid
@@ -861,6 +891,7 @@ function FeatureCanvasPageContent({
     (!showCanonicalGraph || isReplacingCanonicalScope)
   const showEmptyCanonicalState =
     !showCanonicalGraph &&
+    !hasInvalidCanonicalHierarchy &&
     featuresReady &&
     Boolean(rootNode) &&
     !scopeGeneration.isActive &&
@@ -869,14 +900,41 @@ function FeatureCanvasPageContent({
   const provisionalRootSubtitle = showCanonicalGraph
     ? undefined
     : scopeGeneration.isActive
-      ? provisionalCounts.moduleCount > 0
-        ? `${provisionalCounts.moduleCount} ${provisionalCounts.moduleCount === 1 ? 'area' : 'areas'} · ${provisionalCounts.featureCount} ${provisionalCounts.featureCount === 1 ? 'capability' : 'capabilities'}`
-        : scopeGeneration.statusLabel
+      ? scopeGeneration.isShowingPreviousDraft
+        ? `Previous draft · ${provisionalCounts.moduleCount} ${provisionalCounts.moduleCount === 1 ? 'area' : 'areas'} · ${provisionalCounts.featureCount} ${provisionalCounts.featureCount === 1 ? 'capability' : 'capabilities'}`
+        : provisionalCounts.moduleCount > 0
+          ? `${provisionalCounts.moduleCount} ${provisionalCounts.moduleCount === 1 ? 'area' : 'areas'} · ${provisionalCounts.featureCount} ${provisionalCounts.featureCount === 1 ? 'capability' : 'capabilities'}`
+          : showActiveProgressOverlay
+            ? 'Waiting for areas'
+            : scopeGeneration.statusLabel
       : scopeGeneration.hasPartialDraft
         ? `Partial draft · ${provisionalCounts.moduleCount} ${provisionalCounts.moduleCount === 1 ? 'area' : 'areas'} · ${provisionalCounts.featureCount} ${provisionalCounts.featureCount === 1 ? 'capability' : 'capabilities'}`
         : scopeGeneration.status === 'failed'
           ? 'Not generated yet'
           : undefined
+
+  const unresolvedSuffix =
+    scopeGeneration.counts.unresolvedRefCount > 0
+      ? ` (${scopeGeneration.counts.unresolvedRefCount} ${
+          scopeGeneration.counts.unresolvedRefCount === 1 ? 'item' : 'items'
+        } awaiting parent.)`
+      : ''
+
+  const scopeErrorMessage = isReplacingCanonicalScope
+    ? scopeGeneration.error?.category === 'prerequisite'
+      ? 'Requirements changed while updating scope. Your previous confirmed scope has been preserved.'
+      : scopeGeneration.error?.category === 'save'
+        ? "Couldn't save your updated scope. Your previous confirmed scope has been preserved."
+        : scopeGeneration.error?.category === 'reconnect'
+          ? "Couldn't reconnect to scope update. Your previous confirmed scope has been preserved."
+          : scopeGeneration.phase === 'cancelled'
+            ? 'Scope update cancelled. Your previous confirmed scope has been preserved.'
+            : 'Scope update interrupted. Your previous confirmed scope has been preserved.'
+    : `${scopeGeneration.error?.message ?? "Couldn't generate features."}${unresolvedSuffix}`
+
+  const overlayProgressCounts = scopeGeneration.isShowingPreviousDraft
+    ? 'Previous draft preserved'
+    : progressCountSummary
 
   const isScopeAwaitingAreas =
     !showCanonicalGraph &&
@@ -954,7 +1012,11 @@ function FeatureCanvasPageContent({
               selectedNodeIds={displayedSelectedIds}
               fitViewNonce={fitViewNonce}
               viewport={showCanonicalGraph ? (canvasState?.viewport ?? null) : null}
-              isGenerating={!showCanonicalGraph && scopeGeneration.isGenerating}
+              isGenerating={
+                !showCanonicalGraph &&
+                scopeGeneration.isGenerating &&
+                !scopeGeneration.isShowingPreviousDraft
+              }
               pendingArea={isScopeAwaitingAreas}
               rootSubtitle={provisionalRootSubtitle}
               onSelectNodes={
@@ -965,7 +1027,7 @@ function FeatureCanvasPageContent({
               onToggleCollapse={
                 showCanonicalGraph ? toggleCollapseNode : handleToggleProvisionalCollapse
               }
-              onViewportChange={showCanonicalGraph ? setViewport : () => undefined}
+              onViewportChange={showCanonicalGraph ? setViewport : handleProvisionalViewportChange}
             />
 
             {showActiveProgressOverlay ? (
@@ -977,8 +1039,8 @@ function FeatureCanvasPageContent({
                   className="flex items-center gap-2 rounded-[10px] border border-border bg-surface/95 px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)] backdrop-blur-sm"
                 >
                   <span className="font-medium">{scopeGeneration.statusLabel}</span>
-                  {progressCountSummary ? (
-                    <span className="text-foreground-secondary">{progressCountSummary}</span>
+                  {overlayProgressCounts ? (
+                    <span className="text-foreground-secondary">{overlayProgressCounts}</span>
                   ) : null}
                 </div>
               </div>
@@ -993,11 +1055,7 @@ function FeatureCanvasPageContent({
                 }
               >
                 <CanvasInlineError
-                  message={
-                    isReplacingCanonicalScope
-                      ? 'Scope update interrupted. Your previous confirmed scope has been preserved.'
-                      : (scopeGeneration.error?.message ?? "Couldn't generate features.")
-                  }
+                  message={scopeErrorMessage}
                   actionLabel={scopeErrorActionLabel}
                   onAction={handleScopeErrorAction}
                   showActionIcon={scopeGeneration.error?.category !== 'prerequisite'}
