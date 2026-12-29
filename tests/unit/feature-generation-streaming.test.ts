@@ -341,6 +341,59 @@ describe('executeFeatureGeneration progressive streaming', () => {
     expect(failedAc.progress).toBeUndefined()
   })
 
+  it('buffers multi-level out-of-order streamed entities and attaches them once parents arrive', async () => {
+    const context = buildAuthorizedContext()
+    const snapshots: ScopeProvisionalProgress[] = []
+
+    const streamGenerator: StructuredStreamGenerator = () => {
+      async function* partials() {
+        // Subfeature and feature arrive before module (out of order).
+        yield { nodes: [VALID_OUTPUT.nodes[2], VALID_OUTPUT.nodes[1], { ref: 'tmp' }] }
+        // Module arrives; all buffered descendants attach cleanly in one pass.
+        yield {
+          nodes: [
+            VALID_OUTPUT.nodes[2],
+            VALID_OUTPUT.nodes[1],
+            VALID_OUTPUT.nodes[0],
+            { ref: 't' },
+          ],
+        }
+        yield { nodes: [VALID_OUTPUT.nodes[2], VALID_OUTPUT.nodes[1], VALID_OUTPUT.nodes[0]] }
+      }
+      return {
+        partials: partials(),
+        completed: Promise.resolve({
+          output: { nodes: [VALID_OUTPUT.nodes[2], VALID_OUTPUT.nodes[1], VALID_OUTPUT.nodes[0]] },
+          usage: { inputTokens: 15, outputTokens: 20, totalTokens: 35 },
+          finishReason: 'stop',
+        }),
+      }
+    }
+
+    const handoff = await executeFeatureGeneration({
+      operationId: OP_ID,
+      context,
+      runtime: { model: null, modelId: 'test-model', provider: 'test' },
+      overrides: { structuredStreamGenerator: streamGenerator, limits: { backoffBaseMs: 0 } },
+      hooks: createTestHooks(),
+      signal: new AbortController().signal,
+      onProvisional: (provisional) => {
+        snapshots.push(provisional)
+      },
+    })
+
+    // First partial had only orphan subfeature + feature -> nothing attached to root prematurely.
+    expect(snapshots.length).toBeGreaterThanOrEqual(2)
+    expect(snapshots[0]?.nodes.map((node) => node.kind)).toEqual([
+      'project',
+      'module',
+      'feature',
+      'subfeature',
+    ])
+    expect(snapshots[0]?.unresolvedRefCount).toBe(0)
+    expect(handoff.seedNodes).toHaveLength(4)
+  })
+
   it('keeps non-streaming executeFeatureGeneration path working when only structuredGenerator is provided', async () => {
     const context = buildAuthorizedContext()
     const generator = vi.fn().mockResolvedValue({

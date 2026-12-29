@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '@/components/ui/toast'
+import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { FeatureFlow } from '@/features/feature-canvas/components/feature-flow'
 import {
   buildScopeNodeId,
@@ -14,6 +24,7 @@ import {
   useScopeGeneration,
   type ScopeGenerationState,
 } from '@/features/feature-canvas/hooks/use-scope-generation'
+import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { evaluateStackCompatibility } from '@/features/tech-stack/compatibility-rules'
 import {
   buildRecommendedBaseline,
@@ -21,7 +32,9 @@ import {
 } from '@/features/tech-stack/content/recommendation-fixtures'
 import { ThemeProvider } from '@/lib/theme'
 import type { ProjectRecord } from '@/schemas/project'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
+import { useSessionStore } from '@/stores/session'
 
 const aiFunctionsMocks = vi.hoisted(() => ({
   recoverFeatureGenerationFn: vi.fn(),
@@ -30,6 +43,10 @@ const aiFunctionsMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/services/ai-functions', () => aiFunctionsMocks)
+vi.mock('@/services/billing-client', async () => {
+  const { createMockBillingService } = await import('@/services/mock/billing')
+  return { serverBillingService: createMockBillingService({ requireSession: false }) }
+})
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -369,6 +386,166 @@ describe('useScopeGeneration progressive recovery and partial draft semantics', 
     expect(latest?.counts.moduleCount).toBe(1)
     expect(latest?.provisional?.nodes[1]?.title).toBe('Budgets')
   })
+
+  it('flags isShowingPreviousDraft while a retry operation is queued and avoids misattributing old counts', async () => {
+    vi.useFakeTimers()
+    const mod1 = {
+      id: buildScopeNodeId(OP_1, 'expenses'),
+      kind: 'module' as const,
+      parentId: `${OP_1}:root`,
+      title: 'Expenses',
+      description: 'Daily expenses.',
+      priority: null,
+      order: 0,
+    }
+
+    aiFunctionsMocks.recoverFeatureGenerationFn
+      .mockResolvedValueOnce({ ok: true, operationId: null, partialOperationId: OP_1 })
+      .mockResolvedValueOnce({ ok: true, operationId: null })
+    aiFunctionsMocks.getAiOperationStatusFn
+      .mockResolvedValueOnce({
+        ok: true,
+        operation: {
+          id: OP_1,
+          projectId: 'proj_progressive_ui',
+          operationType: 'tech-stack.generate-features',
+          executionMode: 'worker',
+          status: 'cancelled',
+          modelId: 'test',
+          attemptCount: 1,
+          result: null,
+          progress: { features: makeProgress(OP_1, 2, [mod1]) },
+          errorCode: 'cancelled',
+          errorMessage: 'Cancelled.',
+          createdAt: '2026-12-29T00:00:00.000Z',
+          startedAt: '2026-12-29T00:00:00.000Z',
+          completedAt: '2026-12-29T00:00:01.000Z',
+          cancelledAt: '2026-12-29T00:00:01.000Z',
+        },
+      })
+      .mockResolvedValue({
+        ok: true,
+        operation: {
+          id: OP_2,
+          projectId: 'proj_progressive_ui',
+          operationType: 'tech-stack.generate-features',
+          executionMode: 'worker',
+          status: 'queued',
+          modelId: 'test',
+          attemptCount: 0,
+          result: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: '2026-12-29T00:00:02.000Z',
+          startedAt: null,
+          completedAt: null,
+          cancelledAt: null,
+        },
+      })
+    aiFunctionsMocks.startFeatureGenerationFn.mockResolvedValueOnce({
+      ok: true,
+      operationId: OP_2,
+    })
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Harness project={createPendingProject()} projectService={makeMockProjectService()} />
+        </QueryClientProvider>,
+      )
+    })
+    await flushTimersAndPromises()
+
+    expect(latest?.phase).toBe('cancelled')
+    expect(latest?.hasPartialDraft).toBe(true)
+    expect(latest?.isShowingPreviousDraft).toBe(false)
+
+    await act(async () => {
+      latest?.retry()
+    })
+    await flushTimersAndPromises()
+
+    expect(latest?.operationId).toBe(OP_2)
+    expect(latest?.phase).toBe('preparing')
+    expect(latest?.isShowingPreviousDraft).toBe(true)
+    expect(latest?.statusLabel).toBe('Retrying scope generation')
+    expect(latest?.provisional?.nodes[1]?.title).toBe('Expenses')
+  })
+
+  it('retries a save-only acceptance failure without starting a new AI generation operation', async () => {
+    const project = createPendingProject()
+    const handoff = {
+      operationId: OP_1,
+      projectId: project.id,
+      projectName: project.name,
+      discoveryRevision: project.techStackDraft!.discoveryRevision,
+      stackRevision: project.techStackDraft!.stackRevision,
+      status: 'ready' as const,
+      confirmedDiscovery: project.confirmedDiscovery!,
+      categories: project.techStackDraft!.categories,
+      selections: project.techStackDraft!.selections,
+      customTechnologies: project.techStackDraft!.customTechnologies,
+      seedNodes: [
+        { id: `${OP_1}:root`, kind: 'project' as const, parentId: null, title: project.name },
+        {
+          id: buildScopeNodeId(OP_1, 'expenses'),
+          kind: 'module' as const,
+          parentId: `${OP_1}:root`,
+          title: 'Expenses',
+        },
+      ],
+      generatedAt: '2026-12-29T00:00:00.000Z',
+    }
+    const completeFn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network save error'))
+      .mockResolvedValueOnce({ ...project, planningStage: 'features' })
+
+    aiFunctionsMocks.recoverFeatureGenerationFn.mockResolvedValueOnce({
+      ok: true,
+      operationId: OP_1,
+    })
+    aiFunctionsMocks.getAiOperationStatusFn.mockResolvedValueOnce({
+      ok: true,
+      operation: {
+        id: OP_1,
+        projectId: project.id,
+        operationType: 'tech-stack.generate-features',
+        executionMode: 'worker',
+        status: 'succeeded',
+        modelId: 'test',
+        attemptCount: 1,
+        result: { operationType: 'tech-stack.generate-features', result: handoff },
+        errorCode: null,
+        errorMessage: null,
+        createdAt: '2026-12-29T00:00:00.000Z',
+        startedAt: '2026-12-29T00:00:00.000Z',
+        completedAt: '2026-12-29T00:00:01.000Z',
+        cancelledAt: null,
+      },
+    })
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Harness project={project} projectService={makeMockProjectService(completeFn)} />
+        </QueryClientProvider>,
+      )
+    })
+    await flushTimersAndPromises()
+
+    expect(latest?.error?.category).toBe('save')
+    expect(completeFn).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      latest?.retry()
+    })
+    await flushTimersAndPromises()
+
+    expect(completeFn).toHaveBeenCalledTimes(2)
+    expect(aiFunctionsMocks.startFeatureGenerationFn).not.toHaveBeenCalled()
+    expect(latest?.status).toBe('ready')
+  })
 })
 
 describe('FeatureFlow progressive rendering stability', () => {
@@ -571,5 +748,386 @@ describe('FeatureFlow progressive rendering stability', () => {
     expect(
       container.querySelector(`[data-testid="canvas-node-${featRecord.id}"]`)?.textContent,
     ).toContain('Record expense')
+  })
+
+  it('preserves user-adjusted zoom level when incoming nodes arrive and fitViewNonce increments', async () => {
+    const projectRoot: FeatureHierarchyNode = {
+      id: `${OP_1}:root`,
+      kind: 'project',
+      parentId: null,
+      title: 'BudgetMate',
+      description: 'Household tracker.',
+      priority: null,
+      order: 0,
+    }
+    const modExpenses: FeatureHierarchyNode = {
+      id: buildScopeNodeId(OP_1, 'expenses'),
+      kind: 'module',
+      parentId: projectRoot.id,
+      title: 'Expenses',
+      description: 'Track daily expenses.',
+      priority: null,
+      order: 0,
+    }
+
+    const renderWithNonce = async (
+      nodes: readonly FeatureHierarchyNode[],
+      fitViewNonce: number,
+    ) => {
+      await act(async () => {
+        root.render(
+          <ThemeProvider>
+            <div style={{ width: '1280px', height: '800px' }}>
+              <FeatureFlow
+                nodes={nodes}
+                positions={computeHierarchyLayoutPositions(nodes)}
+                collapsedIds={[]}
+                selectedNodeIds={[]}
+                fitViewNonce={fitViewNonce}
+                viewport={null}
+                isGenerating
+                pendingArea={nodes.length === 1}
+                onSelectNodes={() => undefined}
+                onToggleCollapse={() => undefined}
+                onViewportChange={() => undefined}
+              />
+            </div>
+          </ThemeProvider>,
+        )
+      })
+      await flushTimersAndPromises(8)
+    }
+
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1280,
+      bottom: 800,
+      width: 1280,
+      height: 800,
+      toJSON: () => ({}),
+    })
+    try {
+      await renderWithNonce([projectRoot], 0)
+      const zoomIn = container.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')
+      expect(zoomIn).not.toBeNull()
+      await act(async () => {
+        zoomIn?.click()
+      })
+      await flushTimersAndPromises(6)
+      const zoomLabelAfterClick = container.querySelector(
+        'button[aria-label="Zoom level presets"]',
+      )?.textContent
+      expect(zoomLabelAfterClick).toBe('115%')
+
+      // Incoming node and fitViewNonce increment must not reset the user's chosen zoom.
+      await renderWithNonce([projectRoot, modExpenses], 1)
+      const zoomLabelAfterNode = container.querySelector(
+        'button[aria-label="Zoom level presets"]',
+      )?.textContent
+      expect(zoomLabelAfterNode).toBe('115%')
+    } finally {
+      rectSpy.mockRestore()
+    }
+  })
+})
+
+describe('FeatureCanvasPage server-mode progressive integration', () => {
+  let container: HTMLDivElement
+  let root: Root
+  let queryClient: QueryClient
+  let getProjectSpy: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useFeatureCanvasStore.getState().resetCanvasStore()
+    useSessionStore
+      .getState()
+      .signInForTests(
+        { id: 'owner_1', displayName: 'Owner', email: 'owner@example.com', provider: 'google' },
+        { onboardingStatus: 'completed' },
+      )
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: vi.fn().mockImplementation((query: string) => ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      })
+    }
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    }
+    container = document.createElement('div')
+    container.style.width = '1280px'
+    container.style.height = '800px'
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    getProjectSpy?.mockRestore()
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    queryClient.clear()
+    useFeatureCanvasStore.getState().resetCanvasStore()
+  })
+
+  async function renderServerCanvas(project: ProjectRecord) {
+    getProjectSpy = vi.spyOn(serverProjectService, 'getProject').mockResolvedValue(project)
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
+    const featuresRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/features',
+      component: () => <FeatureCanvasPage projectId={project.id} />,
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([featuresRoute]),
+      history: createMemoryHistory({ initialEntries: [`/projects/${project.id}/features`] }),
+    })
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <RouterProvider router={router} />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    await flushTimersAndPromises(8)
+  }
+
+  it('shows non-redundant status copy while generating with zero areas', async () => {
+    const project = createPendingProject()
+    aiFunctionsMocks.recoverFeatureGenerationFn.mockResolvedValue({
+      ok: true,
+      operationId: OP_1,
+    })
+    aiFunctionsMocks.getAiOperationStatusFn.mockImplementation(() => new Promise(() => undefined))
+
+    await renderServerCanvas(project)
+
+    expect(
+      container.querySelector('[data-testid="scope-generation-status"]')?.textContent,
+    ).toContain('Preparing your feature map')
+    expect(container.querySelector('[data-node-kind="project"]')?.textContent).toContain(
+      'Waiting for areas',
+    )
+    expect(container.querySelector('[data-node-kind="project"]')?.textContent).not.toContain(
+      'Preparing your feature map',
+    )
+    expect(container.querySelectorAll('[data-skeleton-kind]').length).toBe(1)
+  })
+
+  it('disables Generate Spec on partial draft, reports unresolved refs, and permits read-only node inspection', async () => {
+    const project = createPendingProject()
+    const modExpenses = {
+      id: buildScopeNodeId(OP_1, 'expenses'),
+      kind: 'module' as const,
+      parentId: `${OP_1}:root`,
+      title: 'Expenses',
+      description: 'Track household expenses.',
+      priority: null,
+      order: 0,
+    }
+    aiFunctionsMocks.recoverFeatureGenerationFn.mockResolvedValue({
+      ok: true,
+      operationId: null,
+      partialOperationId: OP_1,
+    })
+    aiFunctionsMocks.getAiOperationStatusFn.mockResolvedValue({
+      ok: true,
+      operation: {
+        id: OP_1,
+        projectId: project.id,
+        operationType: 'tech-stack.generate-features',
+        executionMode: 'worker',
+        status: 'failed',
+        modelId: 'test',
+        attemptCount: 1,
+        result: null,
+        progress: {
+          features: {
+            ...makeProgress(OP_1, 2, [modExpenses]),
+            unresolvedRefCount: 2,
+          },
+        },
+        errorCode: 'network',
+        errorMessage: 'Network error.',
+        createdAt: '2026-12-29T00:00:00.000Z',
+        startedAt: '2026-12-29T00:00:00.000Z',
+        completedAt: '2026-12-29T00:00:01.000Z',
+        cancelledAt: null,
+      },
+    })
+
+    await renderServerCanvas(project)
+
+    const generateSpec = Array.from(container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Generate Spec'),
+    )
+    expect(generateSpec?.disabled).toBe(true)
+
+    const errorEl = container.querySelector('[data-testid="canvas-inline-error"]')
+    expect(errorEl?.textContent).toContain('preserved')
+    expect(errorEl?.textContent).toContain('2 items awaiting parent')
+
+    const modNode = container.querySelector<HTMLElement>(
+      `[data-testid="canvas-node-${modExpenses.id}"]`,
+    )
+    expect(modNode).not.toBeNull()
+    await act(async () => {
+      modNode?.click()
+    })
+    await flushTimersAndPromises(4)
+    expect(container.querySelector('aside[aria-label="Node inspector"]')?.textContent).toContain(
+      'Track household expenses.',
+    )
+  })
+
+  it('protects a previously confirmed Scope during a failed replacement and surfaces category-specific error copy', async () => {
+    const base = createPendingProject()
+    const confirmedCanvas = {
+      projectId: base.id,
+      hierarchyRevision: 'hier_confirmed',
+      discoveryRevision: base.techStackDraft!.discoveryRevision,
+      stackRevision: 'stk_previous',
+      nodes: [
+        {
+          id: 'root_confirmed',
+          kind: 'project' as const,
+          parentId: null,
+          title: base.name,
+          description: base.description,
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'mod_confirmed',
+          kind: 'module' as const,
+          parentId: 'root_confirmed',
+          title: 'Confirmed Area',
+          description: 'Already accepted area.',
+          priority: null,
+          order: 0,
+        },
+      ],
+      positions: {
+        root_confirmed: { x: 40, y: 40 },
+        mod_confirmed: { x: 340, y: 40 },
+      },
+      hasInitialLayout: true,
+      collapsedIds: [],
+      scopeExclusions: [],
+      updatedAt: '2026-12-29T00:00:00.000Z',
+    }
+    const project = createPendingProject({
+      planningStage: 'tech-stack',
+      featureCanvasState: confirmedCanvas,
+    })
+
+    aiFunctionsMocks.recoverFeatureGenerationFn.mockResolvedValue({
+      ok: true,
+      operationId: OP_1,
+    })
+    aiFunctionsMocks.getAiOperationStatusFn.mockResolvedValue({
+      ok: true,
+      operation: {
+        id: OP_1,
+        projectId: project.id,
+        operationType: 'tech-stack.generate-features',
+        executionMode: 'worker',
+        status: 'failed',
+        modelId: 'test',
+        attemptCount: 1,
+        result: null,
+        errorCode: 'stale',
+        errorMessage: 'Stale sources.',
+        createdAt: '2026-12-29T00:00:00.000Z',
+        startedAt: '2026-12-29T00:00:00.000Z',
+        completedAt: '2026-12-29T00:00:01.000Z',
+        cancelledAt: null,
+      },
+    })
+
+    await renderServerCanvas(project)
+
+    expect(
+      container.querySelector('[data-testid="canvas-node-mod_confirmed"]')?.textContent,
+    ).toContain('Confirmed Area')
+    expect(container.querySelector('[data-testid="canvas-inline-error"]')?.textContent).toContain(
+      'Requirements changed while updating scope. Your previous confirmed scope has been preserved.',
+    )
+  })
+
+  it('shows invalid-parent banner instead of empty state for a broken orphan-only canonical canvas', async () => {
+    const base = createPendingProject()
+    const brokenCanvas = {
+      projectId: base.id,
+      hierarchyRevision: 'hier_broken',
+      discoveryRevision: base.techStackDraft!.discoveryRevision,
+      stackRevision: base.techStackDraft!.stackRevision,
+      nodes: [
+        {
+          id: 'root_broken',
+          kind: 'project' as const,
+          parentId: null,
+          title: base.name,
+          description: base.description,
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'feat_orphan',
+          kind: 'feature' as const,
+          parentId: 'mod_missing',
+          title: 'Orphan Capability',
+          description: 'No module parent.',
+          priority: 'must-have' as const,
+          order: 0,
+        },
+      ],
+      positions: { root_broken: { x: 40, y: 40 } },
+      hasInitialLayout: true,
+      collapsedIds: [],
+      scopeExclusions: [],
+      updatedAt: '2026-12-29T00:00:00.000Z',
+    }
+    const project = createPendingProject({
+      planningStage: 'features',
+      featureCanvasState: brokenCanvas,
+    })
+
+    await renderServerCanvas(project)
+
+    expect(container.textContent).not.toContain('No areas or capabilities yet')
+    expect(container.textContent).toContain('Some capabilities need a valid parent')
   })
 })
