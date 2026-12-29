@@ -64,6 +64,7 @@ import {
   type DesignEditMessage,
 } from '../domain/editing-bridge'
 import { resolveFrameDisplaySize, resolveScreenHtml } from '../domain/frame-document'
+import type { DesignPlannedFrame } from '../domain/generation/provisional-design'
 import {
   buildScreenNavigation,
   createPrototypeSessionId,
@@ -94,8 +95,21 @@ export type DesignContentCommitResult =
   | { ok: true; versionId: string }
   | { ok: false; error: string }
 
+/** A design that is not accepted yet: some frames may still have no content. */
+export interface DesignCanvasDraft {
+  frames: readonly DesignPlannedFrame[]
+  /** A generation of this design is running, so no other one can start. */
+  active: boolean
+  onRetryFrame: (frameId: string) => void
+}
+
 export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
+  /**
+   * Set while the displayed artifact is a draft. Layout is not stored for a
+   * draft, so frames cannot be moved or resized until the design is accepted.
+   */
+  draft?: DesignCanvasDraft
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
   initialScreenId?: string
   /** Canonical feature titles for legacy navigation-label resolution. */
@@ -146,6 +160,7 @@ interface DragGesture {
   moved: boolean
 }
 
+const DRAFT_TOOL_REASON = 'Available once the design is saved'
 const PERSIST_DEBOUNCE_MS = 600
 const DRAG_THRESHOLD_PX = 3
 
@@ -158,6 +173,7 @@ const DRAG_THRESHOLD_PX = 3
  */
 export function DesignCanvas({
   artifact,
+  draft,
   onPersistLayout,
   initialScreenId,
   featureTitles,
@@ -226,6 +242,21 @@ export function DesignCanvas({
     [artifact.screens, positionOverrides, deviceOverrides],
   )
 
+  const isDraft = draft !== undefined
+  const draftFrames = draft?.frames
+  // Planned frames that have no content; a ready frame is an ordinary screen.
+  const plannedByScreenId = useMemo(() => {
+    const planned = new Map<string, DesignPlannedFrame>()
+    if (!draftFrames) return planned
+    const ready = new Set(
+      artifact.screens.filter((screen) => screen.html?.trim()).map((screen) => screen.id),
+    )
+    for (const frame of draftFrames) {
+      if (!ready.has(frame.id)) planned.set(frame.id, frame)
+    }
+    return planned
+  }, [artifact.screens, draftFrames])
+
   const htmlByScreenId = useMemo(() => {
     const map = new Map<string, string>()
     // Legacy screens without stored HTML rebuild from the screen list:
@@ -233,6 +264,12 @@ export function DesignCanvas({
     // destination ID (R38.43), so the fallback document is navigable.
     const navigation = buildScreenNavigation(effectiveScreens)
     for (const screen of effectiveScreens) {
+      // The deterministic fallback is for legacy screens only: a frame that is
+      // still being generated must not show invented content.
+      if (isDraft && !screen.html?.trim()) {
+        map.set(screen.id, '')
+        continue
+      }
       map.set(
         screen.id,
         resolveScreenHtml({
@@ -245,7 +282,11 @@ export function DesignCanvas({
       )
     }
     return map
-  }, [effectiveScreens, artifact.designDirection])
+  }, [effectiveScreens, artifact.designDirection, isDraft])
+  const previewableScreens = useMemo(
+    () => effectiveScreens.filter((screen) => !plannedByScreenId.has(screen.id)),
+    [effectiveScreens, plannedByScreenId],
+  )
 
   // Actual rendered size per frame (R38.35.1 Part B): responsive width ×
   // trusted full-page height (document screens) or device viewport height
@@ -790,9 +831,13 @@ export function DesignCanvas({
   const persistRef = useRef(onPersistLayout)
   persistRef.current = onPersistLayout
 
+  const isDraftRef = useRef(isDraft)
+  isDraftRef.current = isDraft
+
   const flushPersist = useCallback(() => {
     const currentView = viewRef.current
-    if (!currentView) return
+    // A draft has no stored layout; the view is saved once it is accepted.
+    if (!currentView || isDraftRef.current) return
     const payload = JSON.stringify({
       viewport: { zoom: currentView.zoom, pan: currentView.pan },
       selectedScreenId: selectedRef.current,
@@ -812,7 +857,7 @@ export function DesignCanvas({
     window.clearTimeout(persistTimerRef.current ?? undefined)
     persistTimerRef.current = window.setTimeout(flushPersist, PERSIST_DEBOUNCE_MS)
     return () => window.clearTimeout(persistTimerRef.current ?? undefined)
-  }, [view, selectedId, flushPersist])
+  }, [view, selectedId, isDraft, flushPersist])
 
   useEffect(() => {
     return () => {
@@ -1006,7 +1051,7 @@ export function DesignCanvas({
         if (screen) callbacksRef.current.onFrameSelectionChange?.(screen)
       }
       const bound = boundsRef.current.find((entry) => entry.screenId === screenId)
-      if (bound) {
+      if (bound && !isDraft) {
         dragGestureRef.current = {
           screenId,
           startClient,
@@ -1356,6 +1401,7 @@ export function DesignCanvas({
               screen={screen}
               bounds={renderedBound}
               html={htmlByScreenId.get(bound.screenId) ?? ''}
+              generation={plannedByScreenId.get(bound.screenId)?.status}
               selected={selected}
               dragging={draggingId === bound.screenId}
               panMode={panMode}
@@ -1384,6 +1430,7 @@ export function DesignCanvas({
             const elementOwnsSelection =
               editingMode && elementSelection?.screenId === bound.screenId
             const selected = selectedId === bound.screenId && !elementOwnsSelection
+            const planned = plannedByScreenId.get(bound.screenId)
             return (
               <DesignFrameScreenOverlay
                 key={bound.screenId}
@@ -1402,11 +1449,14 @@ export function DesignCanvas({
                     callbacksRef.current.onAttachFrameContext?.(screen)
                   }
                 }}
+                planned={planned}
+                retryBlocked={draft?.active}
+                onRetryFrame={draft?.onRetryFrame}
                 toolbar={
                   <FrameToolbar
                     screenName={screen.name}
-                    onPreview={() => startPreview(bound.screenId)}
-                    onCode={() => setCodeId(bound.screenId)}
+                    onPreview={planned ? undefined : () => startPreview(bound.screenId)}
+                    onCode={planned ? undefined : () => setCodeId(bound.screenId)}
                     onFocus={() => focusBound(renderedBound)}
                   />
                 }
@@ -1536,13 +1586,15 @@ export function DesignCanvas({
             toolMode={tool === 'hand' || panMode ? 'pan' : 'select'}
             onToolModeChange={(mode) => handleToolChange(mode === 'pan' ? 'hand' : 'select')}
             editActive={tool === 'edit'}
-            onEditTool={readOnly ? undefined : () => handleToolChange('edit')}
+            onEditTool={readOnly && !isDraft ? undefined : () => handleToolChange('edit')}
+            editDisabledReason={isDraft ? DRAFT_TOOL_REASON : undefined}
             onArrangeFrames={arrangeAllFrames}
             zoom={currentZoom}
             minZoom={DESIGN_CANVAS_MIN_ZOOM}
             maxZoom={DESIGN_CANVAS_MAX_ZOOM}
             hasSelection={selectedId !== null}
             deviceControls
+            deviceDisabledReason={isDraft ? DRAFT_TOOL_REASON : undefined}
             selectedDevice={
               selectedId
                 ? (() => {
@@ -1628,7 +1680,7 @@ export function DesignCanvas({
 
       <DesignFramePreviewDialog
         session={previewSession}
-        screens={effectiveScreens}
+        screens={previewableScreens}
         htmlByScreenId={htmlByScreenId}
         featureTitles={featureTitles}
         onNavigate={navigatePreview}

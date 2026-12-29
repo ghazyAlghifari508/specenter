@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AlertTriangle, Monitor, Smartphone, Tablet } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type { DesignScreen } from '@/schemas/design'
 import {
   DESIGN_FRAME_HEADER_PX,
@@ -11,6 +12,11 @@ import {
   type FrameBounds,
 } from '../domain/canvas-layout'
 import { prepareFrameHtmlForDisplay } from '../domain/frame-document'
+import type {
+  DesignFrameFailure,
+  DesignFrameStatus,
+  DesignPlannedFrame,
+} from '../domain/generation/provisional-design'
 
 const DEVICE_ICONS = {
   desktop: Monitor,
@@ -18,12 +24,24 @@ const DEVICE_ICONS = {
   mobile: Smartphone,
 } as const
 
+const FRAME_STATUS_LABELS: Partial<Record<DesignFrameStatus, string>> = {
+  queued: 'Queued',
+  generating: 'Generating',
+  validating: 'Checking',
+}
+
+const FRAME_FAILURE_MESSAGES: Partial<Record<DesignFrameFailure, string>> = {
+  timeout: 'This frame took too long to generate.',
+}
+
 export interface DesignFrameProps {
   screen: DesignScreen
   /** World-space bounds; height includes the screen-space header zone. */
   bounds: FrameBounds
   /** Canonical document for this frame (stored HTML or deterministic build). */
   html: string
+  /** State of a planned frame whose content does not exist yet. */
+  generation?: DesignFrameStatus
   selected: boolean
   dragging: boolean
   panMode: boolean
@@ -31,6 +49,26 @@ export interface DesignFrameProps {
   editing?: boolean
   editingHtml?: string
   onIframeRef?: (screenId: string, iframe: HTMLIFrameElement | null) => void
+}
+
+/** Bounds are recomputed per render; equal geometry must not re-render a frame. */
+function sameFrameProps(previous: DesignFrameProps, next: DesignFrameProps): boolean {
+  return (
+    previous.screen.id === next.screen.id &&
+    previous.screen.name === next.screen.name &&
+    previous.bounds.x === next.bounds.x &&
+    previous.bounds.y === next.bounds.y &&
+    previous.bounds.width === next.bounds.width &&
+    previous.bounds.height === next.bounds.height &&
+    previous.html === next.html &&
+    previous.generation === next.generation &&
+    previous.selected === next.selected &&
+    previous.dragging === next.dragging &&
+    previous.panMode === next.panMode &&
+    previous.editing === next.editing &&
+    previous.editingHtml === next.editingHtml &&
+    previous.onIframeRef === next.onIframeRef
+  )
 }
 
 /**
@@ -54,6 +92,7 @@ export const DesignFrame = memo(function DesignFrame({
   screen,
   bounds,
   html,
+  generation,
   selected,
   dragging,
   panMode,
@@ -78,13 +117,16 @@ export const DesignFrame = memo(function DesignFrame({
   const interactive = editing && !panMode
   const editSurface = editing
   const renderedHtml = editSurface ? (editingHtml ?? '') : displayHtml
+  const working = generation === 'generating' || generation === 'validating'
 
   return (
     <article
       data-testid="design-frame"
       data-frame-id={screen.id}
       data-screen-id={screen.id}
+      data-frame-status={generation}
       aria-label={`Frame ${screen.name}`}
+      aria-busy={working || undefined}
       className="absolute select-none"
       style={{
         left: bounds.x,
@@ -94,7 +136,9 @@ export const DesignFrame = memo(function DesignFrame({
       }}
     >
       <div
-        className={`relative overflow-hidden rounded-[10px] border bg-white ${
+        className={`relative overflow-hidden rounded-[10px] border ${
+          generation && !hasDocument ? 'bg-surface' : 'bg-white'
+        } ${
           selected ? 'border-accent outline-2 outline-offset-2 outline-accent' : 'border-border'
         }`}
         style={{
@@ -115,6 +159,13 @@ export const DesignFrame = memo(function DesignFrame({
               interactive ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
             style={{ width: bounds.width, height: contentHeight }}
+          />
+        ) : generation ? (
+          // The layout is unknown until it is generated, so the surface only
+          // shows the frame and whether it is being worked on.
+          <div
+            data-testid="design-frame-placeholder"
+            className={`absolute inset-0 ${working ? 'design-frame-shimmer' : ''}`}
           />
         ) : (
           // One failed frame never takes the canvas down (§28): concise,
@@ -143,7 +194,56 @@ export const DesignFrame = memo(function DesignFrame({
       </div>
     </article>
   )
-})
+}, sameFrameProps)
+
+/**
+ * Explains, inside the frame, why it has no content and offers to generate only
+ * this frame again.
+ */
+function FrameRecovery({
+  frame,
+  blocked,
+  onRetry,
+}: {
+  frame: DesignPlannedFrame
+  /** Another generation of this design is still running. */
+  blocked: boolean
+  onRetry: () => void
+}) {
+  const failed = frame.status === 'failed'
+  const message = failed
+    ? ((frame.failure && FRAME_FAILURE_MESSAGES[frame.failure]) ?? "Couldn't generate this frame.")
+    : "This frame wasn't generated."
+  // A configuration failure repeats until the service itself is fixed.
+  const retryable = frame.failure !== 'configuration'
+  return (
+    <div
+      data-testid="design-frame-recovery"
+      className="flex max-w-full flex-col items-center gap-2 px-3 text-center"
+    >
+      <p
+        role={failed ? 'alert' : undefined}
+        className="text-[13px] leading-[18px] font-medium text-foreground"
+      >
+        {message}
+      </p>
+      {retryable ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="pointer-events-auto h-7 px-2.5"
+          disabled={blocked}
+          title={blocked ? 'Available when the current generation ends' : undefined}
+          aria-label={`Retry frame ${frame.name}`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={onRetry}
+        >
+          Retry frame
+        </Button>
+      ) : null}
+    </div>
+  )
+}
 
 export interface DesignFrameScreenOverlayProps {
   screen: DesignScreen
@@ -159,6 +259,10 @@ export interface DesignFrameScreenOverlayProps {
   onSelectRequest: () => void
   /** Contextual toolbar for the selected frame; rendered only when selected. */
   toolbar?: ReactNode
+  /** Planned frame without content; undefined once the frame is ready. */
+  planned?: DesignPlannedFrame
+  retryBlocked?: boolean
+  onRetryFrame?: (frameId: string) => void
 }
 
 /**
@@ -183,6 +287,9 @@ export function DesignFrameScreenOverlay({
   headerScale,
   onSelectRequest,
   toolbar,
+  planned,
+  retryBlocked = false,
+  onRetryFrame,
 }: DesignFrameScreenOverlayProps) {
   const rect = screenRectForFrame(bound, view)
   if (!screenRectIntersectsViewport(rect, viewportSize)) return null
@@ -191,6 +298,8 @@ export function DesignFrameScreenOverlay({
   const DeviceIcon = DEVICE_ICONS[device]
   const headerVisualHeight = DESIGN_FRAME_HEADER_PX * headerScale
   const surfaceTop = rect.y + DESIGN_FRAME_HEADER_PX * view.zoom
+  const statusLabel = planned ? FRAME_STATUS_LABELS[planned.status] : undefined
+  const unfinished = planned?.status === 'failed' || planned?.status === 'cancelled'
 
   return (
     <div
@@ -228,7 +337,23 @@ export function DesignFrameScreenOverlay({
           <DeviceIcon className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden="true" />
           <span className="truncate">{screen.name}</span>
         </button>
+        {statusLabel ? (
+          <span className="shrink-0 text-[12px] text-foreground-muted">{statusLabel}</span>
+        ) : null}
       </div>
+      {planned && unfinished && onRetryFrame ? (
+        // Screen-space so the message and its action stay readable at any zoom.
+        <div
+          className="absolute top-0 left-0 flex items-center justify-center overflow-hidden"
+          style={{ width: rect.width, height: rect.height - DESIGN_FRAME_HEADER_PX * view.zoom }}
+        >
+          <FrameRecovery
+            frame={planned}
+            blocked={retryBlocked}
+            onRetry={() => onRetryFrame(planned.id)}
+          />
+        </div>
+      ) : null}
       {selected && toolbar ? (
         <div
           className="pointer-events-auto absolute left-0"

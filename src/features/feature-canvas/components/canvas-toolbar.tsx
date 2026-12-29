@@ -21,6 +21,8 @@ export interface CanvasToolbarProps {
   onToolModeChange: (mode: CanvasToolMode) => void
   editActive?: boolean
   onEditTool?: () => void
+  /** Why elements cannot be edited yet; keeps the tool visible but disabled. */
+  editDisabledReason?: string
   onArrangeFrames?: () => void
   zoom: number
   minZoom: number
@@ -29,6 +31,8 @@ export interface CanvasToolbarProps {
   deviceControls?: boolean
   selectedDevice: CanvasToolbarDevice | null
   onDeviceChange?: (device: CanvasToolbarDevice) => void
+  /** Why the frame device cannot change yet; keeps the controls disabled. */
+  deviceDisabledReason?: string
   onZoomIn: () => void
   onZoomOut: () => void
   onSelectZoomPreset: (zoom: number) => void
@@ -50,6 +54,7 @@ export function CanvasToolbar({
   onToolModeChange,
   editActive = false,
   onEditTool,
+  editDisabledReason,
   onArrangeFrames,
   zoom,
   minZoom,
@@ -58,6 +63,7 @@ export function CanvasToolbar({
   deviceControls = false,
   selectedDevice,
   onDeviceChange,
+  deviceDisabledReason,
   onZoomIn,
   onZoomOut,
   onSelectZoomPreset,
@@ -107,12 +113,14 @@ export function CanvasToolbar({
           <button
             type="button"
             aria-label="Edit tool"
-            title="Edit elements (E)"
+            title={editDisabledReason ?? 'Edit elements (E)'}
             aria-pressed={editActive}
+            disabled={editDisabledReason !== undefined}
             onClick={onEditTool}
             data-testid="design-edit-tool"
             className={cn(
               TOOL_BUTTON_CLASS,
+              'disabled:pointer-events-none disabled:opacity-40',
               editActive
                 ? 'bg-accent-soft text-accent'
                 : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
@@ -163,9 +171,12 @@ export function CanvasToolbar({
                   key={device}
                   type="button"
                   aria-label={label}
-                  title={hasSelection ? label : 'Select a frame to change its device'}
+                  title={
+                    deviceDisabledReason ??
+                    (hasSelection ? label : 'Select a frame to change its device')
+                  }
                   aria-pressed={active}
-                  disabled={!hasSelection}
+                  disabled={!hasSelection || deviceDisabledReason !== undefined}
                   onClick={() => onDeviceChange(device)}
                   className={cn(
                     TOOL_BUTTON_CLASS,

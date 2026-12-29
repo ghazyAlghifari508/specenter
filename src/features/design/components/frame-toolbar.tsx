@@ -2,8 +2,9 @@ import { Code, Eye, Focus } from 'lucide-react'
 
 export interface FrameToolbarProps {
   screenName: string
-  onPreview: () => void
-  onCode: () => void
+  /** Omitted while the frame has no generated content. */
+  onPreview?: () => void
+  onCode?: () => void
   onFocus: () => void
 }
 
@@ -25,27 +26,31 @@ export function FrameToolbar({ screenName, onPreview, onCode, onFocus }: FrameTo
       className="relative z-40 flex items-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <button
-        type="button"
-        aria-label={`Preview ${screenName}`}
-        title="Preview"
-        onClick={onPreview}
-        className={toolbarButtonClass}
-      >
-        <Eye className="size-3.5" aria-hidden="true" />
-        <span className="hidden xl:inline">Preview</span>
-      </button>
+      {onPreview ? (
+        <button
+          type="button"
+          aria-label={`Preview ${screenName}`}
+          title="Preview"
+          onClick={onPreview}
+          className={toolbarButtonClass}
+        >
+          <Eye className="size-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Preview</span>
+        </button>
+      ) : null}
 
-      <button
-        type="button"
-        aria-label={`View HTML code for ${screenName}`}
-        title="Code"
-        onClick={onCode}
-        className={toolbarButtonClass}
-      >
-        <Code className="size-3.5" aria-hidden="true" />
-        <span className="hidden xl:inline">Code</span>
-      </button>
+      {onCode ? (
+        <button
+          type="button"
+          aria-label={`View HTML code for ${screenName}`}
+          title="Code"
+          onClick={onCode}
+          className={toolbarButtonClass}
+        >
+          <Code className="size-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Code</span>
+        </button>
+      ) : null}
 
       <button
         type="button"
