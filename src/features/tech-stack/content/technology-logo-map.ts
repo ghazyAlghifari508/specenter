@@ -45,17 +45,22 @@ import stackDjangoDarkLogo from '@/assets/logos/stack/django-dark.svg'
 import stackDotnetcoreLogo from '@/assets/logos/stack/dotnetcore.svg'
 import stackDrizzleLogo from '@/assets/logos/stack/drizzle.svg'
 import stackDrizzleDarkLogo from '@/assets/logos/stack/drizzle-dark.svg'
+import stackElysiaLogo from '@/assets/logos/stack/elysia.svg'
 import stackExpoLogo from '@/assets/logos/stack/expo.svg'
 import stackExpoDarkLogo from '@/assets/logos/stack/expo-dark.svg'
 import stackExpressLogo from '@/assets/logos/stack/express.svg'
 import stackExpressDarkLogo from '@/assets/logos/stack/express-dark.svg'
 import stackFastifyLogo from '@/assets/logos/stack/fastify.svg'
 import stackFastifyDarkLogo from '@/assets/logos/stack/fastify-dark.svg'
+import stackFiberLogo from '@/assets/logos/stack/fiber.svg'
+import stackFiberDarkLogo from '@/assets/logos/stack/fiber-dark.svg'
 import stackFlaskLogo from '@/assets/logos/stack/flask.svg'
 import stackFlaskDarkLogo from '@/assets/logos/stack/flask-dark.svg'
 import stackFlydotioLogo from '@/assets/logos/stack/flydotio.svg'
 import stackFlydotioDarkLogo from '@/assets/logos/stack/flydotio-dark.svg'
 import stackGinLogo from '@/assets/logos/stack/gin.svg'
+import stackGluestackLogo from '@/assets/logos/stack/gluestack.svg'
+import stackGluestackDarkLogo from '@/assets/logos/stack/gluestack-dark.svg'
 import stackGoLogo from '@/assets/logos/stack/go.svg'
 import stackGooglecloudLogo from '@/assets/logos/stack/googlecloud.svg'
 import stackGradleLogo from '@/assets/logos/stack/gradle.svg'
@@ -63,6 +68,8 @@ import stackGradleDarkLogo from '@/assets/logos/stack/gradle-dark.svg'
 import stackHibernateLogo from '@/assets/logos/stack/hibernate.svg'
 import stackHonoLogo from '@/assets/logos/stack/hono.svg'
 import stackHtml5Logo from '@/assets/logos/stack/html5.svg'
+import stackInsforgeLogo from '@/assets/logos/stack/insforge.svg'
+import stackInsforgeDarkLogo from '@/assets/logos/stack/insforge-dark.svg'
 import stackIonicLogo from '@/assets/logos/stack/ionic.svg'
 import stackJavaLogo from '@/assets/logos/stack/java.svg'
 import stackJavascriptLogo from '@/assets/logos/stack/javascript.svg'
@@ -98,6 +105,7 @@ import stackReactrouterLogo from '@/assets/logos/stack/reactrouter.svg'
 import stackRedisLogo from '@/assets/logos/stack/redis.svg'
 import stackRenderLogo from '@/assets/logos/stack/render.svg'
 import stackRenderDarkLogo from '@/assets/logos/stack/render-dark.svg'
+import stackRnpaperLogo from '@/assets/logos/stack/rnpaper.svg'
 import stackRubyLogo from '@/assets/logos/stack/ruby.svg'
 import stackRustLogo from '@/assets/logos/stack/rust.svg'
 import stackRustDarkLogo from '@/assets/logos/stack/rust-dark.svg'
@@ -115,6 +123,8 @@ import stackSvelteLogo from '@/assets/logos/stack/svelte.svg'
 import stackSwiftLogo from '@/assets/logos/stack/swift.svg'
 import stackSymfonyLogo from '@/assets/logos/stack/symfony.svg'
 import stackSymfonyDarkLogo from '@/assets/logos/stack/symfony-dark.svg'
+import stackTamaguiLogo from '@/assets/logos/stack/tamagui.svg'
+import stackTamaguiDarkLogo from '@/assets/logos/stack/tamagui-dark.svg'
 import stackTanstackLogo from '@/assets/logos/stack/tanstack.svg'
 import stackTanstackDarkLogo from '@/assets/logos/stack/tanstack-dark.svg'
 import stackTypeormLogo from '@/assets/logos/stack/typeorm.svg'
@@ -173,18 +183,22 @@ export const TECH_LOGO_MAP: Record<string, string> = {
   django: stackDjangoLogo,
   dotnetcore: stackDotnetcoreLogo,
   drizzle: stackDrizzleLogo,
+  elysia: stackElysiaLogo,
   expo: stackExpoLogo,
   express: stackExpressLogo,
   fastify: stackFastifyLogo,
+  fiber: stackFiberLogo,
   flask: stackFlaskLogo,
   flydotio: stackFlydotioLogo,
   gin: stackGinLogo,
+  gluestack: stackGluestackLogo,
   go: stackGoLogo,
   googlecloud: stackGooglecloudLogo,
   gradle: stackGradleLogo,
   hibernate: stackHibernateLogo,
   hono: stackHonoLogo,
   html5: stackHtml5Logo,
+  insforge: stackInsforgeLogo,
   ionic: stackIonicLogo,
   java: stackJavaLogo,
   javascript: stackJavascriptLogo,
@@ -214,6 +228,7 @@ export const TECH_LOGO_MAP: Record<string, string> = {
   reactrouter: stackReactrouterLogo,
   redis: stackRedisLogo,
   render: stackRenderLogo,
+  rnpaper: stackRnpaperLogo,
   ruby: stackRubyLogo,
   rust: stackRustLogo,
   sass: stackSassLogo,
@@ -228,6 +243,7 @@ export const TECH_LOGO_MAP: Record<string, string> = {
   svelte: stackSvelteLogo,
   swift: stackSwiftLogo,
   symfony: stackSymfonyLogo,
+  tamagui: stackTamaguiLogo,
   tanstack: stackTanstackLogo,
   typeorm: stackTypeormLogo,
   typescript: stackTypescriptLogo,
@@ -250,9 +266,12 @@ export const TECH_LOGO_DARK_MAP: Record<string, string> = {
   expo: stackExpoDarkLogo,
   express: stackExpressDarkLogo,
   fastify: stackFastifyDarkLogo,
+  fiber: stackFiberDarkLogo,
   flask: stackFlaskDarkLogo,
   flydotio: stackFlydotioDarkLogo,
+  gluestack: stackGluestackDarkLogo,
   gradle: stackGradleDarkLogo,
+  insforge: stackInsforgeDarkLogo,
   mariadb: stackMariadbDarkLogo,
   nextjs: stackNextjsDarkLogo,
   prisma: stackPrismaDarkLogo,
@@ -262,6 +281,7 @@ export const TECH_LOGO_DARK_MAP: Record<string, string> = {
   rust: stackRustDarkLogo,
   shadcnui: stackShadcnuiDarkLogo,
   symfony: stackSymfonyDarkLogo,
+  tamagui: stackTamaguiDarkLogo,
   tanstack: stackTanstackDarkLogo,
   unocss: stackUnocssDarkLogo,
   uv: stackUvDarkLogo,
