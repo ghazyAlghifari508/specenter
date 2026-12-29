@@ -10,14 +10,12 @@ import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
 import { useSessionStore } from '@/stores/session'
 import {
-  cancelGeneration,
   checkTaskGenerationPreconditions,
   configureGenerationProject,
   dismissGeneration,
   getGenerationOperations,
   getGenerationPhases,
   isGenerationActive,
-  retryGeneration,
   startAcGeneration,
   startDesignGeneration,
   startSpecGeneration,
@@ -130,8 +128,6 @@ export interface GenerationWorkflowValue {
   startAcGeneration: (args: StartAcGenerationArgs) => StartGenerationResult
   startDesignGeneration: (args: StartDesignGenerationArgs) => StartGenerationResult
   startTaskGeneration: (args: StartTaskGenerationArgs) => StartGenerationResult
-  retry: (target: GenerationTarget) => Promise<StartGenerationResult>
-  cancel: (target: GenerationTarget) => void
   dismiss: (target: GenerationTarget) => void
   checkTaskGenerationPreconditions: typeof checkTaskGenerationPreconditions
 }
@@ -156,8 +152,6 @@ export function useGenerationWorkflow(projectId: string): GenerationWorkflowValu
     startAcGeneration: (args) => startAcGeneration(projectId, args),
     startDesignGeneration: (args) => startDesignGeneration(projectId, args),
     startTaskGeneration: (args) => startTaskGeneration(projectId, args),
-    retry: (target) => retryGeneration(projectId, target),
-    cancel: (target) => cancelGeneration(projectId, target),
     dismiss: (target) => dismissGeneration(projectId, target),
     checkTaskGenerationPreconditions,
   }
