@@ -5,13 +5,75 @@ import type {
 } from '@/schemas/project-assistant'
 import { cancelGeneration } from '@/features/generation/generation-manager'
 import { useStoppableGenerationTarget } from '@/features/generation/generation-workflow'
-import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
+import type { ProjectRecord } from '@/schemas/project'
+import {
+  generateContextualShortcuts,
+  type ContextualShortcut,
+} from '@/features/project-assistant/domain/contextual-shortcuts'
 import { getProjectAssistantProposalViews } from '@/features/project-assistant/domain/proposals'
 import {
   useProjectAssistant,
   type ProjectAssistantSubmitOptions,
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantPanel } from './project-assistant-panel'
+
+/**
+ * Recomputes suggestions only when an artifact or the selection changes. The
+ * project record itself changes with every saved assistant message.
+ */
+function useContextualShortcuts(
+  project: ProjectRecord | null,
+  target: ProjectAssistantArtifactTarget,
+  selectedContext: SelectedProjectAssistantContext | null,
+): ContextualShortcut[] {
+  const id = project?.id
+  const name = project?.name ?? ''
+  const {
+    featureCanvasState,
+    prdWorkspaceState,
+    acWorkspaceState,
+    acceptanceCriteriaGenerationResult,
+    designGenerationResult,
+    taskWorkspaceState,
+    taskGenerationResult,
+    techStackDraft,
+  } = project ?? {}
+  return useMemo(
+    () =>
+      generateContextualShortcuts({
+        target,
+        selectedContext,
+        project: id
+          ? {
+              id,
+              name,
+              featureCanvasState,
+              prdWorkspaceState,
+              acWorkspaceState,
+              acceptanceCriteriaGenerationResult,
+              designGenerationResult,
+              taskWorkspaceState,
+              taskGenerationResult,
+              techStackDraft,
+            }
+          : null,
+      }),
+    [
+      acWorkspaceState,
+      acceptanceCriteriaGenerationResult,
+      designGenerationResult,
+      featureCanvasState,
+      id,
+      name,
+      prdWorkspaceState,
+      selectedContext,
+      target,
+      taskGenerationResult,
+      taskWorkspaceState,
+      techStackDraft,
+    ],
+  )
+}
 
 export interface ProjectAssistantWorkspacePanelProps {
   artifactTarget: ProjectAssistantArtifactTarget
@@ -43,15 +105,7 @@ export function ProjectAssistantWorkspacePanel({
   const generatingArtifact = useStoppableGenerationTarget(projectId ?? '', artifactTarget)
   const matchingContext = selectedContext?.target === assistant.target ? selectedContext : null
   const matchingContextLabel = matchingContext ? contextLabel : null
-  const shortcuts = useMemo(
-    () =>
-      generateContextualShortcuts({
-        target: assistant.target,
-        project: assistant.project,
-        selectedContext: matchingContext,
-      }),
-    [assistant.project, assistant.target, matchingContext],
-  )
+  const shortcuts = useContextualShortcuts(assistant.project, assistant.target, matchingContext)
 
   function handleReviewProposal(proposalId: string, target: ProjectAssistantArtifactTarget) {
     if (target === artifactTarget) {

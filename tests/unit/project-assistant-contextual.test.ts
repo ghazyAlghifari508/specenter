@@ -340,12 +340,12 @@ describe('Phase 3 contextual shortcuts', () => {
     })
     const designShortcuts = generateContextualShortcuts({ target: 'design', project })
     expect(designShortcuts.map((shortcut) => shortcut.label)).toEqual([
-      'Edit Catalog heading',
-      'Edit Checkout heading',
+      'Review Catalog states',
+      'Review Checkout states',
     ])
     expect(designShortcuts.map((shortcut) => shortcut.prompt).join(' ')).toContain('Shopfront')
     expect(designShortcuts.map((shortcut) => shortcut.label).join(' ')).not.toMatch(
-      /Fintrack|Transactions|Review /,
+      /Fintrack|Transactions/,
     )
 
     // A project without Checkout/Payment screens does not receive those shortcuts.
@@ -456,7 +456,14 @@ describe('Phase 3 contextual shortcuts', () => {
       target: 'tasks',
       project: contextualProject({ taskWorkspaceState: workspace }),
     })
-    expect(withoutSelection).toEqual([])
+    // Without a selection the plan itself is the context, never "this task".
+    expect(withoutSelection.length).toBeGreaterThan(0)
+    expect(withoutSelection.map((shortcut) => shortcut.prompt).join(' ')).toContain(
+      'Integrate payment provider',
+    )
+    expect(withoutSelection.map((shortcut) => shortcut.prompt).join(' ')).not.toMatch(
+      /selected task|this task/i,
+    )
 
     const withSelection = generateContextualShortcuts({
       target: 'tasks',
@@ -520,7 +527,10 @@ describe('Phase 3 contextual shortcuts', () => {
       .join(' ')
     expect(supportText).toMatch(/Escalation rules/)
     expect(supportText).toMatch(/Agent permissions/)
-    expect(supportText).toMatch(/Ticket lifecycle/)
+    // The Spec never says what happens on failure, so that gap outranks a third feature.
+    expect(supportShortcuts.map((shortcut) => shortcut.label)).toContain(
+      'Define missing error states',
+    )
     expect(supportText).toContain('Plan Internal')
     expect(supportText).toContain('Deskly')
     expect(supportShortcuts.at(-1)?.label).toBe('Change technology stack')
@@ -756,7 +766,7 @@ describe('Phase 3 contextual shortcuts', () => {
         project: contextualProject({ taskWorkspaceState: workspace }),
         selectedContext: taskSelection,
       }).map((shortcut) => shortcut.label),
-    ).toEqual(['Split T-014'])
+    ).toEqual(['Split T-014', 'Clarify T-014 checks'])
     const emptyTasks = { ...workspace, tasks: [] }
     expect(
       generateContextualShortcuts({
@@ -791,30 +801,11 @@ describe('Phase 3 contextual shortcuts', () => {
       target: 'design',
       project: designProject,
     })
-    const headingShortcut = designShortcuts.find((item) => item.label === 'Edit Catalog heading')!
-    const resolved = resolveDesignArtifactScreens(designArtifact)[0]!
-    const heading = firstHeadingTarget(resolved.html ?? '')!
-    const designResponse = await mockDesignAssistantService.sendInstruction({
-      projectId: PROJECT_ID,
-      projectName: 'Shopfront',
-      artifactId: designArtifact.id,
-      versionId: designArtifact.versionId,
-      screenId: 'screen_catalog',
-      screenName: 'Catalog',
-      scope: 'frame',
-      screens: resolved ? [resolved, ...resolveDesignArtifactScreens(designArtifact).slice(1)] : [],
-      instruction: headingShortcut.prompt,
-      designDirection: designArtifact.designDirection,
-      sourceDocument: null,
-      criteria: [],
-      delayMs: 0,
-      elementPath: heading.path,
-      elementTag: heading.tag,
-      elementSignature: heading.signature,
-    })
-    expect(designResponse.kind).toBe('proposal')
-    expect(designResponse.proposal?.proposedScreens[0]?.html).toContain('New heading')
-    expect(designResponse.proposal?.proposedScreens[0]?.html).not.toContain('>Catalog</h1>')
+    // Every Design prompt can be sent as it is: nothing has to be filled in.
+    expect(designShortcuts.map((item) => item.prompt).join(' ')).toMatch(/Catalog screen/)
+    expect(designShortcuts.map((item) => item.prompt).join(' ')).not.toMatch(
+      /New heading|New text|Replace "/,
+    )
   })
 
   it('keeps the technology stack shortcut honest and routes it to the canonical workflow', async () => {
@@ -847,6 +838,149 @@ describe('Phase 3 contextual shortcuts', () => {
     expect(checkoutShortcut.prompt).toContain('Checkout')
     expect(checkoutShortcut.prompt).toContain('Shopfront')
     expect(checkoutShortcut.prompt).not.toMatch(/Crafting|Bringing your ideas|Unlocking/)
+  })
+})
+
+describe('shortcut quality', () => {
+  const LONG_FEATURE = 'Cross-department inventory reconciliation and approval routing'
+  const LONG_IDEA =
+    'A planning workspace that lets warehouse managers, finance reviewers and external auditors reconcile inventory counts across every department, resolve differences, and publish an approved monthly statement for the whole company.'
+
+  function renamed(title: string): ProjectRecord {
+    const base = supportProject({ description: LONG_IDEA })
+    return {
+      ...base,
+      featureCanvasState: {
+        ...base.featureCanvasState!,
+        nodes: base.featureCanvasState!.nodes.map((node) =>
+          node.kind === 'subfeature' ? { ...node, title: `${title} ${node.order + 1}` } : node,
+        ),
+      },
+      acWorkspaceState: {
+        ...base.acWorkspaceState!,
+        criteria: [
+          criterion('AC-S1', `${title} publishes a statement`, 'feat_ticket', 'Support operations'),
+        ],
+      },
+      designGenerationResult: {
+        ...base.designGenerationResult!,
+        screens: [screen('screen_long', `${title} overview`)],
+      },
+    }
+  }
+
+  it.each(['prd', 'ac', 'design'] as const)(
+    'keeps %s labels short and prompts complete for long project content',
+    (target) => {
+      const shortcuts = generateContextualShortcuts({ target, project: renamed(LONG_FEATURE) })
+      expect(shortcuts.length).toBeGreaterThan(0)
+      for (const { label, prompt } of shortcuts) {
+        expect(label.length).toBeLessThanOrEqual(32)
+        expect(`${label} ${prompt}`).not.toMatch(/…|\.\.\./)
+        expect(prompt).toMatch(/[.?]$/)
+        expect(prompt.length).toBeGreaterThan(label.length * 2)
+      }
+      expect(new Set(shortcuts.map(({ label }) => label.toLowerCase())).size).toBe(shortcuts.length)
+      expect(new Set(shortcuts.map(({ prompt }) => prompt)).size).toBe(shortcuts.length)
+      expect(shortcuts.map(({ prompt }) => prompt).join(' ')).toContain(LONG_FEATURE)
+    },
+  )
+
+  it('does not stack two verbs when a feature is named after an action', () => {
+    const base = supportProject()
+    const labels = generateContextualShortcuts({
+      target: 'prd',
+      project: {
+        ...base,
+        featureCanvasState: {
+          ...base.featureCanvasState!,
+          nodes: base.featureCanvasState!.nodes.map((node) =>
+            node.id === 'sub_escalation' ? { ...node, title: 'Manage escalations' } : node,
+          ),
+        },
+      },
+    }).map(({ label }) => label)
+    expect(labels).toContain('Extend Ticket management')
+    expect(labels.join(' ')).not.toMatch(/Extend Manage/)
+  })
+
+  it('keeps ids stable when unrelated project data changes', () => {
+    const project = supportProject()
+    const ids = (value: ProjectRecord) =>
+      generateContextualShortcuts({ target: 'prd', project: value }).map(({ id }) => id)
+    expect(ids({ ...project, updatedAt: '2027-01-01T00:00:00.000Z' })).toEqual(ids(project))
+  })
+
+  it('names the acceptance scenarios a feature is actually missing', () => {
+    const base = supportProject()
+    const withScenarios = (...types: Array<AcceptanceCriterion['scenarioType']>) =>
+      generateContextualShortcuts({
+        target: 'ac',
+        project: {
+          ...base,
+          acWorkspaceState: {
+            ...base.acWorkspaceState!,
+            criteria: types.map((scenarioType, index) => ({
+              ...criterion(`AC-${index}`, `Assign ticket ${index}`, 'feat_ticket', 'Support'),
+              scenarioType,
+            })),
+          },
+        },
+      })
+        .map(({ prompt }) => prompt)
+        .join(' ')
+    expect(withScenarios('happy-path')).toMatch(/invalid input and failure/i)
+    expect(withScenarios('happy-path', 'validation', 'error-handling')).not.toMatch(
+      /do not cover invalid input/i,
+    )
+  })
+
+  it('does not present stale selected text or a removed section as the current selection', () => {
+    const support = supportProject()
+    const document = support.prdWorkspaceState!.document
+    const shortcuts = generateContextualShortcuts({
+      target: 'prd',
+      project: support,
+      selectedContext: {
+        target: 'prd',
+        context: {
+          projectId: PROJECT_ID,
+          documentId: document.id,
+          baseRevision: 'an_older_revision',
+          blockId: null,
+          sectionId: 'sec_plan_internal',
+          sectionTitle: 'Plan Internal',
+          selectedText: 'Text that no longer exists.',
+          contextExcerpt: 'Text that no longer exists.',
+        },
+      },
+    })
+    expect(shortcuts.map(({ prompt }) => prompt).join(' ')).not.toContain('no longer exists')
+  })
+
+  it('never exceeds what the assistant accepts, even for a very long selection', () => {
+    const support = supportProject()
+    const document = support.prdWorkspaceState!.document
+    const selectedText = 'Agents must record every handover decision. '.repeat(80).trim()
+    const shortcuts = generateContextualShortcuts({
+      target: 'prd',
+      project: support,
+      selectedContext: {
+        target: 'prd',
+        context: {
+          projectId: PROJECT_ID,
+          documentId: document.id,
+          baseRevision: document.documentRevision,
+          blockId: null,
+          sectionId: 'sec_plan_internal',
+          sectionTitle: 'Plan Internal',
+          selectedText,
+          contextExcerpt: selectedText,
+        },
+      },
+    })
+    expect(shortcuts[0]?.prompt).toMatch(/selected/i)
+    expect(Math.max(...shortcuts.map(({ prompt }) => prompt.length))).toBeLessThan(2_000)
   })
 })
 
