@@ -129,6 +129,7 @@ export function applyCompleteDiscovery(
   const existingHandoff = existing.featureGenerationHandoff ?? null
   const stackRevision = existingStack
     ? computeStackRevision({
+        architectureMode: existingStack.architectureMode,
         categories: existingStack.categories,
         selections: existingStack.selections,
         customTechnologies: existingStack.customTechnologies,

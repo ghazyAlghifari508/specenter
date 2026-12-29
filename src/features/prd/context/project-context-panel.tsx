@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, ExternalLink, PanelLeftClose } from 'lucide-
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
-import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-logo-map'
+import { TechnologyLogo } from '@/features/tech-stack/components/technology-logo'
 import type { ProjectRecord } from '@/schemas/project'
 import { buildUpstreamContextSummary } from '../domain/context-sync'
 
@@ -98,15 +98,16 @@ export function ProjectContextPanel({
                 const techDef = item.technologyId
                   ? resolveTechnology(item.technologyId, customTech)
                   : undefined
-                const logoSrc = techDef?.logoKey ? TECH_LOGO_MAP[techDef.logoKey] : undefined
                 return (
                   <span
                     key={item.categoryId}
                     className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-surface px-2 py-1 text-[12px] text-foreground"
                   >
-                    {logoSrc ? (
-                      <img src={logoSrc} alt="" className="size-3.5 shrink-0 object-contain" />
-                    ) : null}
+                    <TechnologyLogo
+                      technology={techDef}
+                      size={20}
+                      className="size-4 border-0 bg-transparent p-0 dark:bg-transparent"
+                    />
                     <span>{techDef?.name ?? item.label}</span>
                   </span>
                 )

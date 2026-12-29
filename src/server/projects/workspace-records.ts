@@ -597,6 +597,7 @@ export function deriveCurrentBuildSource(input: {
     featureRevision: input.project.featureCanvasState?.hierarchyRevision ?? '',
     stackRevision: input.project.techStackDraft
       ? computeStackRevision({
+          architectureMode: input.project.techStackDraft.architectureMode,
           categories: input.project.techStackDraft.categories,
           selections: input.project.techStackDraft.selections,
           customTechnologies: input.project.techStackDraft.customTechnologies,

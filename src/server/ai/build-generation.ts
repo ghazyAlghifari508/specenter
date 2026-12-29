@@ -20,7 +20,10 @@ import {
   type AuthorizedAiProjectContext,
 } from './context'
 import { computePersistedStackRevision } from './context'
-import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
+import {
+  resolveConfirmedTechnologyContext,
+  type ConfirmedTechnologyContext,
+} from '@/features/tech-stack/domain/stack-capabilities'
 import { AiOperationError } from './errors'
 import { z } from 'zod'
 import { executeStructured, type ExecutionHooks } from './execution'
@@ -276,10 +279,7 @@ export interface BuildPromptContext {
     summary: string
     items: Array<{ section: string; prompt: string; value: string }>
   }
-  techStack: {
-    selections: Array<{ categoryId: string; technologyId: string; name: string }>
-    customTechnologies: Array<{ id: string; name: string; categoryId: string }>
-  }
+  techStack: ConfirmedTechnologyContext | null
   capabilities: Array<{
     id: string
     kind: string
@@ -315,11 +315,12 @@ export function buildBuildPromptContext(
 ): BuildPromptContext {
   const discovery = context.confirmedDiscovery
   const draft = context.techStackDraft
+  const platform = resolveContextProjectPlatform(context)
   return {
     project: {
       name: context.row.name,
       description: context.row.description,
-      platform: resolveContextProjectPlatform(context),
+      platform,
     },
     discovery: discovery
       ? {
@@ -331,25 +332,11 @@ export function buildBuildPromptContext(
           })),
         }
       : { summary: '', items: [] },
-    techStack: {
-      selections: (draft?.selections ?? [])
-        .filter((selection) => selection.technologyId !== null)
-        .slice(0, 100)
-        .map((selection) => ({
-          categoryId: selection.categoryId,
-          technologyId: selection.technologyId!,
-          name:
-            resolveTechnology(selection.technologyId!, draft?.customTechnologies)?.name ??
-            selection.technologyId!,
-        })),
-      customTechnologies: Object.values(draft?.customTechnologies ?? {})
-        .slice(0, 100)
-        .map((technology) => ({
-          id: technology.id,
-          name: technology.name,
-          categoryId: technology.categoryId,
-        })),
-    },
+    techStack: resolveConfirmedTechnologyContext({
+      techStackDraft: draft,
+      featureCanvasState: source.canvas,
+      platform,
+    }),
     capabilities: source.canvas.nodes
       .filter((node) => node.kind !== 'project')
       .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))

@@ -5,6 +5,7 @@ import {
   buildCanonicalFeatureHandoff,
   validateFeatureGenerationHandoff,
 } from '@/features/tech-stack/domain/stack-validation'
+import { resolveConfirmedTechnologyContext } from '@/features/tech-stack/domain/stack-capabilities'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import {
@@ -54,6 +55,7 @@ export function isAcceptedFeatureCanvasCurrent(
   }
   const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
   const stackRevision = computeStackRevision({
+    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: draft.selections,
     customTechnologies: draft.customTechnologies,
@@ -122,13 +124,17 @@ export async function executeFeatureGeneration(input: {
   const source = resolveFeatureGenerationSource(input.context)
   const { id: projectId, name: projectName } = input.context.row
   const { draft, confirmedDiscovery } = source
+  const platform = resolveContextProjectPlatform(input.context)
+  const confirmedTechStack = resolveConfirmedTechnologyContext({
+    techStackDraft: draft,
+    featureCanvasState: null,
+    platform,
+  })
   const promptData = {
     projectName,
-    platform: resolveContextProjectPlatform(input.context),
+    platform,
     confirmedDiscovery,
-    categories: draft.categories,
-    selections: draft.selections,
-    customTechnologies: draft.customTechnologies,
+    confirmedTechStack,
     compatibility: source.compatibility,
   }
   assertTransientPayloadWithinLimit(promptData)

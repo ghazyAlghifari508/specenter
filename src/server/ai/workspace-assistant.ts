@@ -71,6 +71,7 @@ import {
   type TaskArtifactRow,
 } from '@/server/projects/workspace-records'
 import { resolveBuildGenerationSource } from './build-generation'
+import { resolveConfirmedTechnologyContext } from '@/features/tech-stack/domain/stack-capabilities'
 
 const ASSIST_OPERATION_TYPE = 'workspace.assist' as const
 
@@ -152,13 +153,14 @@ function assistantContext(
       description: context.row.description,
     },
     confirmedDiscovery: context.confirmedDiscovery,
-    techStack: context.techStackDraft
-      ? {
-          categories: context.techStackDraft.categories,
-          selections: context.techStackDraft.selections,
-          customTechnologies: context.techStackDraft.customTechnologies,
-        }
-      : null,
+    techStack: resolveConfirmedTechnologyContext({
+      techStackDraft: context.techStackDraft,
+      featureCanvasState: canvas,
+      platform:
+        context.row.platform === 'web' || context.row.platform === 'mobile'
+          ? context.row.platform
+          : undefined,
+    }),
     scope: {
       hierarchyRevision: canvas?.hierarchyRevision ?? null,
       nodes: nodes.slice(0, 250).map((node) => ({

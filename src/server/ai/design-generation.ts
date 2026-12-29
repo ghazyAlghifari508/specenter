@@ -23,6 +23,10 @@ import {
 } from '@/features/design/domain/html-safety'
 import { inspectDesignHtmlStructure } from '@/features/design/domain/content-editing'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
+import {
+  resolveConfirmedTechnologyContext,
+  type ConfirmedTechnologyContext,
+} from '@/features/tech-stack/domain/stack-capabilities'
 import { resolveContextProjectPlatform } from './context'
 import {
   layoutGroupForScreen,
@@ -206,6 +210,7 @@ export function resolveCanonicalDesignDirection(
 
 export interface DesignPromptContext {
   project: { name: string; description: string; platform: string }
+  techStack: ConfirmedTechnologyContext | null
   designDirection: ProjectDesignDirection
   spec: { documentRevision: string; meaningfulRevision: string; text: string }
   capabilities: Array<{
@@ -253,12 +258,18 @@ export function buildDesignPromptContext(
       title: node.title,
       description: node.description,
     }))
+  const platform = resolveContextProjectPlatform(context)
   return {
     project: {
       name: context.row.name,
       description: context.row.description,
-      platform: resolveContextProjectPlatform(context),
+      platform,
     },
+    techStack: resolveConfirmedTechnologyContext({
+      techStackDraft: context.techStackDraft,
+      featureCanvasState: source.canvas,
+      platform,
+    }),
     designDirection: source.direction,
     spec: {
       documentRevision: source.spec.documentRevision,

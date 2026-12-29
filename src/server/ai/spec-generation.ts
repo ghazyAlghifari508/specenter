@@ -20,6 +20,10 @@ import {
   reconcileSectionMappings,
 } from '@/features/prd/domain/document-identity'
 import { stableJson } from '@/lib/stable-json'
+import {
+  resolveConfirmedTechnologyContext,
+  type ConfirmedTechnologyContext,
+} from '@/features/tech-stack/domain/stack-capabilities'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
@@ -200,6 +204,7 @@ export function resolveSpecGenerationSource(
   }
   const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
   const stackRevision = computeStackRevision({
+    architectureMode: techStackDraft.architectureMode,
     categories: techStackDraft.categories,
     selections: techStackDraft.selections,
     customTechnologies: techStackDraft.customTechnologies,
@@ -264,11 +269,7 @@ export function resolveSpecGenerationSource(
 export interface SpecPromptContext {
   project: { name: string; description: string; platform: ProjectPlatform }
   confirmedDiscovery: ConfirmedDiscoveryContext
-  techStack: {
-    categories: ProjectTechStackDraft['categories']
-    selections: ProjectTechStackDraft['selections']
-    customTechnologies: ProjectTechStackDraft['customTechnologies']
-  }
+  techStack: ConfirmedTechnologyContext | null
   capabilities: Array<{
     id: string
     kind: string
@@ -286,6 +287,7 @@ export function buildSpecPromptContext(
   source: SpecGenerationSource,
   instruction?: string,
 ): SpecPromptContext {
+  const platform = resolveContextProjectPlatform(context)
   const capabilities = source.canvas.nodes
     .filter((node) => node.kind !== 'project')
     .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
@@ -301,14 +303,14 @@ export function buildSpecPromptContext(
     project: {
       name: context.row.name,
       description: context.row.description,
-      platform: resolveContextProjectPlatform(context),
+      platform,
     },
     confirmedDiscovery: source.confirmedDiscovery,
-    techStack: {
-      categories: source.techStackDraft.categories,
-      selections: source.techStackDraft.selections,
-      customTechnologies: source.techStackDraft.customTechnologies,
-    },
+    techStack: resolveConfirmedTechnologyContext({
+      techStackDraft: source.techStackDraft,
+      featureCanvasState: source.canvas,
+      platform,
+    }),
     capabilities,
     scopeExclusions: source.canvas.scopeExclusions.map((exclusion) => ({
       id: exclusion.id,

@@ -11,6 +11,10 @@ import type { PrdJsonNode, PrdSectionMapping } from '@/schemas/prd'
 import type { AcceptanceCriteriaGenerationResult, AcceptanceCriterionSeed } from '@/schemas/prd'
 import type { AcGeneratedDocument } from '@/schemas/ac'
 import { AcceptanceCriteriaGenerationResultSchema } from '@/schemas/prd'
+import {
+  resolveConfirmedTechnologyContext,
+  type ConfirmedTechnologyContext,
+} from '@/features/tech-stack/domain/stack-capabilities'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectPlatform } from '@/schemas/project'
 import {
@@ -101,6 +105,7 @@ export function resolveAcGenerationSource(
 
 export interface AcPromptContext {
   project: { name: string; description: string; platform: ProjectPlatform }
+  techStack: ConfirmedTechnologyContext | null
   requirements: Array<{ id: string; heading: string; level: number; text: string }>
   features: Array<{
     id: string
@@ -152,12 +157,18 @@ export function buildAcPromptContext(
   source: AcGenerationSource,
   instruction?: string,
 ): AcPromptContext {
+  const platform = resolveContextProjectPlatform(context)
   return {
     project: {
       name: context.row.name,
       description: context.row.description,
-      platform: resolveContextProjectPlatform(context),
+      platform,
     },
+    techStack: resolveConfirmedTechnologyContext({
+      techStackDraft: context.techStackDraft,
+      featureCanvasState: source.canvas,
+      platform,
+    }),
     requirements: sectionTexts(source.spec.content),
     features: source.canvas.nodes
       .filter((node) => node.kind !== 'project')

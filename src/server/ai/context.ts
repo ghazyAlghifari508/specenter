@@ -210,6 +210,7 @@ export function requireCanonicalConfirmedDiscovery(
 export function computePersistedStackRevision(draft: ProjectTechStackDraft | null): string | null {
   if (!draft) return null
   return computeStackRevision({
+    architectureMode: draft.architectureMode,
     categories: draft.categories,
     selections: draft.selections,
     customTechnologies: draft.customTechnologies,

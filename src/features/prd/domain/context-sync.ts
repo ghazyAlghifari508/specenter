@@ -1,5 +1,6 @@
 import type { PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 
 export interface UpstreamContextSummary {
@@ -39,12 +40,18 @@ export function buildUpstreamContextSummary(project: ProjectRecord): UpstreamCon
   const categoriesById = new Map(
     (project.techStackDraft?.categories ?? []).map((c) => [c.id, c.name]),
   )
-  const techStackItems =
-    project.techStackDraft?.selections.map((sel) => ({
-      categoryId: sel.categoryId,
-      technologyId: sel.technologyId,
-      label: `${categoriesById.get(sel.categoryId) ?? sel.categoryId}: ${sel.technologyId ?? sel.customContext ?? 'Manual'}`,
-    })) ?? []
+  const customTech = project.techStackDraft?.customTechnologies ?? {}
+  // Exclude unselected optional categories from confirmed upstream context.
+  const techStackItems = (project.techStackDraft?.selections ?? [])
+    .filter((sel) => sel.technologyId !== null)
+    .map((sel) => {
+      const resolved = resolveTechnology(sel.technologyId, customTech)
+      return {
+        categoryId: sel.categoryId,
+        technologyId: sel.technologyId,
+        label: `${categoriesById.get(sel.categoryId) ?? sel.categoryId}: ${resolved?.name ?? sel.technologyId ?? sel.customContext ?? ''}`,
+      }
+    })
 
   const nodes = project.featureCanvasState?.nodes ?? []
   const modules = nodes

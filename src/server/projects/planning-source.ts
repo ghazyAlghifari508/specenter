@@ -36,6 +36,7 @@ export function hasCompletePlanningSourceChain(
   }
   const discoveryRevision = computeDiscoveryRevision(confirmed.data)
   const stackRevision = computeStackRevision({
+    architectureMode: stack.data.architectureMode,
     categories: stack.data.categories,
     selections: stack.data.selections,
     customTechnologies: stack.data.customTechnologies,
