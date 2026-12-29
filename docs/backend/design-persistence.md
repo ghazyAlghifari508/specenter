@@ -116,8 +116,12 @@ latest historical version id is never substituted for current content revision.
 - Worker dispatch: `prepareDesignGeneration` in
   `src/server/ai/worker-handler.ts` validates the executable input,
   ownership/access, canonical sources, target eligibility and direction before
-  claiming; it revalidates after execution so a changed source fails the
-  operation instead of persisting stale output.
+  claiming. A source that changes while the worker runs does not discard the
+  finished frames: `acceptDesignGeneration` compares every source revision and
+  rejects the result as `stale` before anything becomes canonical.
+- Request identity: `designRequestFingerprint` covers the canonical sources only.
+  Instruction and frame retry are excluded, so recovery finds an operation
+  however it was started, and a repeated start joins the active operation.
 - Trusted prompt: `DESIGN_GENERATION_SYSTEM_PROMPT` and
   `DESIGN_SCREEN_SYSTEM_PROMPT` in `src/server/ai/design-generation.ts`; project
   material is serialized inside `<project_data>` as untrusted data.
@@ -170,8 +174,45 @@ mobile navigation) are legitimate distinct groups.
    screen plan and the Design Direction.
 5. All calls share one durable parent operation, its attempt/usage hooks, its
    cancellation signal, a shared deadline and a global provider-call budget.
-   One failed screen aborts sibling calls and the operation fails; partial output
-   is never accepted.
+   Each frame settles on its own: a failed screen never aborts its siblings. If
+   any frame is unfinished the operation fails, so a partial set is never
+   accepted.
+
+### Frame lifecycle and drafts
+
+`DesignProvisionalDocumentSchema` (`provisional-design.ts`) is the draft of a
+running or interrupted operation. As soon as the manifest is valid it holds every
+planned frame with its final screen id, name, device, viewport and references,
+so placeholder, preview, retry and accepted screen are one frame.
+
+- Frame states: `queued`, `generating`, `validating`, `ready`, `failed` (with a
+  sanitized cause) and `cancelled`. `attemptId` identifies the provider attempt
+  that last changed the frame.
+- The worker writes a snapshot when a frame changes state, never per token.
+  Writes are coalesced and the last one is always flushed.
+- When the operation ends, waiting frames become `cancelled` and the draft stays
+  on the failed or cancelled operation row. The Design artifact, its layout and
+  its history are not touched.
+- After `DESIGN_PROVIDER_FAILURE_LIMIT` consecutive frames are lost to the
+  provider, the remaining frames are not sent.
+
+### Frame retry
+
+`startDesignGeneration` accepts `retry: { operationId, frameIds }`. The server
+loads the draft of that operation (`design-drafts.ts`, scoped to account, project
+and type), requires the same source fingerprint, and rejects frames that are
+already finished. The new operation reuses the stored plan, visual direction,
+instruction and finished screens, and calls the provider only for the requested
+frames. It succeeds when no frame of the plan is unfinished.
+
+### Canvas
+
+`DesignSurface` renders planning, generation, interruption and the accepted
+design with one mounted `DesignCanvas`. Draft positions come from the same
+layout function the server uses for the accepted design
+(`buildDraftDesignArtifact`), so frames do not move on acceptance. A draft has no
+layout row: moving frames, changing devices and editing start once the design is
+saved.
 
 ### Layered completeness validation
 
@@ -203,11 +244,12 @@ whole-document length threshold.
 | Limit                                  | Value                                           |
 | -------------------------------------- | ----------------------------------------------- |
 | Shared operation deadline              | 420 s                                           |
-| Per-call timeout                       | remaining operation time, capped at 150 s       |
-| Manifest output tokens / attempts      | 6,000 / 2                                       |
-| Screen output tokens / attempts        | 12,000 / 2                                      |
+| Per-attempt timeout                    | 120 s, never beyond the operation deadline      |
+| Manifest output tokens / attempts      | 12,000 / 3                                      |
+| Screen output tokens / attempts        | 24,000 / 4                                      |
 | Maximum generated screens              | 8                                               |
-| Maximum provider calls (global)        | 14                                              |
+| Provider and network retry wait        | 1.5 s, doubled per failure                      |
+| Maximum provider calls (global)        | 30                                              |
 | Screen concurrency                     | 2                                               |
 | Queue expiration                       | 480 s (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`) |
 | Per-screen HTML / total artifact bytes | 160,000 / 1,200,000 (`src/schemas/design.ts`)   |

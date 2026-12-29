@@ -113,21 +113,21 @@ an opt-in `stream` option used by Spec, AC and Build generation.
 
 `src/server/ai/operation-definitions.ts` owns the coordinated attempt budget:
 
-| Operation type                           | Mode                                  | Timeout | Max output tokens | Max attempts               |
-| ---------------------------------------- | ------------------------------------- | ------- | ----------------- | -------------------------- |
-| `discovery.analyze-idea`                 | interactive, account-scoped           | 60s     | 5000              | 3                          |
-| `discovery.generate-follow-up-questions` | interactive, project-scoped           | 45s     | 4500              | 3                          |
-| `discovery.recommend-answer`             | interactive, project-scoped           | 30s     | 2000              | 3                          |
-| `discovery.recommend-all-answers`        | interactive, project-scoped           | 60s     | 5000              | 3                          |
-| `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000              | 3                          |
-| `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500              | 3                          |
-| `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000             | 3                          |
-| `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000             | 3                          |
-| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                          |
-| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 per call    | 2 per call, 14 calls total |
-| `build.generate-plan`                    | worker, project-scoped                | 300s    | 16000             | 3                          |
-| `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000             | 2                          |
-| `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500              | 3                          |
+| Operation type                           | Mode                                  | Timeout | Max output tokens            | Max attempts                         |
+| ---------------------------------------- | ------------------------------------- | ------- | ---------------------------- | ------------------------------------ |
+| `discovery.analyze-idea`                 | interactive, account-scoped           | 60s     | 5000                         | 3                                    |
+| `discovery.generate-follow-up-questions` | interactive, project-scoped           | 45s     | 4500                         | 3                                    |
+| `discovery.recommend-answer`             | interactive, project-scoped           | 30s     | 2000                         | 3                                    |
+| `discovery.recommend-all-answers`        | interactive, project-scoped           | 60s     | 5000                         | 3                                    |
+| `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000                         | 3                                    |
+| `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500                         | 3                                    |
+| `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000                        | 3                                    |
+| `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000                        | 3                                    |
+| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000                        | 3                                    |
+| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 plan, 24000 per screen | 3 plan, 4 per screen, 30 calls total |
+| `build.generate-plan`                    | worker, project-scoped                | 300s    | 16000                        | 3                                    |
+| `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000                        | 2                                    |
+| `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500                         | 3                                    |
 
 Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
@@ -177,6 +177,13 @@ questions in the current phase (no second follow-up recommendation call).
 - The recommended-all operation reserves one attempt for its follow-up
   recommendation phase so both phases share the operation's attempt limit.
 
+Two optional limits exist for multi-call operations: `attemptTimeoutMs` ends one
+stalled attempt without using the time of the next one, and `transportBackoffMs`
+replaces the linear backoff with an exponential one for provider and network
+failures. Only Design sets them. A response that ends before its output is
+complete is retryable `invalid-output` with detail `output-truncated`, and the
+repair prompt asks for a more compact object.
+
 Streaming execution uses `executeStructuredStream()` and `executeTextStream()`
 with the same attempt/cancellation/usage hooks; partial text is never treated
 as a completed structured artifact. `executeStructured()` additionally accepts
@@ -196,16 +203,18 @@ emitted per validated screen rather than by token streaming.
   `{ prd?, ac?, design?, build? }`. Each namespace is validated by its schema
   and bounded before persistence: Spec ≤ 64 KiB, AC ≤ 40 criteria / 64 KiB,
   Build ≤ 24 phases / 200 tasks / 64 KiB (dependency-closed), Design ≤ 8
-  screens / 256 KiB. Writes are fenced by execution authority, require
+  frames / 1.6 MB, above the canonical total HTML limit so an acceptable set is
+  never cut. Writes are fenced by execution authority, require
   `status = 'running'`, and are coalesced by the worker (first snapshot
   immediate, then ≥ 700 ms).
 - `progress_updated_at` (timestamptz): last progress write.
 - `error_detail` (text): safe, bounded diagnostic naming drifted source fields
   (never content, prompts or provider payloads).
 
-Progress is a preview only: it is never accepted as an artifact, is exposed on
-the public operation record only while the operation is nonterminal, and is
-cleared on every terminal state (success, failure, cancellation). The public
+Progress is a preview only and is never accepted as an artifact. Success clears
+it. A failed or cancelled operation keeps the draft that belongs to its type
+(`recoverableOperationProgress`); for Design that is the plan, the state of every
+frame and the finished screens, which a frame retry continues from. The public
 record parses it at the boundary and omits invalid data. Acceptance always
 re-validates the canonical source; a stale result is rejected with named drift
 fields where available.
