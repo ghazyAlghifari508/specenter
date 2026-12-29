@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { APICallError } from 'ai'
+import { APICallError, NoOutputGeneratedError } from 'ai'
 import { z } from 'zod'
 import { executeStructured, repairStructuredJsonText } from '@/server/ai/execution'
 
@@ -61,6 +61,62 @@ describe('bounded structured execution attempts', () => {
     expect(result.value).toEqual({ value: 'valid' })
     expect(result.attempts).toBe(2)
     expect(generate).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a response that ended without output and asks for a more compact one', async () => {
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(new NoOutputGeneratedError({ message: 'No output generated.' }))
+      .mockResolvedValueOnce({ output: { value: 'valid' }, usage: undefined })
+
+    const result = await executeStructured({
+      operationId: '10000000-0000-4000-8000-000000000203',
+      operationType: 'design.generate-screens',
+      model: null,
+      modelId: 'test-model',
+      system: 'test',
+      prompt: 'test',
+      outputSchema,
+      generate,
+      limits,
+    })
+
+    expect(result.value).toEqual({ value: 'valid' })
+    expect(generate.mock.calls[1]?.[0].prompt).toContain('more compact object')
+  })
+
+  it('gives a new attempt its own time when an earlier attempt stalls', async () => {
+    const outcomes: string[] = []
+    const generate = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockResolvedValueOnce({ output: { value: 'valid' }, usage: undefined })
+
+    const result = await executeStructured({
+      operationId: '10000000-0000-4000-8000-000000000204',
+      operationType: 'design.generate-screens',
+      model: null,
+      modelId: 'test-model',
+      system: 'test',
+      prompt: 'test',
+      outputSchema,
+      generate,
+      limits: { ...limits, timeoutMs: 5_000, attemptTimeoutMs: 30 },
+      hooks: {
+        beginAttempt: async () => ({
+          attemptId: null,
+          attemptNumber: outcomes.length + 1,
+          startedAtMs: 0,
+          startedAtIso: '2026-12-25T00:00:00.000Z',
+        }),
+        finishAttempt: async ({ status }) => {
+          outcomes.push(status)
+        },
+      },
+    })
+
+    expect(result.value).toEqual({ value: 'valid' })
+    expect(outcomes).toEqual(['timed_out', 'succeeded'])
   })
 
   it('closes only missing trailing JSON containers without inventing fields', async () => {

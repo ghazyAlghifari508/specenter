@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import type { AiAttemptStatus } from '@/db/schema/ai'
 import type { AiOperationType } from '@/schemas/ai'
 import { createServerLogger } from '@/server/logger'
-import { AiOperationError, classifyProviderError } from './errors'
+import { AI_OUTPUT_TRUNCATED, AiOperationError, classifyProviderError } from './errors'
 import { resolveExecutionLimits, type AiExecutionLimits } from './operation-definitions'
 import { extractUsageFromError, normalizeProviderUsage, type NormalizedUsage } from './usage'
 
@@ -540,6 +540,7 @@ export async function executeStructured<T, V>(
   const combinedSignal = createCombinedSignal(deadline, options.signal)
   const usages: NormalizedUsage[] = []
   let attempts = 0
+  let transportFailures = 0
   let repairFeedback: string | null = null
 
   try {
@@ -565,6 +566,24 @@ export async function executeStructured<T, V>(
           ? options.prompt
           : `${options.prompt}\n\nPrevious attempt failed validation:\n${repairFeedback}\n\nReturn a corrected JSON object that fixes every issue and matches the required schema.`
 
+      // One stalled response may use up its own attempt, never the time of the
+      // attempts after it.
+      const attemptDeadline = new AbortController()
+      const attemptTimer =
+        limits.attemptTimeoutMs === undefined
+          ? null
+          : setTimeout(() => {
+              attemptDeadline.abort(
+                new AiOperationError('timeout', 'The AI request timed out. Please try again.', {
+                  retryable: true,
+                }),
+              )
+            }, limits.attemptTimeoutMs)
+      const attemptSignal =
+        attemptTimer === null
+          ? combinedSignal
+          : AbortSignal.any([combinedSignal, attemptDeadline.signal])
+
       let rawResponse: StructuredGenerationResponse | null = null
       try {
         if (options.stream) {
@@ -576,7 +595,7 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
-              abortSignal: combinedSignal,
+              abortSignal: attemptSignal,
             }),
           )
           let partialCount = 0
@@ -584,6 +603,7 @@ export async function executeStructured<T, V>(
             if (combinedSignal.aborted) {
               throw abortReasonError(deadline.signal, options.signal)
             }
+            attemptSignal.throwIfAborted()
             partialCount += 1
             try {
               await options.stream.onPartial(partial)
@@ -599,7 +619,7 @@ export async function executeStructured<T, V>(
             },
             'Structured stream completed',
           )
-          const completed = await raceWithSignal(run.completed, combinedSignal)
+          const completed = await raceWithSignal(run.completed, attemptSignal)
           rawResponse = {
             output: completed.output,
             usage: completed.usage,
@@ -614,9 +634,9 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
-              abortSignal: combinedSignal,
+              abortSignal: attemptSignal,
             }),
-            combinedSignal,
+            attemptSignal,
           )
         }
       } catch (error) {
@@ -636,15 +656,19 @@ export async function executeStructured<T, V>(
           })
           throw abortError
         }
-        const classified = classifyProviderError(error)
+        const classified = classifyProviderError(
+          attemptDeadline.signal.aborted ? attemptDeadline.signal.reason : error,
+        )
         const usage = normalizeProviderUsage(extractUsageFromError(error))
         usages.push(usage)
         const attemptStatus: AiAttemptStatus =
           classified.reason === 'invalid-output'
             ? 'invalid_output'
-            : classified.reason === 'cancelled'
-              ? 'cancelled'
-              : 'failed'
+            : classified.reason === 'timeout'
+              ? 'timed_out'
+              : classified.reason === 'cancelled'
+                ? 'cancelled'
+                : 'failed'
         await recordAttemptOutcome(options.hooks, {
           operationId: options.operationId,
           attempt,
@@ -654,18 +678,30 @@ export async function executeStructured<T, V>(
           errorCode: classified.reason,
         })
         if (classified.retryable && attemptNumber < limits.maxAttempts) {
-          repairFeedback =
-            classified.reason === 'invalid-output'
-              ? 'The previous response was not valid JSON matching the required schema.'
-              : repairFeedback
+          const invalidOutput = classified.reason === 'invalid-output'
+          if (invalidOutput) {
+            repairFeedback =
+              classified.detail === AI_OUTPUT_TRUNCATED
+                ? 'The previous response ended before the JSON object was complete. Return a more compact object that still satisfies every requirement.'
+                : 'The previous response was not valid JSON matching the required schema.'
+          } else {
+            transportFailures += 1
+          }
           try {
-            await waitWithAbort(limits.backoffBaseMs * attemptNumber, combinedSignal)
+            await waitWithAbort(
+              invalidOutput || limits.transportBackoffMs === undefined
+                ? limits.backoffBaseMs * attemptNumber
+                : limits.transportBackoffMs * 2 ** (transportFailures - 1),
+              combinedSignal,
+            )
           } catch {
             throw abortReasonError(deadline.signal, options.signal)
           }
           continue
         }
         throw classified
+      } finally {
+        if (attemptTimer) clearTimeout(attemptTimer)
       }
 
       const usage = normalizeProviderUsage(rawResponse.usage)

@@ -1,6 +1,9 @@
 import '@tanstack/react-start/server-only'
-import { APICallError, NoObjectGeneratedError, RetryError } from 'ai'
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError, RetryError } from 'ai'
 import type { AiFailureReason } from '@/schemas/ai'
+
+/** Failure detail for a response that ended before its content was complete. */
+export const AI_OUTPUT_TRUNCATED = 'output-truncated'
 
 /**
  * Normalized AI execution error. Messages are safe for clients and logs: raw
@@ -77,7 +80,22 @@ export function classifyProviderError(error: unknown): AiOperationError {
     return new AiOperationError(
       'invalid-output',
       'The AI model returned an invalid structured response.',
-      { retryable: true, cause: error },
+      {
+        retryable: true,
+        cause: error,
+        detail: error.finishReason === 'length' ? AI_OUTPUT_TRUNCATED : null,
+      },
+    )
+  }
+
+  // A response that ends before any text exists, typically because reasoning
+  // consumed the whole output budget. It is a model output failure, not a
+  // provider outage, so another bounded attempt can succeed.
+  if (NoOutputGeneratedError.isInstance(error)) {
+    return new AiOperationError(
+      'invalid-output',
+      'The AI model returned an invalid structured response.',
+      { retryable: true, cause: error, detail: AI_OUTPUT_TRUNCATED },
     )
   }
 

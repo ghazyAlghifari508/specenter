@@ -19,6 +19,13 @@ export interface AiExecutionLimits {
   maxAttempts: number
   /** Base delay for bounded backoff between retryable attempts. */
   backoffBaseMs: number
+  /** Limit of a single attempt; without it only the overall deadline applies. */
+  attemptTimeoutMs?: number
+  /**
+   * First delay after a provider, network or timeout failure, doubled each time.
+   * Without it those failures share `backoffBaseMs` with output repairs.
+   */
+  transportBackoffMs?: number
 }
 
 export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
