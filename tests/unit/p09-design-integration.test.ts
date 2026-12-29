@@ -16,6 +16,8 @@ import {
   DESIGN_GENERATION_SYSTEM_PROMPT,
   DESIGN_SCREEN_SYSTEM_PROMPT,
 } from '@/server/ai/design-generation'
+import { assistWorkspaceForAccount } from '@/server/ai/workspace-assistant'
+import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { getProject } from '@/server/project-lifecycle'
 import {
   acceptAcGeneration,
@@ -90,7 +92,19 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     const name = fixture.projectName
     featureId = fixture.featureId
 
+    let assistantPrompt = ''
     provider.mockImplementation(async (request) => {
+      if (request.system.includes('Workspace Assistant')) {
+        assistantPrompt = request.prompt
+        const screenId = /"screens":\[\{"id":"([^"]+)"/.exec(request.prompt)?.[1] ?? ''
+        return response({
+          assistantMessage: 'Renamed the heading after the main task.',
+          proposal: {
+            kind: 'design',
+            design: { screenId, html: designHtml('Plan your plots', '<p>North bed</p>') },
+          },
+        })
+      }
       if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
         return response({
           screens: [
@@ -310,6 +324,40 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     expect(accepted.project.designGenerationResult?.screens[0]?.html).toContain('sp-shell-sidebar')
     const artifact = accepted.project.designGenerationResult!
     const screenId = artifact.screens[0]!.id
+
+    // ── Assistant suggestions ────────────────────────────────────────────
+    // A suggestion about a screen reaches the model with that screen's content
+    // and its linked criteria, with or without a selection on the canvas.
+    const ask = async (instruction: string) => {
+      const outcome = await assistWorkspaceForAccount(
+        actor.accountId,
+        {
+          projectId,
+          target: 'design',
+          instruction,
+          conversationId: 'conversation_p09',
+          messageId: globalThis.crypto.randomUUID(),
+          baseRevision: artifact.versionId,
+        },
+        overrides,
+      )
+      if (!outcome.ok) throw new Error(outcome.reason)
+      return outcome.result
+    }
+    const suggestion = generateContextualShortcuts({
+      target: 'design',
+      project: accepted.project,
+    })[0]!
+    expect(suggestion.prompt).toContain('Garden dashboard')
+    const suggested = await ask(suggestion.prompt)
+    expect(assistantPrompt).toContain('Two plots are ready for planting.')
+    expect(assistantPrompt).toContain('The user records a planting with a positive quantity.')
+    expect(suggested.proposal).toMatchObject({
+      target: 'design',
+      proposal: { baseVersionId: artifact.versionId, screenId, status: 'ready' },
+    })
+    await ask('Which screens are missing?')
+    expect(assistantPrompt).not.toContain('Two plots are ready for planting.')
 
     // Duplicate acceptance preserves current state.
     const repeated = await acceptDesignGeneration(

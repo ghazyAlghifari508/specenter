@@ -129,6 +129,42 @@ function compactText(value: string, max: number): string {
   return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1).trim()}…`
 }
 
+type CriterionContextRow = ReturnType<typeof toAcWorkspaceState>['criteria'][number]
+
+function criterionContext(criterion: CriterionContextRow) {
+  return {
+    id: criterion.id,
+    displayId: criterion.displayId,
+    title: criterion.title,
+    criterionKind: criterion.criterionKind,
+    statement: criterion.statement,
+    givenText: criterion.givenText,
+    whenText: criterion.whenText,
+    thenText: criterion.thenText,
+    featureId: criterion.featureId,
+    moduleTitle: criterion.moduleTitle,
+    sourceRequirementIds: [...criterion.sourceRequirementIds],
+    scenarioType: criterion.scenarioType,
+    additionalConditions: criterion.additionalConditions,
+  }
+}
+
+/**
+ * The one screen a Design request is about: the selected screen, or else the
+ * screen the instruction names. Only its content is sent to the model.
+ */
+function focusedDesignScreen(
+  screens: ReturnType<typeof parseStoredDesignScreens>,
+  selectedScreenId: string | null,
+  instruction: string,
+) {
+  if (selectedScreenId) return screens.find((screen) => screen.id === selectedScreenId)
+  const text = instruction.toLocaleLowerCase()
+  return screens
+    .filter((screen) => text.includes(screen.name.trim().toLocaleLowerCase()))
+    .sort((left, right) => right.name.length - left.name.length)[0]
+}
+
 function assistantContext(
   context: AuthorizedAiProjectContext,
   input: {
@@ -210,21 +246,7 @@ function assistantContext(
         target: 'ac',
         artifactId: `ac_${context.row.id}`,
         revision: workspace.revision,
-        criteria: workspace.criteria.slice(0, 300).map((criterion) => ({
-          id: criterion.id,
-          displayId: criterion.displayId,
-          title: criterion.title,
-          criterionKind: criterion.criterionKind,
-          statement: criterion.statement,
-          givenText: criterion.givenText,
-          whenText: criterion.whenText,
-          thenText: criterion.thenText,
-          featureId: criterion.featureId,
-          moduleTitle: criterion.moduleTitle,
-          sourceRequirementIds: [...criterion.sourceRequirementIds],
-          scenarioType: criterion.scenarioType,
-          additionalConditions: criterion.additionalConditions,
-        })),
+        criteria: workspace.criteria.slice(0, 300).map(criterionContext),
         document: workspace.document ?? null,
       },
     }
@@ -237,6 +259,9 @@ function assistantContext(
       | undefined
     const selectedScreenId =
       selected?.target === 'design' ? (selected.context?.screenId ?? null) : null
+    const focused = focusedDesignScreen(screens, selectedScreenId, input.instruction)
+    const linkedCriterionIds = new Set(focused?.acceptanceCriterionIds)
+    const criteria = input.ac ? toAcWorkspaceState(input.ac, []).criteria : []
     return {
       ...common,
       artifact: {
@@ -251,8 +276,11 @@ function assistantContext(
           description: screen.description ?? '',
           featureIds: [...screen.featureIds],
           acceptanceCriterionIds: [...screen.acceptanceCriterionIds],
-          ...(screen.id === selectedScreenId ? { html: screen.html ?? '' } : {}),
+          ...(screen.id === focused?.id ? { html: screen.html ?? '' } : {}),
         })),
+        focusedScreenCriteria: criteria
+          .filter((criterion) => linkedCriterionIds.has(criterion.id))
+          .map(criterionContext),
       },
     }
   }
@@ -283,6 +311,14 @@ function assistantContext(
           implementationScope: [...task.implementationScope],
           verificationRequirements: [...task.verificationRequirements],
         })),
+        acceptanceCriteria: (input.ac ? toAcWorkspaceState(input.ac, []).criteria : [])
+          .slice(0, 300)
+          .map((criterion) => ({
+            id: criterion.id,
+            displayId: criterion.displayId,
+            title: criterion.title,
+            featureId: criterion.featureId,
+          })),
       },
     }
   }
