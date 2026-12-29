@@ -56,18 +56,23 @@ import {
   CORE_CATEGORY_DEFINITIONS,
   CATALOG_BY_ID,
   CATALOG_LEGACY_ALIASES,
+  MOBILE_COMPANION_NOTES,
   resolveTechnology,
   supportsCategory,
   type SearchCatalogOptions,
 } from './content/technology-catalog'
 import {
   getCoreCategoryIdsForArchitecture,
+  isMobileArchitectureMode,
   isSimpleInformationalProject,
   resolveArchitectureMode,
   resolvePlatformForArchitecture,
   switchArchitectureMode,
 } from './domain/architecture'
-import { resolveCategoryRequirementStatus } from './domain/stack-capabilities'
+import {
+  isFrontendImpliedByFramework,
+  resolveCategoryRequirementStatus,
+} from './domain/stack-capabilities'
 import type { ArchitectureMode } from '@/schemas/tech-stack'
 
 export interface TechStackPageProps {
@@ -144,7 +149,6 @@ function TechStackWorkspaceSession({
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
   const [isGenerationStateVisible, setIsGenerationStateVisible] = useState(false)
-  const [generationStatusLabel, setGenerationStatusLabel] = useState('Preparing your tech stack')
   const [architectureNotice, setArchitectureNotice] = useState<string | null>(null)
 
   const [activeSelectorCategoryId, setActiveSelectorCategoryId] = useState<string | null>(null)
@@ -284,7 +288,6 @@ function TechStackWorkspaceSession({
   }
 
   const executeRecommendationAsync = async () => {
-    setGenerationStatusLabel('Preparing your tech stack')
     startDelayedGenerationVisibility()
     recommendAbortRef.current?.abort()
     const controller = new AbortController()
@@ -308,7 +311,6 @@ function TechStackWorkspaceSession({
         return
       }
 
-      setGenerationStatusLabel('Validating recommendations')
       const initialDraft = createDraftFromBaseline({
         projectId: project.id,
         baseline,
@@ -462,7 +464,8 @@ function TechStackWorkspaceSession({
       : { ...current.customTechnologies }
 
     const resolvedTech = resolveTechnology(technologyId, nextCustomMap)
-    const nextSelections = current.selections.map((sel) => {
+    let nextCategories = current.categories
+    let nextSelections = current.selections.map((sel) => {
       if (sel.categoryId !== categoryId) {
         return sel
       }
@@ -481,15 +484,32 @@ function TechStackWorkspaceSession({
       }
     })
 
+    // Expose optional companion web UI slot when Capacitor is chosen on mobile.
+    if (categoryId === 'mobile-framework' && technologyId === 'capacitor') {
+      if (!nextCategories.some((cat) => cat.id === 'frontend')) {
+        const feDef = CORE_CATEGORY_DEFINITIONS.frontend!
+        nextCategories = [...nextCategories, { ...feDef, required: false }]
+        nextSelections = [
+          ...nextSelections,
+          {
+            categoryId: 'frontend',
+            technologyId: null,
+            recommendationStatus: 'manual',
+            rationale: 'Optional web UI framework packaged inside Capacitor.',
+          },
+        ]
+      }
+    }
+
     const nextRevision = computeStackRevision({
-      architectureMode: current.architectureMode,
-      categories: current.categories,
+      categories: nextCategories,
       selections: nextSelections,
       customTechnologies: nextCustomMap,
     })
 
     const nextDraft: ProjectTechStackDraft = {
       ...current,
+      categories: nextCategories,
       stackRevision: nextRevision,
       selections: nextSelections,
       customTechnologies: nextCustomMap,
@@ -511,7 +531,9 @@ function TechStackWorkspaceSession({
     const current = draftRef.current
     if (!current) return
     const category = current.categories.find((c) => c.id === categoryId)
-    if (!category || category.required) return
+    const allowImpliedClear =
+      categoryId === 'frontend' && Boolean(isFrontendImpliedByFramework(current))
+    if (!category || (category.required && !allowImpliedClear)) return
     handleApplySelection({ categoryId, technologyId: null })
   }
 
@@ -529,13 +551,25 @@ function TechStackWorkspaceSession({
         const tech = direct ?? (mapped ? CATALOG_BY_ID[mapped] : undefined)
         return tech ? supportsCategory(tech, categoryId) : false
       },
+      resolveTechImpliedRuntime: (technologyId) => {
+        const direct = CATALOG_BY_ID[technologyId]
+        const mapped = CATALOG_LEGACY_ALIASES[technologyId]
+        return (direct ?? (mapped ? CATALOG_BY_ID[mapped] : undefined))?.impliedRuntime
+      },
       evaluateCompatibility: evaluateStackCompatibility,
       isSimpleProject: isSimpleInformationalProject(confirmedDiscovery),
     })
 
+    const parts: string[] = []
+    if (result.migratedCategoryNames.length > 0) {
+      parts.push(`Migrated: ${result.migratedCategoryNames.join(', ')}.`)
+    }
     if (result.removedCategoryNames.length > 0) {
+      parts.push(`Removed incompatible selections: ${result.removedCategoryNames.join(', ')}.`)
+    }
+    if (parts.length > 0) {
       setArchitectureNotice(
-        `Switched architecture. Removed incompatible selections: ${result.removedCategoryNames.join(', ')}. Compatible selections were preserved.`,
+        `Switched architecture. ${parts.join(' ')} Compatible selections were preserved.`,
       )
     } else {
       setArchitectureNotice(null)
@@ -829,7 +863,11 @@ function TechStackWorkspaceSession({
       return
     }
 
-    const missingIds = findMissingRequiredCategoryIds(current.categories, current.selections)
+    const frontendImplied = Boolean(isFrontendImpliedByFramework(current))
+    const missingIds = findMissingRequiredCategoryIds(
+      current.categories,
+      current.selections,
+    ).filter((catId) => !(catId === 'frontend' && frontendImplied))
     if (missingIds.length > 0) {
       const firstCategory = current.categories.find((c) => c.id === missingIds[0])
       setValidationMessage(
@@ -1101,7 +1139,13 @@ function TechStackWorkspaceSession({
             .map((sel) => sel.technologyId!),
         )
         return {
-          platform: effectiveArchitectureMode === 'backend-only' ? 'backend' : effectivePlatform,
+          platform:
+            effectiveArchitectureMode === 'backend-only'
+              ? 'backend'
+              : activeSelectorCategoryId === 'frontend' &&
+                  isMobileArchitectureMode(effectiveArchitectureMode)
+                ? 'web'
+                : effectivePlatform,
           activeEcosystems: collectActiveEcosystems(draft, {
             includeUi:
               activeSelectorCategoryId === 'ui-library' ||
@@ -1139,6 +1183,10 @@ function TechStackWorkspaceSession({
         isModified={modifiedCategoryIds.has(category.id)}
         requirementStatus={requirementInfo.status}
         providerName={requirementInfo.providerName}
+        allowClearOverride={
+          category.id === 'frontend' && Boolean(isFrontendImpliedByFramework(draft))
+        }
+        companionNote={technology ? MOBILE_COMPANION_NOTES[technology.id] : undefined}
         conflictIssue={conflictMap.get(category.id)}
         isRetryingCategory={retryingCategoryId === category.id}
         disabled={isReference}
@@ -1181,7 +1229,7 @@ function TechStackWorkspaceSession({
       mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
     >
       {phase === 'preparing' && isGenerationStateVisible ? (
-        <GenerationState operation="tech-stack" label={generationStatusLabel} />
+        <GenerationState operation="tech-stack" />
       ) : null}
 
       {phase === 'recommend-failed' ? (

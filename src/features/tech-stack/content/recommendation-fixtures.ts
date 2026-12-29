@@ -1004,32 +1004,74 @@ export function createDraftFromBaseline(options: {
 }
 
 /**
- * Conservative reset policy: restores every category covered by the original AI baseline
- * while preserving independently added optional or custom categories and custom technologies cataloged in them.
+ * Conservative reset policy: restores the original baseline architecture mode
+ * and every category covered by the original AI baseline while preserving
+ * independently added optional or custom categories and custom technologies.
  */
 export function applyResetToRecommended(draft: ProjectTechStackDraft): ProjectTechStackDraft {
   if (!draft.baseline) {
     return draft
   }
 
+  const restoredArchitectureMode =
+    draft.baseline.architectureMode ??
+    resolveArchitectureMode({
+      architectureMode: draft.baseline.architectureMode,
+      baseline: draft.baseline,
+      categories: draft.baseline.categories,
+      selections: draft.baseline.items,
+    })
+
   const baselineMap = new Map(draft.baseline.items.map((item) => [item.categoryId, item]))
-  const nextSelections = draft.selections.map((sel) => {
-    const baseItem = baselineMap.get(sel.categoryId)
-    if (!baseItem) {
-      return sel
+  const nextCategories: StackCategoryDefinition[] = draft.baseline.categories.map((cat) => ({
+    ...cat,
+  }))
+  const seenCategoryIds = new Set(nextCategories.map((cat) => cat.id))
+
+  // Restore standard optional categories for the baseline architecture and preserve user-added categories.
+  for (const optionalId of getOptionalCategoryIdsForArchitecture(restoredArchitectureMode)) {
+    if (seenCategoryIds.has(optionalId)) continue
+    const def = CORE_CATEGORY_DEFINITIONS[optionalId]
+    if (!def) continue
+    seenCategoryIds.add(optionalId)
+    nextCategories.push({ ...def, required: false })
+  }
+  for (const prevCat of draft.categories) {
+    if (seenCategoryIds.has(prevCat.id)) continue
+    const prevSel = draft.selections.find((sel) => sel.categoryId === prevCat.id)
+    const holdsCustomTech =
+      prevCat.isCustom ||
+      Boolean(prevSel?.technologyId && draft.customTechnologies[prevSel.technologyId])
+    if (!prevCat.required || holdsCustomTech) {
+      seenCategoryIds.add(prevCat.id)
+      nextCategories.push({ ...prevCat })
     }
-    return { ...baseItem }
+  }
+
+  const prevSelectionMap = new Map(draft.selections.map((sel) => [sel.categoryId, sel]))
+  const nextSelections: StackSelectionItem[] = nextCategories.map((cat) => {
+    const baseItem = baselineMap.get(cat.id)
+    if (baseItem) return { ...baseItem }
+    const prevSel = prevSelectionMap.get(cat.id)
+    if (prevSel) return { ...prevSel }
+    return {
+      categoryId: cat.id,
+      technologyId: null,
+      recommendationStatus: 'manual',
+      rationale: cat.description,
+    }
   })
 
   const stackRevision = computeStackRevision({
-    architectureMode: draft.architectureMode,
-    categories: draft.categories,
+    categories: nextCategories,
     selections: nextSelections,
     customTechnologies: draft.customTechnologies,
   })
 
   return {
     ...draft,
+    architectureMode: restoredArchitectureMode,
+    categories: nextCategories,
     stackRevision,
     selections: nextSelections,
     compatibility: {

@@ -44,13 +44,19 @@ function roleFor(selection: ResolvedSelection, context: ResolvedPrdContext): str
       }
     }
     case 'backend-service':
-      return 'Provides the confirmed managed backend capability; the product-specific contract still has to be confirmed for each capability that uses it.'
+      return selection.baasCapabilities && selection.baasCapabilities.length > 0
+        ? `Provides the confirmed managed backend capabilities (${selection.baasCapabilities.join(', ')}); product-specific contracts remain scoped to the confirmed requirements.`
+        : 'Provides the confirmed managed backend capability; the product-specific contract still has to be confirmed for each capability that uses it.'
     case 'authentication':
       return 'Owns sign-in, session handling, and credential storage for the confirmed account boundary; the product must not duplicate credential storage.'
     case 'orm':
       return 'Maps the confirmed database records into typed application queries.'
     case 'styling':
       return 'Defines the styling approach for the confirmed surfaces, including responsive layout behavior.'
+    case 'ui-library':
+      return 'Supplies reusable UI components or accessible primitives for the confirmed client ecosystem.'
+    case 'cache':
+      return 'Provides auxiliary in-memory caching, session, or queue storage alongside the primary database.'
     case 'deployment':
       return 'Runs the confirmed application in its target environment.'
     case 'file-storage':
@@ -76,21 +82,25 @@ export function buildTechStackContent(context: ResolvedPrdContext, sectionNumber
     ].join('\n\n')
   }
 
-  const blocks = context.selections.map((selection, index) => {
-    const facts = [
-      `**Role in this project:** ${roleFor(selection, context)}`,
-      selection.rationale
-        ? `**Confirmed rationale:** ${selection.rationale.replace(/[.!?]+$/, '')}.`
-        : '',
-      selection.description
-        ? `**Capability:** ${selection.description.replace(/[.!?]+$/, '')}.`
-        : '',
-    ].filter(Boolean)
-    return [
-      `### ${sectionNumber}.${index + 1} ${selection.categoryName} — ${selection.technologyName}`,
-      ...facts,
-    ].join('\n\n')
-  })
+  const architectureLabel = context.capabilities.architectureMode.replace(/-/g, ' ')
+  const blocks = [
+    `**Application architecture:** ${architectureLabel}.`,
+    ...context.selections.map((selection, index) => {
+      const facts = [
+        `**Role in this project:** ${roleFor(selection, context)}`,
+        selection.rationale
+          ? `**Confirmed rationale:** ${selection.rationale.replace(/[.!?]+$/, '')}.`
+          : '',
+        selection.description
+          ? `**Capability:** ${selection.description.replace(/[.!?]+$/, '')}.`
+          : '',
+      ].filter(Boolean)
+      return [
+        `### ${sectionNumber}.${index + 1} ${selection.categoryName} — ${selection.technologyName}`,
+        ...facts,
+      ].join('\n\n')
+    }),
+  ]
 
   const pendingLines: string[] = []
   if (context.unconfirmedCategoryNames.length > 0) {

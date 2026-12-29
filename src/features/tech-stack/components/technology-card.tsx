@@ -16,6 +16,8 @@ export interface TechnologyCardProps {
   isModified: boolean
   requirementStatus?: CategoryRequirementStatus
   providerName?: string
+  allowClearOverride?: boolean
+  companionNote?: string
   conflictIssue?: CompatibilityIssue
   onChooseTechnology: () => void
   onClearSelection?: () => void
@@ -32,6 +34,8 @@ export function TechnologyCard({
   isModified,
   requirementStatus,
   providerName,
+  allowClearOverride = false,
+  companionNote,
   conflictIssue,
   onChooseTechnology,
   onClearSelection,
@@ -43,7 +47,7 @@ export function TechnologyCard({
   const isCustom = Boolean(technology?.isCustom)
   const isUnavailable = !technology && selection.recommendationStatus === 'unavailable'
   const isUnselected = !technology && !isUnavailable
-  const isOptional = !category.required
+  const isOptional = !category.required || allowClearOverride
   const canClear = Boolean(technology && isOptional && onClearSelection && !disabled)
 
   const statusBadge = isConflict
@@ -120,7 +124,10 @@ export function TechnologyCard({
                   ? technology.customContext ||
                     selection.customContext ||
                     'Custom technology selected for this category.'
-                  : baasCapabilitiesLabel || selection.rationale || technology.shortDescription}
+                  : baasCapabilitiesLabel ||
+                    companionNote ||
+                    selection.rationale ||
+                    technology.shortDescription}
             </p>
           </>
         ) : isUnavailable ? (
