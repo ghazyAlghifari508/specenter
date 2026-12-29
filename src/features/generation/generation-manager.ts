@@ -261,8 +261,14 @@ class GenerationArtifactExistsError extends Error {
   }
 }
 
+/** An operation without its streamed content. */
+export type GenerationOperationPhase = Omit<GenerationTargetOperation, 'progress' | 'updatedAt'>
+export type GenerationPhasesSnapshot = Partial<Record<GenerationTarget, GenerationOperationPhase>>
+
 interface ProjectGenerationState {
   operations: GenerationOperationsSnapshot
+  /** Keeps its identity while only streamed content changes. */
+  phases: GenerationPhasesSnapshot
   internals: Partial<Record<GenerationTarget, InternalOperation>>
   listeners: Set<() => void>
 }
@@ -283,7 +289,7 @@ function createId(prefix: string): string {
 function getState(projectId: string): ProjectGenerationState {
   let state = STATES.get(projectId)
   if (!state) {
-    state = { operations: {}, internals: {}, listeners: new Set() }
+    state = { operations: {}, phases: {}, internals: {}, listeners: new Set() }
     STATES.set(projectId, state)
   }
   return state
@@ -312,6 +318,23 @@ function buildOperationsSnapshot(state: ProjectGenerationState): GenerationOpera
   return Object.keys(next).length > 0 ? next : EMPTY_OPERATIONS
 }
 
+function buildPhasesSnapshot(operations: GenerationOperationsSnapshot): GenerationPhasesSnapshot {
+  const phases: GenerationPhasesSnapshot = {}
+  for (const target of ['prd', 'ac', 'design', 'tasks'] as const) {
+    const operation = operations[target]
+    if (!operation) continue
+    const { progress: _progress, updatedAt: _updatedAt, ...phase } = operation
+    phases[target] = phase
+  }
+  return phases
+}
+
+function refreshSnapshots(state: ProjectGenerationState): void {
+  state.operations = buildOperationsSnapshot(state)
+  const phases = buildPhasesSnapshot(state.operations)
+  if (JSON.stringify(phases) !== JSON.stringify(state.phases)) state.phases = phases
+}
+
 function updateOperation(
   projectId: string,
   target: GenerationTarget,
@@ -321,7 +344,7 @@ function updateOperation(
   const internal = state.internals[target]
   if (!internal) return null
   internal.snapshot = { ...internal.snapshot, ...patch, updatedAt: nowIso() }
-  state.operations = buildOperationsSnapshot(state)
+  refreshSnapshots(state)
   persistActiveOperations(projectId, state)
   emit(projectId)
   return internal
@@ -330,7 +353,7 @@ function updateOperation(
 function setNewOperation(projectId: string, internal: InternalOperation): InternalOperation {
   const state = getState(projectId)
   state.internals[internal.snapshot.target] = internal
-  state.operations = buildOperationsSnapshot(state)
+  refreshSnapshots(state)
   persistActiveOperations(projectId, state)
   emit(projectId)
   return internal
@@ -342,7 +365,7 @@ function clearOperation(projectId: string, target: GenerationTarget): void {
   if (!internal) return
   internal.controller?.abort()
   delete state.internals[target]
-  state.operations = buildOperationsSnapshot(state)
+  refreshSnapshots(state)
   persistActiveOperations(projectId, state)
   emit(projectId)
 }
@@ -427,7 +450,7 @@ function recoverInterruptedOperations(projectId: string): void {
       }
       state.internals[target] = { snapshot, conversationId: operationId }
     }
-    state.operations = buildOperationsSnapshot(state)
+    refreshSnapshots(state)
     emit(projectId)
   } catch {
     // Ignore malformed recovery state.
@@ -482,7 +505,7 @@ export function configureGenerationProject(
       internal?.controller?.abort()
     }
     state.internals = {}
-    state.operations = {}
+    refreshSnapshots(state)
     CONFIGS.set(projectId, resolved)
     recoverInterruptedOperations(projectId)
     emit(projectId)
@@ -506,7 +529,15 @@ export function getGenerationOperations(projectId: string): GenerationOperations
   return STATES.get(projectId)?.operations ?? EMPTY_OPERATIONS
 }
 
-export function isGenerationActive(operation: GenerationTargetOperation | undefined): boolean {
+const EMPTY_PHASES: GenerationPhasesSnapshot = {}
+
+export function getGenerationPhases(projectId: string): GenerationPhasesSnapshot {
+  return STATES.get(projectId)?.phases ?? EMPTY_PHASES
+}
+
+export function isGenerationActive(
+  operation: Pick<GenerationTargetOperation, 'status'> | undefined,
+): boolean {
   return Boolean(operation && isActiveStatus(operation.status))
 }
 
@@ -1645,7 +1676,7 @@ function adoptRecoveredOperation(
       internal.restart = restart
     }
     state.internals[target] = internal
-    state.operations = buildOperationsSnapshot(state)
+    refreshSnapshots(state)
     emit(project.id)
     // The page may have closed before the interruption reached the
     // conversation; settle its response instead of leaving it streaming.
@@ -1661,7 +1692,7 @@ function adoptRecoveredOperation(
     return
   }
   state.internals[target] = internal
-  state.operations = buildOperationsSnapshot(state)
+  refreshSnapshots(state)
   emit(project.id)
   void executeOperation(project.id, target, operation.id)
 }

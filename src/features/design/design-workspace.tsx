@@ -45,6 +45,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
+  GenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import { recoverGenerationOperations } from '@/features/generation/generation-manager'
@@ -490,9 +491,7 @@ function DesignWorkspacePageContent({
     )
   }
 
-  const designOperation = generation.operationFor('design')
-  const designPending =
-    !artifact || !hasScreens ? (designOperation ? designOperation : undefined) : undefined
+  const designPending = (!artifact || !hasScreens) && generation.hasOperation('design')
 
   return (
     <>
@@ -762,7 +761,9 @@ function DesignWorkspacePageContent({
                 onCanvasDeselect={previewReadOnly ? undefined : handleCanvasDeselect}
               />
             ) : project && designPending ? (
-              <DesignGenerationView project={project} operation={designPending} />
+              <GenerationOperation projectId={project.id} target="design">
+                {(operation) => <DesignGenerationView project={project} operation={operation} />}
+              </GenerationOperation>
             ) : (
               <div className="flex h-full items-center justify-center p-6">
                 <EmptyState

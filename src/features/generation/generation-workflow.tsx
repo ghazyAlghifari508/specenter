@@ -15,6 +15,7 @@ import {
   configureGenerationProject,
   dismissGeneration,
   getGenerationOperations,
+  getGenerationPhases,
   isGenerationActive,
   retryGeneration,
   startAcGeneration,
@@ -22,7 +23,8 @@ import {
   startSpecGeneration,
   startTaskGeneration,
   subscribeGenerationProject,
-  type GenerationOperationsSnapshot,
+  type GenerationOperationPhase,
+  type GenerationPhasesSnapshot,
   type GenerationProjectConfig,
   type GenerationTarget,
   type GenerationTargetOperation,
@@ -120,8 +122,8 @@ export function GenerationWorkflowBoundary({
 }
 
 export interface GenerationWorkflowValue {
-  operations: GenerationOperationsSnapshot
-  operationFor: (target: GenerationTarget) => GenerationTargetOperation | undefined
+  operations: GenerationPhasesSnapshot
+  operationFor: (target: GenerationTarget) => GenerationOperationPhase | undefined
   isActive: (target: GenerationTarget) => boolean
   hasOperation: (target: GenerationTarget) => boolean
   startSpecGeneration: (args: StartSpecGenerationArgs) => StartGenerationResult
@@ -134,11 +136,16 @@ export interface GenerationWorkflowValue {
   checkTaskGenerationPreconditions: typeof checkTaskGenerationPreconditions
 }
 
+/**
+ * Lifecycle of a project's generations. Streamed content is deliberately not
+ * part of it, so a workspace shell does not render again for every update;
+ * `GenerationOperation` provides the content to the view that shows it.
+ */
 export function useGenerationWorkflow(projectId: string): GenerationWorkflowValue {
   const operations = useSyncExternalStore(
     (listener) => subscribeGenerationProject(projectId, listener),
-    () => getGenerationOperations(projectId),
-    () => getGenerationOperations(projectId),
+    () => getGenerationPhases(projectId),
+    () => getGenerationPhases(projectId),
   )
   return {
     operations,
@@ -154,6 +161,24 @@ export function useGenerationWorkflow(projectId: string): GenerationWorkflowValu
     dismiss: (target) => dismissGeneration(projectId, target),
     checkTaskGenerationPreconditions,
   }
+}
+
+/** Renders the live operation of one target, including its streamed content. */
+export function GenerationOperation({
+  projectId,
+  target,
+  children,
+}: {
+  projectId: string
+  target: GenerationTarget
+  children: (operation: GenerationTargetOperation) => React.ReactNode
+}) {
+  const operation = useSyncExternalStore(
+    (listener) => subscribeGenerationProject(projectId, listener),
+    () => getGenerationOperations(projectId)[target],
+    () => getGenerationOperations(projectId)[target],
+  )
+  return operation ? <>{children(operation)}</> : null
 }
 
 /**
@@ -204,7 +229,7 @@ export function useGenerationRetryLabel(
 export function artifactIsOpenable(
   target: GenerationTarget,
   committed: boolean,
-  operations: GenerationOperationsSnapshot,
+  operations: GenerationPhasesSnapshot,
 ): boolean {
   return committed || Boolean(operations[target])
 }

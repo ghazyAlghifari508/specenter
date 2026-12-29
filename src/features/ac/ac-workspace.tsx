@@ -6,7 +6,7 @@ import {
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import { FileWarning } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
@@ -33,9 +33,23 @@ import { useProjectQuery, useSaveAcWorkspaceMutation } from '@/features/projects
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
+  GenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import { AcGenerationView } from '@/features/generation/components/generation-progress'
+import { AcCriterionBody } from './components/ac-criterion-body'
+import {
+  getAcCriterionAnchor,
+  getAcGroupAnchor,
+  groupCriteriaByFeature,
+} from './domain/criteria-groups'
+import {
+  findCurrentSection,
+  findSection,
+  scrollSectionIntoContainer,
+  sectionIdOf,
+} from '@/features/prd/domain/document-sections'
+import { readingPositionKey, restoreReadingPosition } from '@/features/prd/domain/reading-position'
 import { resolveWorkspacePrimaryAction } from '@/components/layout/main-workspace/workspace-actions'
 import {
   resolveArtifactAvailability,
@@ -300,81 +314,8 @@ function getPrdSectionText(document: PrdDocument | null, sectionId?: string): st
     : preview.summary
 }
 
-function getAcGroupAnchor(groupId: string): string {
-  return `ac-group-${groupId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
-}
-
-function getAcCriterionAnchor(criterionId: string): string {
-  return `ac-criterion-${criterionId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
-}
-
-interface AcDocumentGroup {
-  id: string
-  title: string
-  moduleTitle: string
-  description: string
-  criteria: AcceptanceCriterion[]
-}
-
-function groupCriteriaByFeature(
-  criteria: readonly AcceptanceCriterion[],
-  nodes: readonly FeatureHierarchyNode[],
-): AcDocumentGroup[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const modules = nodes
-    .filter((node) => node.kind === 'module')
-    .sort((left, right) => left.order - right.order)
-  const moduleOrder = new Map(modules.map((module, index) => [module.id, index]))
-  const features = nodes
-    .filter((node) => node.kind === 'feature')
-    .sort((left, right) => {
-      const leftOrder = left.parentId
-        ? (moduleOrder.get(left.parentId) ?? Number.MAX_SAFE_INTEGER)
-        : Number.MAX_SAFE_INTEGER
-      const rightOrder = right.parentId
-        ? (moduleOrder.get(right.parentId) ?? Number.MAX_SAFE_INTEGER)
-        : Number.MAX_SAFE_INTEGER
-      return leftOrder - rightOrder || left.order - right.order
-    })
-  const groups: AcDocumentGroup[] = []
-  const assigned = new Set<string>()
-
-  for (const feature of features) {
-    const linked = criteria
-      .filter((criterion) => criterion.featureId === feature.id)
-      .sort((left, right) => left.order - right.order)
-    if (linked.length === 0) continue
-    for (const criterion of linked) assigned.add(criterion.id)
-    const module = feature.parentId ? byId.get(feature.parentId) : undefined
-    groups.push({
-      id: feature.id,
-      title: feature.title,
-      moduleTitle: module?.kind === 'module' ? module.title : '',
-      description: feature.description.trim(),
-      criteria: linked,
-    })
-  }
-
-  const unlinked = criteria.filter((criterion) => !assigned.has(criterion.id))
-  const unlinkedGroups = new Map<string, AcceptanceCriterion[]>()
-  for (const criterion of unlinked) {
-    const key = criterion.moduleTitle.trim() || 'Unlinked criteria'
-    const current = unlinkedGroups.get(key) ?? []
-    current.push(criterion)
-    unlinkedGroups.set(key, current)
-  }
-  for (const [title, groupedCriteria] of unlinkedGroups) {
-    groups.push({
-      id: `legacy-${title}`,
-      title,
-      moduleTitle: '',
-      description: '',
-      criteria: groupedCriteria.sort((left, right) => left.order - right.order),
-    })
-  }
-
-  return groups
-}
+/** Every outline entry of the document is a section with an id. */
+const AC_SECTION_SELECTOR = 'article section[id]'
 
 function AcWorkspaceSession({
   project,
@@ -674,29 +615,24 @@ function AcWorkspaceSession({
 
   function selectDocumentSection(sectionId: string) {
     setActiveSectionId(sectionId)
-    const target = globalThis.document.getElementById(sectionId)
-    if (!target) return
-    const reduceMotion =
-      globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    const container = documentScrollRef.current
+    const section = container ? findSection(container, sectionId) : null
+    if (container && section) scrollSectionIntoContainer(container, section)
   }
 
   function updateActiveDocumentSection() {
     const container = documentScrollRef.current
-    if (!container) return
-    const targets = tocHeadings
-      .map((heading) => globalThis.document.getElementById(heading.sectionId))
-      .filter((target): target is HTMLElement => target instanceof HTMLElement)
-    if (targets.length === 0) return
-
-    const threshold = container.getBoundingClientRect().top + 48
-    let activeId = targets[0]?.id ?? null
-    for (const target of targets) {
-      if (target.getBoundingClientRect().top <= threshold) activeId = target.id
-      else break
-    }
-    setActiveSectionId(activeId)
+    const section = container ? findCurrentSection(container, AC_SECTION_SELECTOR) : null
+    if (section) setActiveSectionId(sectionIdOf(section))
   }
+
+  // Continue where the reader was in the generated draft.
+  const hasSavedCriteria = workspaceState.criteria.length > 0
+  useLayoutEffect(() => {
+    const container = documentScrollRef.current
+    if (!hasSavedCriteria || !container) return
+    restoreReadingPosition(readingPositionKey(project.id, 'ac'), container, AC_SECTION_SELECTOR)
+  }, [hasSavedCriteria, project.id])
 
   useEffect(() => {
     if (!targetCriterionId) return
@@ -1259,7 +1195,9 @@ function AcWorkspaceSession({
     >
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
         {showAcGeneration && acOperation ? (
-          <AcGenerationView project={project} operation={acOperation} />
+          <GenerationOperation projectId={project.id} target="ac">
+            {(operation) => <AcGenerationView project={project} operation={operation} />}
+          </GenerationOperation>
         ) : compareVersion ? (
           <ArtifactVersionDiff
             historicalLabel={compareVersion.title}
@@ -1576,44 +1514,7 @@ function AcWorkspaceSession({
                                           : 'Source requirement changed.'}
                                       </p>
                                     ) : null}
-                                    {criterion.criterionKind === 'rule' && criterion.statement ? (
-                                      <p className="mt-2">{criterion.statement}</p>
-                                    ) : (
-                                      <div className="mt-2">
-                                        <p>
-                                          <strong className="font-medium text-foreground">
-                                            Given
-                                          </strong>{' '}
-                                          {criterion.givenText}
-                                        </p>
-                                        <p>
-                                          <strong className="font-medium text-foreground">
-                                            When
-                                          </strong>{' '}
-                                          {criterion.whenText}
-                                        </p>
-                                        <p>
-                                          <strong className="font-medium text-foreground">
-                                            Then
-                                          </strong>{' '}
-                                          {criterion.thenText}
-                                        </p>
-                                        {criterion.additionalConditions.map((condition) => (
-                                          <p key={condition.id}>
-                                            <strong className="font-medium text-foreground">
-                                              And
-                                            </strong>{' '}
-                                            {condition.text}
-                                          </p>
-                                        ))}
-                                      </div>
-                                    )}
-                                    {criterion.details && criterion.details.length > 0 ? (
-                                      <AcDocumentBlocks
-                                        blocks={criterion.details}
-                                        className="mt-3"
-                                      />
-                                    ) : null}
+                                    <AcCriterionBody criterion={criterion} />
                                   </section>
                                 )
                               })}

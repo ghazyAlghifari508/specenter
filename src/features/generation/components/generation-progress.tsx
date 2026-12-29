@@ -1,60 +1,56 @@
 import { useNavigate } from '@tanstack/react-router'
-import { FileText, LoaderCircle } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
 import {
   NODE_DIMENSIONS_BY_KIND,
   measureCapabilityNodeDimensions,
+  type FeatureHierarchyNode,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
-import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
+import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdEditor } from '@/features/prd/editor/prd-editor'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
-import { computeContentRevision, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import {
+  computeContentRevision,
+  extractTocHeadings,
+  type ExtractedTocHeading,
+} from '@/features/prd/domain/document-identity'
+import { readingPositionKey } from '@/features/prd/domain/reading-position'
+import { useDocumentNavigation } from '@/features/prd/hooks/use-document-navigation'
 import { buildProvisionalSpecDocument } from '@/features/prd/domain/generation/provisional-document'
 import { CanvasInlineError } from '@/features/feature-canvas/components/canvas-inline-error'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
+import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import {
-  createAcWorkspaceFromGeneration,
-  groupCriteriaByModule,
-} from '@/features/ac/domain/criteria'
-import { AcDocumentBlocks } from '@/features/ac/components/ac-rich-content'
+  getAcCriterionAnchor,
+  getAcGroupAnchor,
+  groupCriteriaByFeature,
+} from '@/features/ac/domain/criteria-groups'
+import { AcCriterionBody } from '@/features/ac/components/ac-criterion-body'
+import type { PrdJsonNode } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskViewId } from '@/schemas/task'
-import { deriveDesignSkeletonFrames, type GenerationTargetOperation } from '../generation-manager'
+import {
+  deriveDesignSkeletonFrames,
+  generationSteps,
+  retryGeneration,
+  type GenerationTargetOperation,
+} from '../generation-manager'
 import { TaskPriorityIndicator } from '@/features/tasks/components/task-priority-indicator'
 import { DesignCanvas } from '@/features/design/components/design-canvas'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import { resolveGenerationFailureAction } from '../domain/generation-failure'
-import { useGenerationWorkflow } from '../generation-workflow'
-
-function statusCopy(operation: GenerationTargetOperation): string {
-  if (operation.status === 'saving') {
-    if (operation.target === 'prd') return 'Saving Spec...'
-    if (operation.target === 'ac') return 'Saving acceptance criteria...'
-    if (operation.target === 'design') return 'Saving design...'
-    return 'Saving build plan...'
-  }
-  if (operation.status === 'preparing') {
-    if (operation.target === 'prd') return 'Preparing Spec generation...'
-    if (operation.target === 'ac') return 'Preparing acceptance criteria generation...'
-    if (operation.target === 'design') return 'Preparing design generation...'
-    return 'Preparing build plan generation...'
-  }
-  if (operation.target === 'prd') return 'Writing specification'
-  if (operation.target === 'ac') return 'Generating acceptance criteria'
-  if (operation.target === 'design') return 'Generating design'
-  return 'Generating build plan'
-}
 
 function isActive(operation: GenerationTargetOperation): boolean {
   return (
@@ -64,38 +60,79 @@ function isActive(operation: GenerationTargetOperation): boolean {
   )
 }
 
-function GenerationStatusStrip({
+function isInterrupted(operation: GenerationTargetOperation): boolean {
+  return operation.status === 'failed' || operation.status === 'cancelled'
+}
+
+/**
+ * The visible progress lives in the assistant; this keeps the phase available to
+ * screen readers when that panel is closed.
+ */
+function GenerationAnnouncement({ operation }: { operation: GenerationTargetOperation }) {
+  const { status, target } = operation
+  const step =
+    status === 'preparing' || status === 'generating' || status === 'saving'
+      ? generationSteps(target, status).at(-1)
+      : undefined
+  return (
+    <p role="status" className="sr-only">
+      {step?.label ?? ''}
+    </p>
+  )
+}
+
+/** Resolves the recovery that matches the actual failure responsibility. */
+function useGenerationRecovery(operation: GenerationTargetOperation, openStage: () => void) {
+  const navigate = useNavigate()
+  const { projectId, target } = operation
+  const action = resolveGenerationFailureAction(operation.failureKind)
+  const run = () => {
+    if (action.kind === 'review-scope') {
+      void navigate({ to: '/projects/$projectId/features', params: { projectId } })
+    } else if (action.kind === 'open-stage') {
+      openStage()
+    } else {
+      void retryGeneration(projectId, target)
+    }
+  }
+  return { kind: action.kind, label: action.label, run: action.kind === 'upgrade' ? null : run }
+}
+
+/**
+ * Explains why a draft is incomplete without taking the draft away. It sits
+ * below the document so appearing does not move what is being read.
+ */
+function DraftInterruptionNotice({
   operation,
-  className,
+  title,
+  openStage,
 }: {
   operation: GenerationTargetOperation
-  className?: string
+  title: string
+  openStage: () => void
 }) {
-  const workflow = useGenerationWorkflow(operation.projectId)
+  const recovery = useGenerationRecovery(operation, openStage)
+  const cancelled = operation.status === 'cancelled'
   return (
     <div
-      role="status"
-      aria-live="polite"
-      data-testid="generation-in-place-status"
-      className={
-        className ??
-        'flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 text-[12px] text-foreground'
-      }
+      role={cancelled ? 'status' : 'alert'}
+      data-testid="generation-draft-notice"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-surface px-5 py-2.5"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <LoaderCircle
-          className="size-3.5 shrink-0 text-accent motion-safe:animate-spin"
-          aria-hidden="true"
-        />
-        <span className="truncate font-medium">{statusCopy(operation)}</span>
-      </div>
-      <button
-        type="button"
-        onClick={() => workflow.cancel(operation.target)}
-        className="shrink-0 text-[12px] font-medium text-foreground-secondary underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        Cancel
-      </button>
+      <p className="min-w-0 text-[13px] leading-[20px] text-foreground-secondary">
+        <span className="font-medium text-foreground">
+          {cancelled ? 'Generation stopped.' : title}
+        </span>{' '}
+        {cancelled || !operation.error ? '' : `${operation.error} `}
+        This draft is not saved.
+      </p>
+      {recovery.kind === 'upgrade' && operation.canUpgrade ? (
+        <UsageLimitAction label="View usage options" />
+      ) : recovery.run && recovery.label ? (
+        <Button variant="secondary" size="sm" className="h-7 px-2.5" onClick={recovery.run}>
+          {recovery.label}
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -111,46 +148,32 @@ function GenerationFailurePanel({
   description,
   backLabel,
   onBack,
+  className,
 }: {
   operation: GenerationTargetOperation
   title: string
   description: string
   backLabel: string
   onBack: () => void
+  className?: string
 }) {
-  const navigate = useNavigate()
-  const workflow = useGenerationWorkflow(operation.projectId)
-  const action = resolveGenerationFailureAction(operation.failureKind)
-  const isInsufficient = action.kind === 'upgrade'
-  const isSourceConflict = action.kind === 'review-scope'
-  const isPrecondition = action.kind === 'open-stage'
-
-  const reviewScope = () =>
-    void navigate({
-      to: '/projects/$projectId/features',
-      params: { projectId: operation.projectId },
-    })
-
-  const primaryLabel = action.label
-  const primaryAction =
-    action.kind === 'upgrade'
-      ? null
-      : action.kind === 'review-scope'
-        ? reviewScope
-        : action.kind === 'open-stage'
-          ? onBack
-          : () => void workflow.retry(operation.target)
-  const secondaryLabel = isSourceConflict ? null : backLabel
-  const message = isInsufficient
-    ? operation.canUpgrade
-      ? 'Not enough AI usage'
-      : 'Usage limit reached'
-    : title
+  const recovery = useGenerationRecovery(operation, onBack)
+  const cancelled = operation.status === 'cancelled'
+  const isInsufficient = recovery.kind === 'upgrade'
+  const isNavigation = recovery.kind === 'review-scope' || recovery.kind === 'open-stage'
+  const secondaryLabel = recovery.kind === 'review-scope' ? null : backLabel
+  const message = cancelled
+    ? 'Generation stopped'
+    : isInsufficient
+      ? operation.canUpgrade
+        ? 'Not enough AI usage'
+        : 'Usage limit reached'
+      : title
 
   return (
     <div
       data-testid="generation-in-place-error"
-      className="mx-auto w-full max-w-[760px] px-5 py-6 sm:px-8"
+      className={className ?? 'mx-auto w-full max-w-[760px] px-5 py-6 sm:px-8'}
     >
       <div role="alert">
         {isInsufficient && operation.canUpgrade ? (
@@ -164,14 +187,14 @@ function GenerationFailurePanel({
           <CanvasInlineError
             className="flex w-full items-center gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-2.5"
             message={message}
-            actionLabel={primaryLabel ?? 'Retry'}
-            onAction={primaryAction ?? undefined}
-            showActionIcon={!isSourceConflict && !isPrecondition}
+            actionLabel={recovery.label ?? 'Retry'}
+            onAction={recovery.run ?? undefined}
+            showActionIcon={!isNavigation}
           />
         )}
       </div>
       <p className="mt-2 px-0.5 text-[12px] leading-[18px] text-foreground-secondary">
-        {operation.error ?? description}
+        {cancelled ? description : (operation.error ?? description)}
       </p>
       {secondaryLabel ? (
         <button
@@ -186,29 +209,54 @@ function GenerationFailurePanel({
   )
 }
 
+/** Stands in for the body only; banner, outline and scrolling are already real. */
 function DocumentSkeleton({ label }: { label: string }) {
   return (
-    <div
-      data-testid="document-generation-skeleton"
-      className="mx-auto w-full max-w-[800px] px-5 py-10 sm:px-8"
-      aria-label={label}
-    >
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="mt-3 h-4 w-40" />
-      <div className="mt-10 space-y-3">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-11/12" />
-        <Skeleton className="h-4 w-4/5" />
-      </div>
-      <div className="mt-8 space-y-3">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-10/12" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
+    <div data-testid="document-generation-skeleton" role="img" aria-label={label}>
+      {['w-48', 'w-40'].map((width) => (
+        <div key={width} className="mb-8 space-y-3">
+          <Skeleton className={`h-6 ${width}`} />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
+      ))}
     </div>
   )
+}
+
+const OUTLINE_PENDING_MESSAGE = 'Sections appear here as they are written.'
+const EMPTY_SPEC_CONTENT: PrdJsonNode = { type: 'doc', content: [{ type: 'paragraph' }] }
+
+/** Document written so far, projected with the canonical editor contract. */
+function projectSpecDraft(
+  project: ProjectRecord,
+  operationId: string,
+  progress: NonNullable<GenerationTargetOperation['progress']>['prd'],
+) {
+  const built = progress?.provisional ? buildProvisionalSpecDocument(progress.provisional) : null
+  if (built) {
+    return {
+      content: built.content,
+      documentId: `provisional_${operationId}`,
+      documentRevision: computeContentRevision(built.content),
+      headings: built.headings,
+    }
+  }
+  if (!progress?.handoff) return null
+  const seeded = initializePrdWorkspaceFromProject({
+    ...project,
+    planningStage: 'workspace',
+    initialPrdHandoff: progress.handoff,
+  })
+  if (!seeded.ok) return null
+  const { content, id, documentRevision } = seeded.state.document
+  return {
+    content,
+    documentId: id,
+    documentRevision,
+    headings: extractTocHeadings(projectLegacySpecContent(content)),
+  }
 }
 
 export function SpecGenerationView({
@@ -224,96 +272,81 @@ export function SpecGenerationView({
     nonce: number
   } | null>(null)
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
-
-  const preview = useMemo(() => {
-    if (!isActive(operation)) return null
-    // Real streamed sections take precedence over the legacy handoff preview.
-    const provisional = operation.progress?.prd?.provisional
-    if (provisional) {
-      const built = buildProvisionalSpecDocument(provisional)
-      if (built) {
-        return {
-          content: built.content,
-          documentId: `provisional_${operation.operationId}`,
-          documentRevision: computeContentRevision(built.content),
-          headings: built.headings,
-          provisional: true,
-        }
-      }
-    }
-    const handoff = operation.progress?.prd?.handoff
-    if (!handoff) return null
-    const seeded = initializePrdWorkspaceFromProject({
-      ...project,
-      planningStage: 'workspace',
-      initialPrdHandoff: handoff,
-    })
-    if (!seeded.ok) return null
-    const content = seeded.state.document.content
-    const projected = projectLegacySpecContent(content)
-    return {
-      content,
-      documentId: seeded.state.document.id,
-      documentRevision: seeded.state.document.documentRevision,
-      headings: extractTocHeadings(projected),
-      provisional: true,
-    }
-  }, [isActive(operation), operation, project])
+  const progress = operation.progress?.prd
+  const { operationId } = operation
+  const draft = useMemo(
+    () => projectSpecDraft(project, operationId, progress),
+    [operationId, progress, project],
+  )
+  const interrupted = isInterrupted(operation)
+  const headings = draft?.headings ?? []
 
   const backToScope = () =>
     void navigate({ to: '/projects/$projectId/features', params: { projectId: project.id } })
+  const selectSection = (sectionId: string) =>
+    setScrollRequest((previous) => ({ sectionId, nonce: (previous?.nonce ?? 0) + 1 }))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {isActive(operation) ? <GenerationStatusStrip operation={operation} /> : null}
-      {operation.status === 'failed' || operation.status === 'cancelled' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <GenerationFailurePanel
-            operation={operation}
-            title="Couldn't generate the Spec"
-            description="Your scope is unchanged. Try again or return to Scope."
-            backLabel="Back to Scope"
-            onBack={backToScope}
-          />
-        </div>
-      ) : preview ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
-            Provisional preview · saved only after validation
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <PrdEditor
-              projectId={project.id}
-              projectName={project.name}
-              documentId={preview.documentId}
-              documentRevision={preview.documentRevision}
-              initialContent={preview.content}
-              scrollToSectionRequest={scrollRequest}
-              onActiveSectionChange={setActiveSectionId}
-              showSelectionToolbar={false}
-              tocContent={
-                <PrdTableOfContents
-                  headings={preview.headings}
-                  activeSectionId={activeSectionId}
-                  onSelectSection={(sectionId) =>
-                    setScrollRequest((previous) => ({
-                      sectionId,
-                      nonce: (previous?.nonce ?? 0) + 1,
-                    }))
-                  }
-                />
-              }
+      <GenerationAnnouncement operation={operation} />
+      <PrdEditor
+        projectId={project.id}
+        projectName={project.name}
+        documentId={draft?.documentId ?? `provisional_${operationId}`}
+        documentRevision={draft?.documentRevision ?? 'pending'}
+        initialContent={draft?.content ?? EMPTY_SPEC_CONTENT}
+        scrollToSectionRequest={scrollRequest}
+        onActiveSectionChange={setActiveSectionId}
+        showSelectionToolbar={false}
+        draft
+        streaming={isActive(operation)}
+        placeholder={
+          draft ? null : interrupted ? (
+            <GenerationFailurePanel
+              operation={operation}
+              title="Couldn't generate the Spec"
+              description="Your scope is unchanged. Try again or return to Scope."
+              backLabel="Back to Scope"
+              onBack={backToScope}
+              className="w-full"
             />
-          </div>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <DocumentSkeleton label="Generating the Spec document" />
-        </div>
-      )}
+          ) : (
+            <DocumentSkeleton label="Generating the Spec document" />
+          )
+        }
+        notice={
+          draft && interrupted ? (
+            <DraftInterruptionNotice
+              operation={operation}
+              title="Couldn't finish the Spec."
+              openStage={backToScope}
+            />
+          ) : null
+        }
+        outlinePicker={
+          headings.length > 0 ? (
+            <PrdOutlinePicker
+              headings={headings}
+              activeSectionId={activeSectionId}
+              onSelectSection={selectSection}
+            />
+          ) : null
+        }
+        tocContent={
+          <PrdTableOfContents
+            headings={headings}
+            activeSectionId={activeSectionId}
+            onSelectSection={selectSection}
+            emptyMessage={OUTLINE_PENDING_MESSAGE}
+          />
+        }
+      />
     </div>
   )
 }
+
+const AC_DRAFT_SECTION_SELECTOR = 'article section[id]'
+const NO_NODES: readonly FeatureHierarchyNode[] = []
 
 export function AcGenerationView({
   project,
@@ -323,156 +356,147 @@ export function AcGenerationView({
   operation: GenerationTargetOperation
 }) {
   const navigate = useNavigate()
-  const [activeSectionId, setActiveSectionId] = useState<string | null>('ac-scope')
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const partial = operation.progress?.ac?.result
+  const nodes = project.featureCanvasState?.nodes ?? NO_NODES
 
-  const workspace = useMemo(() => {
-    if (!partial || !isActive(operation)) return null
-    return createAcWorkspaceFromGeneration(
-      project.id,
-      partial,
-      undefined,
-      project.featureCanvasState?.nodes ?? [],
-    )
-  }, [isActive(operation), operation, partial, project])
-
+  // Grouped, numbered and anchored exactly like the saved document.
   const groups = useMemo(
     () =>
-      workspace
-        ? groupCriteriaByModule(workspace.criteria, project.featureCanvasState?.nodes ?? [])
+      partial
+        ? groupCriteriaByFeature(
+            createAcWorkspaceFromGeneration(project.id, partial, undefined, nodes).criteria,
+            nodes,
+          )
         : [],
-    [project.featureCanvasState?.nodes, workspace],
+    [nodes, partial, project.id],
   )
   const headings = useMemo(() => {
-    const result = [
-      {
-        sectionId: 'ac-scope',
-        level: 2,
-        text: 'Scope',
-        index: 0,
-      },
-    ]
-    groups.forEach((group, groupIndex) => {
+    const result: ExtractedTocHeading[] = []
+    for (const [groupIndex, group] of groups.entries()) {
       result.push({
-        sectionId: `gen-ac-group-${group.id}`,
+        sectionId: getAcGroupAnchor(group.id),
         level: 2,
         text: `${groupIndex + 1}. ${group.title}`,
         index: result.length,
       })
-      for (const criterion of group.criteria) {
+      for (const [criterionIndex, criterion] of group.criteria.entries()) {
         result.push({
-          sectionId: `gen-ac-${criterion.id}`,
+          sectionId: getAcCriterionAnchor(criterion.id),
           level: 3,
-          text: `${criterion.displayId || criterion.id} ${criterion.title}`,
+          text: `AC-${groupIndex + 1}.${criterionIndex + 1} ${criterion.title}`,
           index: result.length,
         })
       }
-    })
+    }
     return result
   }, [groups])
+
+  const hasDraft = headings.length > 0
+  const interrupted = isInterrupted(operation)
+  const { navigateToSection, jumpToLatest, canJumpToLatest } = useDocumentNavigation({
+    containerRef: scrollRef,
+    sectionSelector: AC_DRAFT_SECTION_SELECTOR,
+    live: isActive(operation),
+    contentKey: hasDraft ? String(headings.length) : null,
+    positionKey: readingPositionKey(project.id, 'ac'),
+    remembersPosition: true,
+    onActiveSectionChange: setActiveSectionId,
+  })
 
   const backToSpec = () =>
     void navigate({ to: '/projects/$projectId/prd', params: { projectId: project.id } })
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {isActive(operation) ? <GenerationStatusStrip operation={operation} /> : null}
-      {operation.status === 'failed' || operation.status === 'cancelled' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <GenerationFailurePanel
-            operation={operation}
-            title="Couldn't generate acceptance criteria"
-            description="Your Spec is saved. Try again or return to your document."
-            backLabel="Back to Spec"
-            onBack={backToSpec}
+      <GenerationAnnouncement operation={operation} />
+      <DocumentViewport
+        scrollRef={scrollRef}
+        scrollTestId="ac-generation-scroll-region"
+        onJumpToLatest={canJumpToLatest ? jumpToLatest : undefined}
+        banner={
+          <DocumentHeaderBanner
+            testId="ac-header-banner"
+            projectName={project.name}
+            subtitle="Acceptance Criteria"
+            artwork={<DocumentBannerArtwork className="h-full w-full" />}
+            className="mb-10"
           />
-        </div>
-      ) : workspace && groups.length > 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
-            Provisional preview · {workspace.criteria.length}{' '}
-            {workspace.criteria.length === 1 ? 'validated criterion' : 'validated criteria'} · saved
-            only after validation
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <DocumentViewport
-              scrollRef={scrollRef}
-              scrollTestId="ac-generation-scroll-region"
-              banner={
-                <DocumentHeaderBanner
-                  testId="ac-header-banner"
-                  projectName={project.name}
-                  subtitle="Acceptance Criteria"
-                  artwork={<DocumentBannerArtwork className="h-full w-full" />}
-                  className="mb-10"
-                />
-              }
-              tocContent={
-                <PrdTableOfContents
-                  headings={headings}
-                  activeSectionId={activeSectionId}
-                  onSelectSection={(sectionId) => {
-                    setActiveSectionId(sectionId)
-                    globalThis.document
-                      .getElementById(sectionId)
-                      ?.scrollIntoView({ block: 'start' })
-                  }}
-                />
-              }
-            >
-              <PrdDocumentFrame>
-                <article className="prd-document-body">
-                  <section id="ac-scope">
-                    <h2>Scope</h2>
-                    {workspace.document?.scope && workspace.document.scope.length > 0 ? (
-                      <AcDocumentBlocks blocks={workspace.document.scope} className="mt-2" />
-                    ) : (
-                      <Skeleton className="mt-2 h-4 w-3/4" />
-                    )}
-                  </section>
-                  {groups.map((group, groupIndex) => (
-                    <section key={group.id} id={`gen-ac-group-${group.id}`}>
-                      <h2>
-                        {groupIndex + 1}. {group.title}
-                      </h2>
-                      {group.criteria.map((criterion) => (
-                        <section key={criterion.id} id={`gen-ac-${criterion.id}`}>
-                          <h3>
-                            {criterion.displayId || criterion.id} {criterion.title}
-                          </h3>
-                          {criterion.criterionKind === 'rule' && criterion.statement ? (
-                            <p className="mt-2">{criterion.statement}</p>
-                          ) : (
-                            <div className="mt-2">
-                              <p>
-                                <strong className="font-medium text-foreground">Given</strong>{' '}
-                                {criterion.givenText}
-                              </p>
-                              <p>
-                                <strong className="font-medium text-foreground">When</strong>{' '}
-                                {criterion.whenText}
-                              </p>
-                              <p>
-                                <strong className="font-medium text-foreground">Then</strong>{' '}
-                                {criterion.thenText}
-                              </p>
-                            </div>
-                          )}
-                        </section>
-                      ))}
+        }
+        notice={
+          hasDraft && interrupted ? (
+            <DraftInterruptionNotice
+              operation={operation}
+              title="Couldn't finish the acceptance criteria."
+              openStage={backToSpec}
+            />
+          ) : null
+        }
+        outlinePicker={
+          hasDraft ? (
+            <PrdOutlinePicker
+              headings={headings}
+              activeSectionId={activeSectionId}
+              onSelectSection={navigateToSection}
+            />
+          ) : null
+        }
+        tocContent={
+          <PrdTableOfContents
+            headings={headings}
+            activeSectionId={activeSectionId}
+            onSelectSection={navigateToSection}
+            emptyMessage={OUTLINE_PENDING_MESSAGE}
+          />
+        }
+      >
+        <PrdDocumentFrame>
+          {hasDraft ? (
+            <article className="prd-document-body">
+              {groups.map((group, groupIndex) => (
+                <section key={group.id} id={getAcGroupAnchor(group.id)} className="scroll-mt-5">
+                  <h2>
+                    {groupIndex + 1}. {group.title}
+                  </h2>
+                  {group.moduleTitle ? (
+                    <p className="text-[14px] leading-[22px] text-foreground-muted">
+                      {group.moduleTitle}
+                    </p>
+                  ) : null}
+                  {group.description ? <p>{group.description}</p> : null}
+                  {group.criteria.map((criterion, criterionIndex) => (
+                    <section
+                      key={criterion.id}
+                      id={getAcCriterionAnchor(criterion.id)}
+                      className="scroll-mt-5"
+                    >
+                      <h3 className="flex items-baseline gap-2">
+                        <span className="font-mono text-[13px] text-foreground-muted">
+                          AC-{groupIndex + 1}.{criterionIndex + 1}
+                        </span>
+                        <span>{criterion.title}</span>
+                      </h3>
+                      <AcCriterionBody criterion={criterion} />
                     </section>
                   ))}
-                </article>
-              </PrdDocumentFrame>
-            </DocumentViewport>
-          </div>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <DocumentSkeleton label="Generating acceptance criteria" />
-        </div>
-      )}
+                </section>
+              ))}
+            </article>
+          ) : interrupted ? (
+            <GenerationFailurePanel
+              operation={operation}
+              title="Couldn't generate acceptance criteria"
+              description="Your Spec is saved. Try again or return to your document."
+              backLabel="Back to Spec"
+              onBack={backToSpec}
+              className="w-full"
+            />
+          ) : (
+            <DocumentSkeleton label="Generating acceptance criteria" />
+          )}
+        </PrdDocumentFrame>
+      </DocumentViewport>
     </div>
   )
 }
@@ -521,7 +545,7 @@ export function DesignGenerationView({
   const backToAc = () =>
     void navigate({ to: '/projects/$projectId/ac', params: { projectId: project.id } })
 
-  if (operation.status === 'failed' || operation.status === 'cancelled') {
+  if (isInterrupted(operation)) {
     return (
       <div className="relative h-full w-full overflow-hidden bg-canvas-bg">
         <AdaptiveGridBackground viewport={null} />
@@ -544,11 +568,7 @@ export function DesignGenerationView({
         data-testid="design-provisional-workspace"
         className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas-bg"
       >
-        <GenerationStatusStrip operation={operation} />
-        <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
-          Provisional preview · {provisional.screens.length} of {provisional.totalScreens} validated{' '}
-          {provisional.totalScreens === 1 ? 'screen' : 'screens'} · saved only after validation
-        </div>
+        <GenerationAnnouncement operation={operation} />
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <DesignCanvas artifact={provisionalArtifact} readOnly onPersistLayout={() => undefined} />
         </div>
@@ -634,14 +654,7 @@ export function DesignGenerationView({
         })}
       </div>
 
-      <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
-        <div className="pointer-events-auto">
-          <GenerationStatusStrip
-            operation={operation}
-            className="flex items-center gap-3 rounded-[9px] border border-border bg-surface/95 px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)] backdrop-blur-sm"
-          />
-        </div>
-      </div>
+      <GenerationAnnouncement operation={operation} />
       <div className="pointer-events-none absolute top-4 left-4 z-20">
         <div className="pointer-events-auto">
           <FloatingTools
@@ -1030,7 +1043,7 @@ export function BuildGenerationView({
       params: { projectId: project.id },
     })
 
-  if (operation.status === 'failed' || operation.status === 'cancelled') {
+  if (isInterrupted(operation)) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <GenerationFailurePanel
@@ -1046,7 +1059,7 @@ export function BuildGenerationView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <GenerationStatusStrip operation={operation} />
+      <GenerationAnnouncement operation={operation} />
       <div className="min-h-0 flex-1 overflow-hidden bg-surface">
         {view === 'canvas' ? (
           <BuildMapSkeleton project={project} />
@@ -1054,11 +1067,6 @@ export function BuildGenerationView({
           <BuildBoardSkeleton />
         ) : operation.progress?.tasks?.provisional ? (
           <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
-              Provisional preview · {operation.progress.tasks.provisional.tasks.length} validated{' '}
-              {operation.progress.tasks.provisional.tasks.length === 1 ? 'task' : 'tasks'} · saved
-              only after validation
-            </div>
             <BuildProvisionalPhases provisional={operation.progress.tasks.provisional} />
           </div>
         ) : (

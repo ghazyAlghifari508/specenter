@@ -40,12 +40,10 @@ import {
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
+  GenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
-import {
-  recoverGenerationOperations,
-  type GenerationTargetOperation,
-} from '@/features/generation/generation-manager'
+import { recoverGenerationOperations } from '@/features/generation/generation-manager'
 import { SpecGenerationView } from '@/features/generation/components/generation-progress'
 import type {
   PrdConversation,
@@ -1170,9 +1168,8 @@ function PrdWorkspacePageContent({
     return initializePrdWorkspaceFromProject(project)
   }, [project, isCanonicalWorkspace])
 
-  const specOperation = generation.operationFor('prd')
-  if (project && !project.prdWorkspaceState && specOperation) {
-    return <SpecPendingWorkspace project={project} operation={specOperation} />
+  if (project && !project.prdWorkspaceState && generation.hasOperation('prd')) {
+    return <SpecPendingWorkspace project={project} />
   }
 
   if (projectQuery.isLoading && !project) {
@@ -1245,21 +1242,16 @@ function PrdWorkspacePageContent({
   )
 }
 
-function SpecPendingWorkspace({
-  project,
-  operation,
-}: {
-  project: ProjectRecord
-  operation: GenerationTargetOperation
-}) {
+function SpecPendingWorkspace({ project }: { project: ProjectRecord }) {
   const navigate = useNavigate()
   const assistant = useProjectAssistant()
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const visiblePanel: WorkspacePanelId = assistant.assistantOpen ? 'ai' : activePanel
 
+  const { activateArtifact } = assistant
   useEffect(() => {
-    void assistant.activateArtifact('prd')
-  }, [assistant])
+    void activateArtifact('prd')
+  }, [activateArtifact])
 
   const navigateToArtifact = (target: ProjectAssistantArtifactTarget) => {
     void navigate({
@@ -1336,7 +1328,9 @@ function SpecPendingWorkspace({
       onPrimaryAction={() => undefined}
       onRetrySave={() => undefined}
     >
-      <SpecGenerationView project={project} operation={operation} />
+      <GenerationOperation projectId={project.id} target="prd">
+        {(operation) => <SpecGenerationView project={project} operation={operation} />}
+      </GenerationOperation>
     </WorkspaceLayout>
   )
 }

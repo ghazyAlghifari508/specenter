@@ -13,6 +13,7 @@ export interface PrdTableOfContentsProps {
   activeSectionId: string | null
   onSelectSection: (sectionId: string) => void
   className?: string
+  emptyMessage?: string
 }
 
 /**
@@ -24,6 +25,7 @@ export function PrdTableOfContents({
   activeSectionId,
   onSelectSection,
   className,
+  emptyMessage = 'Add headings to build your outline.',
 }: PrdTableOfContentsProps) {
   const sections = useMemo(() => extractTopLevelSectionHeadings(headings), [headings])
   const activeId = useMemo(
@@ -34,7 +36,7 @@ export function PrdTableOfContents({
   if (sections.length === 0) {
     return (
       <p className={cn('px-1 py-2 text-[13px] leading-[21px] text-foreground-muted', className)}>
-        Add headings to build your outline.
+        {emptyMessage}
       </p>
     )
   }
@@ -88,7 +90,7 @@ export function PrdOutlinePicker({
   activeSectionId,
   onSelectSection,
   className,
-}: PrdTableOfContentsProps) {
+}: Omit<PrdTableOfContentsProps, 'emptyMessage'>) {
   const [open, setOpen] = useState(false)
   const sections = useMemo(() => extractTopLevelSectionHeadings(headings), [headings])
   const activeId = useMemo(

@@ -1,12 +1,17 @@
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useDocumentNavigation } from '@/features/prd/hooks/use-document-navigation'
+import { readingPositionKey } from '@/features/prd/domain/reading-position'
 import type { PrdJsonNode, SelectedPrdContext } from '@/schemas/prd'
 import { PrdJsonNodeSchema } from '@/schemas/prd'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdHeaderBanner } from '@/features/prd/components/prd-header-banner'
 import { buildPrdEditorExtensions } from './editor-extensions'
+import { replaceChangedBlocks } from './replace-changed-blocks'
 import { SelectionToolbar } from './selection-toolbar'
+
+const SPEC_SECTION_SELECTOR = '.ProseMirror :is(h1, h2, h3, h4)[data-block-id]'
 
 export interface PrdEditorProps {
   projectId: string
@@ -25,6 +30,13 @@ export interface PrdEditorProps {
   showSelectionToolbar?: boolean
   tocContent?: ReactNode
   outlinePicker?: ReactNode
+  /** Generation in progress: content grows in place and may be followed. */
+  streaming?: boolean
+  /** An unsaved draft hands its reading position to the saved document. */
+  draft?: boolean
+  /** Rendered in the document area while there is no content yet. */
+  placeholder?: ReactNode
+  notice?: ReactNode
 }
 
 export function PrdEditor({
@@ -42,6 +54,10 @@ export function PrdEditor({
   showSelectionToolbar = true,
   tocContent,
   outlinePicker,
+  streaming = false,
+  draft = false,
+  placeholder,
+  notice,
 }: PrdEditorProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const appliedRevisionRef = useRef<string>(documentRevision)
@@ -100,53 +116,25 @@ export function PrdEditor({
       return
     }
 
+    // A growing draft only replaces what changed, so finished sections keep
+    // their DOM, the reader's selection and their place on screen.
+    if (draft && !projectSwitched && replaceChangedBlocks(editor, initialContent)) return
     editor.commands.setContent(initialContent, { emitUpdate: false })
-  }, [documentRevision, editor, initialContent, projectId])
+  }, [documentRevision, draft, editor, initialContent, projectId])
 
-  // Scroll to TOC heading inside scroll container (not window)
+  const { navigateToSection, jumpToLatest, canJumpToLatest } = useDocumentNavigation({
+    containerRef: scrollContainerRef,
+    sectionSelector: SPEC_SECTION_SELECTOR,
+    live: streaming,
+    contentKey: editor && !placeholder ? documentRevision : null,
+    positionKey: readingPositionKey(projectId, 'prd'),
+    remembersPosition: draft,
+    onActiveSectionChange,
+  })
+
   useEffect(() => {
-    if (!scrollToSectionRequest || !scrollContainerRef.current) return
-    const escaped = scrollToSectionRequest.sectionId.replace(/"/g, '\\"')
-    const target = scrollContainerRef.current.querySelector<HTMLElement>(
-      `[data-block-id="${escaped}"]`,
-    )
-    if (target) {
-      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
-    }
-  }, [scrollToSectionRequest])
-
-  // Active section scroll spy strictly inside editor scroll container (without touching cursor!)
-  useEffect(() => {
-    const container = scrollContainerRef.current
-    if (!container) return undefined
-
-    function handleScroll() {
-      if (!container) return
-      const headings = Array.from(
-        container.querySelectorAll<HTMLElement>(
-          '.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4',
-        ),
-      )
-      if (headings.length === 0) return
-
-      const topThreshold = container.getBoundingClientRect().top + 48
-      let currentActiveId: string | null = headings[0]?.getAttribute('data-block-id') ?? null
-
-      for (const h of headings) {
-        if (h.getBoundingClientRect().top <= topThreshold) {
-          currentActiveId = h.getAttribute('data-block-id') ?? currentActiveId
-        } else {
-          break
-        }
-      }
-      onActiveSectionChange(currentActiveId)
-    }
-
-    container.addEventListener('scroll', handleScroll, { passive: true })
-    requestAnimationFrame(handleScroll)
-    return () => container.removeEventListener('scroll', handleScroll)
-  }, [onActiveSectionChange])
+    if (scrollToSectionRequest) navigateToSection(scrollToSectionRequest.sectionId)
+  }, [navigateToSection, scrollToSectionRequest])
 
   return (
     <DocumentViewport
@@ -155,6 +143,8 @@ export function PrdEditor({
       banner={<PrdHeaderBanner projectName={projectName} className="mb-10" />}
       outlinePicker={outlinePicker}
       tocContent={tocContent}
+      notice={notice}
+      onJumpToLatest={canJumpToLatest ? jumpToLatest : undefined}
     >
       <PrdDocumentFrame className="relative">
         {showSelectionToolbar && onEditWithAi ? (
@@ -167,7 +157,8 @@ export function PrdEditor({
           />
         ) : null}
 
-        <EditorContent editor={editor} />
+        {placeholder}
+        <EditorContent editor={editor} hidden={Boolean(placeholder)} />
       </PrdDocumentFrame>
     </DocumentViewport>
   )

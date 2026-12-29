@@ -6,7 +6,10 @@ import {
   useProjectAssistant,
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
-import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
+import {
+  GenerationOperation,
+  useGenerationWorkflow,
+} from '@/features/generation/generation-workflow'
 import { BuildGenerationView } from '@/features/generation/components/generation-progress'
 import { AlertTriangle, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
@@ -456,8 +459,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     )
   }
 
-  const taskOperation = generation.operationFor('tasks')
-  if (project && !artifactAvailability.tasks && taskOperation) {
+  if (project && !artifactAvailability.tasks && generation.hasOperation('tasks')) {
     // Generation opens on the node/connector Map skeleton unless the user
     // explicitly requested another view.
     const skeletonView = normalizeTaskViewId(initialView ?? 'canvas')
@@ -526,7 +528,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         onPrimaryAction={() => undefined}
         onRetrySave={() => undefined}
       >
-        <BuildGenerationView project={project} operation={taskOperation} view={skeletonView} />
+        <GenerationOperation projectId={project.id} target="tasks">
+          {(operation) => (
+            <BuildGenerationView project={project} operation={operation} view={skeletonView} />
+          )}
+        </GenerationOperation>
       </WorkspaceLayout>
     )
   }

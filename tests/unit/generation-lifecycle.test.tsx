@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetAiOperationStatusInputSchema, type AiOperationPublicRecord } from '@/schemas/ai'
 import type { ProjectRecord } from '@/schemas/project'
@@ -36,6 +38,14 @@ import {
   retryGeneration,
   startSpecGeneration,
 } from '@/features/generation/generation-manager'
+
+import {
+  GenerationOperation,
+  useGenerationWorkflow,
+  useStoppableGenerationTarget,
+} from '@/features/generation/generation-workflow'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const OP_A = '0d6b12b4-6f0a-4b0e-9c43-9f9d0f1a2b3c'
 const OP_B = '1d6b12b4-6f0a-4b0e-9c43-9f9d0f1a2b3c'
@@ -231,6 +241,61 @@ describe('workspace generation lifecycle', () => {
     await vi.waitFor(() => expect(headings()).toEqual(['Overview']), { timeout: 3_000 })
     expect(startSpecGenerationFn).toHaveBeenCalledTimes(2)
     expect(messages().map((message) => message.role)).toEqual(['user', 'assistant'])
+  })
+
+  it('does not render a workspace shell for streamed content', async () => {
+    let shellRenders = 0
+    let shown: string[] | undefined
+    function Shell() {
+      const { operationFor } = useGenerationWorkflow(PROJECT_ID)
+      shellRenders += 1
+      return <p>{operationFor('prd')?.status}</p>
+    }
+    function Host() {
+      return (
+        <>
+          <Shell />
+          <GenerationOperation projectId={PROJECT_ID} target="prd">
+            {(current) => {
+              shown = current.progress?.prd?.provisional?.sections.map((item) => item.heading)
+              return null
+            }}
+          </GenerationOperation>
+        </>
+      )
+    }
+    await startRunning()
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    act(() => root.render(<Host />))
+    expect(container.textContent).toBe('generating')
+    const before = shellRenders
+
+    records.set(OP_A, record(OP_A, 'running', draft('Overview', 'Budgets', 'Reports')))
+    await vi.waitFor(() => expect(shown).toEqual(['Overview', 'Budgets', 'Reports']), {
+      timeout: 3_000,
+    })
+    expect(shellRenders).toBe(before)
+
+    act(() => cancelGeneration(PROJECT_ID, 'prd'))
+    expect(container.textContent).toBe('cancelled')
+    act(() => root.unmount())
+  })
+
+  it('offers Stop from every artifact only while a generation can be stopped', async () => {
+    let stoppable: string | null = null
+    function Composer() {
+      stoppable = useStoppableGenerationTarget(PROJECT_ID, 'ac')
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(<Composer />))
+    expect(stoppable).toBeNull()
+    await startRunning()
+    await vi.waitFor(() => expect(stoppable).toBe('prd'))
+    act(() => cancelGeneration(PROJECT_ID, 'prd'))
+    expect(stoppable).toBeNull()
+    act(() => root.unmount())
   })
 
   it('waits for the stopped operation to settle before a retry starts a new one', async () => {
