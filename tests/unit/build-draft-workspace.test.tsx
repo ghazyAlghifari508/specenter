@@ -20,6 +20,7 @@ import {
   getGenerationOperations,
   resetAllGenerationState,
 } from '@/features/generation/generation-manager'
+import { DesignWorkspacePage } from '@/features/design/design-workspace'
 import { GenerationWorkflowBoundary } from '@/features/generation/generation-workflow'
 import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
 import { ArtifactRouteGuard } from '@/features/projects/components/artifact-route-guard'
@@ -30,7 +31,7 @@ import {
   type BuildProvisionalDocument,
   type BuildUnitStatus,
 } from '@/features/tasks/domain/generation/provisional-plan'
-import { setTaskStatus } from '@/features/tasks/domain/task-commands'
+import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { TaskWorkspacePage } from '@/features/tasks/task-workspace-page'
 import { ThemeProvider } from '@/lib/theme'
@@ -139,6 +140,21 @@ function draft(list: BuildUnitStatus): BuildProvisionalDocument {
     phases: scope.phases,
     tasks: list === 'ready' ? allTasks : allTasks.slice(0, 2),
     updatedAt: list === 'ready' ? '2026-12-29T00:01:00.000Z' : NOW,
+  }
+}
+
+function generationResult(operationId: string) {
+  return {
+    operationId,
+    projectId: PROJECT_ID,
+    sourcePrdRevision: 'prdrev_1',
+    sourceAcRevision: 'acrev_1',
+    sourceFeatureRevision: 'hier_1',
+    sourceStackRevision: 'stack_1',
+    sourceDesignRevision: 'designver_1',
+    phases: scope.phases,
+    tasks: allTasks,
+    generatedAt: NOW,
   }
 }
 
@@ -351,18 +367,7 @@ describe('Build workspace while the plan is a draft', () => {
       serverProjectService.saveTaskGenerationResult({
         ownerId: request.ownerId,
         projectId: request.projectId,
-        result: {
-          operationId: request.operationId,
-          projectId: PROJECT_ID,
-          sourcePrdRevision: 'prdrev_1',
-          sourceAcRevision: 'acrev_1',
-          sourceFeatureRevision: 'hier_1',
-          sourceStackRevision: 'stack_1',
-          sourceDesignRevision: 'designver_1',
-          phases: scope.phases,
-          tasks: allTasks,
-          generatedAt: NOW,
-        },
+        result: generationResult(request.operationId),
       }),
     )
     useSessionStore.getState().signInForTests(
@@ -406,7 +411,7 @@ describe('Build workspace while the plan is a draft', () => {
   }
 
   /** Opens the Build address directly, as after a reload. */
-  async function openBuild(project = createProject(), cached = false) {
+  async function openBuild(project = createProject(), cached = false, address = 'tasks') {
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     if (cached) queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), project)
@@ -433,11 +438,15 @@ describe('Build workspace while the plan is a draft', () => {
     const designRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/projects/$projectId/design',
-      component: () => <div data-testid="design-page" />,
+      component: () => (
+        <div data-testid="design-page">
+          {address === 'design' ? <DesignWorkspacePage projectId={PROJECT_ID} /> : null}
+        </div>
+      ),
     })
     const router = createRouter({
       routeTree: rootRoute.addChildren([tasksRoute, designRoute]),
-      history: createMemoryHistory({ initialEntries: [`/projects/${PROJECT_ID}/tasks`] }),
+      history: createMemoryHistory({ initialEntries: [`/projects/${PROJECT_ID}/${address}`] }),
     })
     await act(async () => {
       root.render(
@@ -458,6 +467,17 @@ describe('Build workspace while the plan is a draft', () => {
     container.querySelector<HTMLButtonElement>(
       'button[aria-label="Retry generating tasks for List expenses"]',
     )
+  const buttonNamed = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').trim() === name,
+    )
+  const press = (name: string) =>
+    until(() => {
+      const button = buttonNamed(name)
+      expect(button, name).toBeDefined()
+      expect(button!.disabled, name).toBe(false)
+      act(() => button!.click())
+    })
   const store = () => useTaskWorkspaceStore.getState()
   const operation = () => getGenerationOperations(PROJECT_ID).tasks
   const saved = () => serverProjectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
@@ -549,6 +569,135 @@ describe('Build workspace while the plan is a draft', () => {
     expect(retryButton()).not.toBeNull()
     expect((await saved())?.taskWorkspaceState).toBeUndefined()
   }, 20_000)
+
+  it('goes from the button in Design to a saved plan on one canvas', async () => {
+    vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: null })
+    const project = createProject()
+    const [criterion] = project.acWorkspaceState!.criteria
+    project.acWorkspaceState!.criteria.push({
+      ...criterion!,
+      id: 'ac_2',
+      displayId: 'AC-2.1',
+      featureId: 'feat_list',
+      title: 'Lists expenses',
+      order: 1,
+    })
+    serverReports(RETRY_OP, 'running')
+    const router = await openBuild(project, false, 'design')
+    await press('Generate build plan')
+    await until(() => expect(router.state.location.pathname).toBe(`/projects/${PROJECT_ID}/tasks`))
+    // The confirmed features are on the map before any task exists.
+    await until(() => expect(group('feat_add')?.dataset.state).toBe('queued'))
+    expect(group('feat_list')?.dataset.state).toBe('queued')
+    expect(startBuildGenerationFn).toHaveBeenCalledTimes(1)
+    const canvas = container.querySelector('.react-flow')
+
+    serverReports(RETRY_OP, 'running', draft('generating'))
+    await until(() => expect(group('feat_add')?.textContent).toContain('Build the expense form'))
+    serverReports(RETRY_OP, 'succeeded')
+    await until(() => expect(operation()?.status).toBe('completed'))
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    expect(container.querySelector('.react-flow')).toBe(canvas)
+    expect((await saved())?.taskWorkspaceState?.tasks).toHaveLength(3)
+  }, 40_000)
+
+  it('keeps a change made while other features are still being generated', async () => {
+    vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: FAILED_OP })
+    serverReports(FAILED_OP, 'running', draft('generating'))
+    await openBuild()
+    await until(() => expect(group('feat_add')?.textContent).toContain('Build the expense form'))
+    const [form, save] = allTasks
+    expect(operation()?.status).toBe('generating')
+    act(() => {
+      store().runCommand('Complete task', (current) => setTaskStatus(current, form!.id, 'Done'))
+    })
+    act(() => store().selectTask(save!.id))
+
+    // A later snapshot of the same running operation brings the other feature.
+    serverReports(FAILED_OP, 'running', draft('ready'))
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    expect(operation()?.status).toBe('generating')
+    const status = () => store().workspace?.tasks.find((task) => task.id === form!.id)?.status
+    expect(status()).toBe('Done')
+    expect(store().workspace?.selectedTaskId).toBe(save!.id)
+
+    serverReports(FAILED_OP, 'succeeded')
+    await until(() => expect(operation()?.status).toBe('completed'))
+    await until(() => expect(store().draft).toBeNull())
+    expect(status()).toBe('Done')
+    expect(
+      (await saved())?.taskWorkspaceState?.tasks.find((task) => task.id === form!.id)?.status,
+    ).toBe('Done')
+  }, 40_000)
+
+  it('keeps the whole draft when saving fails and saves it without generating again', async () => {
+    vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: FAILED_OP })
+    vi.mocked(serverProjectService.acceptBuildGeneration).mockRejectedValueOnce(
+      new Error('The database is unavailable.'),
+    )
+    serverReports(FAILED_OP, 'running', draft('ready'))
+    await openBuild()
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    const canvas = container.querySelector('.react-flow')
+    serverReports(FAILED_OP, 'succeeded')
+    await until(() => expect(operation()?.failureKind).toBe('save-failed'))
+
+    expect(group('feat_add')?.textContent).toContain('Build the expense form')
+    expect(group('feat_list')?.textContent).toContain('Show the expense table')
+    expect(
+      container.querySelector('[data-testid="generation-draft-notice"]')?.textContent,
+    ).toContain('This draft is not saved.')
+    expect((await saved())?.taskWorkspaceState).toBeUndefined()
+
+    await press('Retry saving')
+    await until(() => expect(operation()?.status).toBe('completed'))
+    expect((await saved())?.taskWorkspaceState?.tasks).toHaveLength(3)
+    expect(container.querySelector('.react-flow')).toBe(canvas)
+    expect(startBuildGenerationFn).not.toHaveBeenCalled()
+    expect(serverProjectService.acceptBuildGeneration).toHaveBeenCalledTimes(2)
+  }, 40_000)
+
+  it('shows an earlier version of a saved plan without changing the current one', async () => {
+    vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: null })
+    const current = initializeTaskWorkspace(PROJECT_ID, generationResult(FAILED_OP))
+    const plan = {
+      ...current,
+      activeView: 'canvas' as const,
+      planRevision: 'plan-2',
+      versions: [
+        ...current.versions,
+        {
+          ...current.versions[0]!,
+          id: 'taskver_earlier',
+          label: 'Earlier plan',
+          planRevision: 'plan-0',
+          tasks: [{ ...allTasks[0]!, title: 'Sketch the expense form' }],
+        },
+      ],
+    }
+    await openBuild({ ...createProject(), taskWorkspaceState: plan })
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    const before = (await saved())?.taskWorkspaceState?.tasks
+
+    await press('Version History')
+    await until(() => {
+      const entry = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.startsWith('Earlier plan'),
+      )
+      expect(entry).toBeDefined()
+      act(() => entry!.click())
+    })
+    await until(() =>
+      expect(
+        container.querySelector('[aria-label="Historical task details"]')?.textContent,
+      ).toContain('Sketch the expense form'),
+    )
+    expect(container.textContent).not.toContain('Show the expense table')
+
+    await press('Close version history sidebar')
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    expect((await saved())?.taskWorkspaceState?.tasks).toEqual(before)
+  }, 40_000)
 
   it('still leaves an address whose plan was never started', async () => {
     vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: null })

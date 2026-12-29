@@ -302,8 +302,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   useEffect(() => {
     // Changes on an unsaved plan have no canonical record yet. They are kept
-    // with its generation and written once the plan is saved.
-    if (!draft || !isDraft || !workspace || saveStatus !== 'dirty') return
+    // with its generation and written once the plan is saved. The view the draft
+    // is shown in is one of them: a saved plan would otherwise open in Phases and
+    // take the canvas away from a user who only watched it.
+    if (!draft || !isDraft || !workspace) return
+    if (saveStatus !== 'dirty' && getBuildDraftChanges(projectId)?.activeView) return
     saveBuildDraftChanges(
       projectId,
       recordBuildDraftChanges(
