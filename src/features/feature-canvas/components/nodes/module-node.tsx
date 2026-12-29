@@ -11,6 +11,8 @@ export interface ModuleNodeData extends Record<string, unknown> {
   itemKind?: 'capability' | 'task-group'
   /** Task Canvas: branch also collapses derived technical groups. */
   isCollapsible?: boolean
+  /** True only while progressive generation is actively awaiting child nodes. */
+  isPendingChildren?: boolean
   isCollapsed: boolean
   isSelected: boolean
   onToggleCollapse: (nodeId: string) => void
@@ -25,7 +27,9 @@ export const ModuleCanvasNode = memo(function ModuleCanvasNode({
   const isTaskGroup = data.itemKind === 'task-group'
   const countLabel = isTaskGroup
     ? `${data.capabilityCount} ${data.capabilityCount === 1 ? 'task group' : 'task groups'}`
-    : `${data.capabilityCount} ${data.capabilityCount === 1 ? 'capability' : 'capabilities'}`
+    : data.isPendingChildren && data.capabilityCount === 0
+      ? 'Pending capabilities'
+      : `${data.capabilityCount} ${data.capabilityCount === 1 ? 'capability' : 'capabilities'}`
 
   return (
     <div

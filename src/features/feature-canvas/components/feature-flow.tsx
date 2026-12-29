@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useTheme } from '@/lib/theme'
 import {
   type FeatureHierarchyNode,
+  NODE_DIMENSIONS_BY_KIND,
   type NodePosition,
   type ViewportState,
 } from '../domain/hierarchy-schema'
@@ -54,9 +55,76 @@ export interface FeatureFlowProps {
   viewport?: ViewportState | null
   /** Presentation-only placeholder hierarchy; never canonical artifact data. */
   skeleton?: boolean
+  /** True while progressive Scope generation is actively running. */
+  isGenerating?: boolean
+  /** True to show a single restrained pending area placeholder beside the root. */
+  pendingArea?: boolean
+  /** Optional subtitle override for the project root (e.g. during progressive generation). */
+  rootSubtitle?: string
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
   onViewportChange: (viewport: ViewportState) => void
+}
+
+const PENDING_AREA_NODE_ID = '__pending_area__'
+
+function areBehaviorListsEqual(
+  prev: readonly { id: string; title: string; priority: string | null }[] | undefined,
+  next: readonly { id: string; title: string; priority: string | null }[],
+): boolean {
+  if (!prev || prev.length !== next.length) return false
+  for (let i = 0; i < prev.length; i += 1) {
+    if (
+      prev[i]?.id !== next[i]?.id ||
+      prev[i]?.title !== next[i]?.title ||
+      prev[i]?.priority !== next[i]?.priority
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function areFlowNodesEquivalent(prev: Node, next: Node): boolean {
+  if (
+    prev.id !== next.id ||
+    prev.type !== next.type ||
+    prev.position.x !== next.position.x ||
+    prev.position.y !== next.position.y ||
+    prev.selected !== next.selected ||
+    prev.draggable !== next.draggable ||
+    prev.selectable !== next.selectable ||
+    prev.focusable !== next.focusable
+  ) {
+    return false
+  }
+  const a = prev.data
+  const b = next.data
+  if (
+    a.title !== b.title ||
+    a.subtitle !== b.subtitle ||
+    a.moduleCount !== b.moduleCount ||
+    a.featureCount !== b.featureCount ||
+    a.capabilityCount !== b.capabilityCount ||
+    a.behaviorCount !== b.behaviorCount ||
+    a.priority !== b.priority ||
+    a.isCollapsed !== b.isCollapsed ||
+    a.isSelected !== b.isSelected ||
+    a.isPendingChildren !== b.isPendingChildren ||
+    a.selectedBehaviorId !== b.selectedBehaviorId ||
+    a.hasMoreBehaviors !== b.hasMoreBehaviors ||
+    a.kind !== b.kind ||
+    a.width !== b.width ||
+    a.height !== b.height
+  ) {
+    return false
+  }
+  if (next.type === 'feature') {
+    const prevBehaviors = Array.isArray(a.behaviors) ? a.behaviors : undefined
+    const nextBehaviors = Array.isArray(b.behaviors) ? b.behaviors : []
+    return areBehaviorListsEqual(prevBehaviors, nextBehaviors)
+  }
+  return true
 }
 
 function FeatureFlowCanvasInner({
@@ -67,6 +135,9 @@ function FeatureFlowCanvasInner({
   fitViewNonce,
   viewport,
   skeleton = false,
+  isGenerating = false,
+  pendingArea = false,
+  rootSubtitle,
   onSelectNodes,
   onToggleCollapse,
   onViewportChange,
@@ -79,7 +150,20 @@ function FeatureFlowCanvasInner({
   const [zoom, setZoom] = useState(1)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
   const pendingFitRef = useRef<'initial' | 'accepted' | null>('initial')
+  const userInteractedViewportRef = useRef(false)
+  const activeFitTimerRef = useRef<number | null>(null)
   const lastFitNonceRef = useRef(fitViewNonce)
+  const prevFlowNodesRef = useRef<Map<string, Node>>(new Map())
+  const prevFlowEdgesRef = useRef<Map<string, Edge>>(new Map())
+  const onSelectNodesRef = useRef(onSelectNodes)
+  onSelectNodesRef.current = onSelectNodes
+
+  const handleSelectBehavior = useCallback((behaviorId: string) => {
+    onSelectNodesRef.current([behaviorId], true)
+  }, [])
+  const handleViewAllBehaviors = useCallback((featureId: string) => {
+    setViewAllFeatureId(featureId)
+  }, [])
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
   const visibleProjection = useMemo(
@@ -117,6 +201,7 @@ function FeatureFlowCanvasInner({
     )
 
     const result: Node[] = []
+    let rootNodePosition: NodePosition | null = null
     for (const node of visibleNodes) {
       if (node.kind === 'subfeature') {
         continue
@@ -126,6 +211,7 @@ function FeatureFlowCanvasInner({
       const isSelected = selectedSet.has(node.id)
 
       if (node.kind === 'project') {
+        rootNodePosition = pos
         result.push({
           id: node.id,
           type: 'project',
@@ -136,6 +222,7 @@ function FeatureFlowCanvasInner({
             title: node.title,
             moduleCount: counts.moduleCount,
             featureCount: counts.featureCount,
+            ...(rootSubtitle !== undefined ? { subtitle: rootSubtitle } : {}),
             isSelected,
           },
         })
@@ -152,6 +239,7 @@ function FeatureFlowCanvasInner({
             nodeId: node.id,
             title: node.title,
             capabilityCount: branchCounts.featureCount,
+            isPendingChildren: isGenerating && branchCounts.featureCount === 0,
             isCollapsed: collapsedSet.has(node.id),
             isSelected,
             onToggleCollapse,
@@ -179,16 +267,46 @@ function FeatureFlowCanvasInner({
           behaviorCount: branchCounts.subfeatureCount,
           behaviors: behaviors.slice(0, MAX_CAPABILITY_BEHAVIOR_PREVIEW),
           hasMoreBehaviors: behaviors.length > MAX_CAPABILITY_BEHAVIOR_PREVIEW,
+          isPendingChildren: isGenerating && branchCounts.subfeatureCount === 0,
           isCollapsed,
           isSelected,
           selectedBehaviorId,
           onToggleCollapse,
-          onSelectBehavior: (behaviorId: string) => onSelectNodes([behaviorId], true),
-          onViewAllBehaviors: (featureId: string) => setViewAllFeatureId(featureId),
+          onSelectBehavior: handleSelectBehavior,
+          onViewAllBehaviors: handleViewAllBehaviors,
         },
       })
     }
-    return result
+
+    if (pendingArea && counts.moduleCount === 0 && rootNodePosition) {
+      result.push({
+        id: PENDING_AREA_NODE_ID,
+        type: 'skeleton',
+        position: {
+          x: rootNodePosition.x + NODE_DIMENSIONS_BY_KIND.project.width + 80,
+          y: rootNodePosition.y,
+        },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        data: {
+          kind: 'module',
+          width: NODE_DIMENSIONS_BY_KIND.module.width,
+          height: NODE_DIMENSIONS_BY_KIND.module.height,
+        },
+      })
+    }
+
+    const prevMap = prevFlowNodesRef.current
+    const nextMap = new Map<string, Node>()
+    const reconciled = result.map((candidate) => {
+      const previous = prevMap.get(candidate.id)
+      const chosen = previous && areFlowNodesEquivalent(previous, candidate) ? previous : candidate
+      nextMap.set(chosen.id, chosen)
+      return chosen
+    })
+    prevFlowNodesRef.current = nextMap
+    return reconciled
   }, [
     visibleProjection.visibleNodes,
     positions,
@@ -200,8 +318,12 @@ function FeatureFlowCanvasInner({
     collapsedIds,
     collapsedSet,
     skeletonSpec,
+    isGenerating,
+    pendingArea,
+    rootSubtitle,
     onToggleCollapse,
-    onSelectNodes,
+    handleSelectBehavior,
+    handleViewAllBehaviors,
   ])
 
   const flowEdges: Edge[] = useMemo(() => {
@@ -221,8 +343,10 @@ function FeatureFlowCanvasInner({
       }))
     }
     const kindById = new Map<string, string>()
+    let rootId: string | null = null
     for (const node of visibleProjection.visibleNodes) {
       kindById.set(node.id, node.kind)
+      if (node.kind === 'project') rootId = node.id
     }
     const result: Edge[] = []
     for (const edge of visibleProjection.edges) {
@@ -242,25 +366,67 @@ function FeatureFlowCanvasInner({
         },
       })
     }
-    return result
-  }, [visibleProjection.visibleNodes, visibleProjection.edges, skeletonSpec])
+    if (pendingArea && counts.moduleCount === 0 && rootId) {
+      result.push({
+        id: `e_${rootId}__${PENDING_AREA_NODE_ID}`,
+        source: rootId,
+        target: PENDING_AREA_NODE_ID,
+        type: 'default',
+        selectable: false,
+        focusable: false,
+        style: {
+          stroke: 'var(--canvas-edge)',
+          strokeWidth: 1.5,
+          opacity: 0.55,
+        },
+      })
+    }
+
+    const prevMap = prevFlowEdgesRef.current
+    const nextMap = new Map<string, Edge>()
+    const reconciled = result.map((candidate) => {
+      const previous = prevMap.get(candidate.id)
+      const chosen =
+        previous &&
+        previous.source === candidate.source &&
+        previous.target === candidate.target &&
+        previous.style?.opacity === candidate.style?.opacity
+          ? previous
+          : candidate
+      nextMap.set(chosen.id, chosen)
+      return chosen
+    })
+    prevFlowEdgesRef.current = nextMap
+    return reconciled
+  }, [
+    visibleProjection.visibleNodes,
+    visibleProjection.edges,
+    skeletonSpec,
+    pendingArea,
+    counts.moduleCount,
+  ])
+
+  const cancelPendingFit = useCallback(() => {
+    pendingFitRef.current = null
+    if (activeFitTimerRef.current !== null) {
+      clearTimeout(activeFitTimerRef.current)
+      activeFitTimerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (fitViewNonce === lastFitNonceRef.current) {
       return
     }
     lastFitNonceRef.current = fitViewNonce
-    if (fitViewNonce > 0) {
+    if (fitViewNonce > 0 && !userInteractedViewportRef.current) {
       pendingFitRef.current = 'accepted'
     }
   }, [fitViewNonce])
 
   // Wait until React Flow's store actually holds and has measured the current
-  // nodes before fitting. Fitting earlier uses placeholder dimensions and
-  // clips the real graph; store adoption is not a React dependency, so poll
-  // briefly instead of relying on a single initialization flag.
-  // Large graphs focus the first area branch instead of zooming out to
-  // unreadable bounds; Fit to view remains an explicit full-graph control.
+  // nodes before fitting once. User pan/zoom cancels any pending programmatic
+  // fit immediately so incoming progressive nodes never steal the viewport.
   const flowNodesRef = useRef(flowNodes)
   const visibleNodesRef = useRef(visibleProjection.visibleNodes)
   const flowNodeCount = flowNodes.length
@@ -275,19 +441,18 @@ function FeatureFlowCanvasInner({
 
   useEffect(() => {
     const mode = pendingFitRef.current
-    if (!mode || flowNodeCount === 0) {
+    if (!mode || flowNodeCount === 0 || userInteractedViewportRef.current) {
       return undefined
     }
     if (mode === 'accepted' && skeleton) {
       return undefined
     }
     let cancelled = false
-    let timer = 0
     let attempts = 0
     const currentNodes = flowNodesRef.current
     const flowIds = new Set(currentNodes.map((node) => node.id))
     const applyFit = () => {
-      if (cancelled) return
+      if (cancelled || userInteractedViewportRef.current) return
       pendingFitRef.current = null
       if (mode === 'initial' && viewport && !skeleton) {
         setZoom(viewport.zoom)
@@ -318,8 +483,11 @@ function FeatureFlowCanvasInner({
       }
       void reactFlow.fitView({ padding: FIT_PADDING, minZoom: 0.65, maxZoom: 1, duration: 150 })
     }
+    const schedule = (fn: () => void, ms: number) => {
+      activeFitTimerRef.current = window.setTimeout(fn, ms)
+    }
     const tryFit = () => {
-      if (cancelled) return
+      if (cancelled || userInteractedViewportRef.current) return
       const storeNodes = reactFlow.getNodes()
       const ready =
         storeNodes.length === currentNodes.length &&
@@ -327,21 +495,26 @@ function FeatureFlowCanvasInner({
       if (!ready) {
         attempts += 1
         if (attempts < 60) {
-          timer = window.setTimeout(tryFit, 50)
+          schedule(tryFit, 50)
         }
         return
       }
       // Node adoption can precede measurement by a frame. Fit after the
       // ResizeObserver pass, then repeat once to correct any early bounds.
-      timer = window.setTimeout(() => {
+      schedule(() => {
         applyFit()
-        timer = window.setTimeout(applyFit, 250)
+        if (!userInteractedViewportRef.current) {
+          schedule(applyFit, 250)
+        }
       }, 120)
     }
-    timer = window.setTimeout(tryFit, 0)
+    schedule(tryFit, 0)
     return () => {
       cancelled = true
-      clearTimeout(timer)
+      if (activeFitTimerRef.current !== null) {
+        clearTimeout(activeFitTimerRef.current)
+        activeFitTimerRef.current = null
+      }
     }
   }, [skeleton, viewport, reactFlow, fitViewNonce, flowNodeCount])
 
@@ -362,41 +535,51 @@ function FeatureFlowCanvasInner({
   )
 
   const handleZoomIn = useCallback(() => {
+    userInteractedViewportRef.current = true
+    cancelPendingFit()
     const nextZoom = Math.min(MAX_CANVAS_ZOOM, Number((zoom + 0.15).toFixed(2)))
     setZoom(nextZoom)
     void reactFlow.zoomTo(nextZoom, { duration: 150 })
-  }, [reactFlow, zoom])
+  }, [cancelPendingFit, reactFlow, zoom])
 
   const handleZoomOut = useCallback(() => {
+    userInteractedViewportRef.current = true
+    cancelPendingFit()
     const nextZoom = Math.max(MIN_CANVAS_ZOOM, Number((zoom - 0.15).toFixed(2)))
     setZoom(nextZoom)
     void reactFlow.zoomTo(nextZoom, { duration: 150 })
-  }, [reactFlow, zoom])
+  }, [cancelPendingFit, reactFlow, zoom])
 
   const handleSelectZoomPreset = useCallback(
     (preset: number) => {
+      userInteractedViewportRef.current = true
+      cancelPendingFit()
       const clamped = Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, preset))
       setZoom(clamped)
       void reactFlow.zoomTo(clamped, { duration: 150 })
     },
-    [reactFlow],
+    [cancelPendingFit, reactFlow],
   )
 
   const handleFitToView = useCallback(() => {
+    userInteractedViewportRef.current = true
+    cancelPendingFit()
     void reactFlow.fitView({ padding: FIT_PADDING, maxZoom: 1.2, duration: 220 })
-  }, [reactFlow])
+  }, [cancelPendingFit, reactFlow])
 
   const handleZoomToSelection = useCallback(() => {
     if (selectedNodeIds.length === 0) {
       return
     }
+    userInteractedViewportRef.current = true
+    cancelPendingFit()
     void reactFlow.fitView({
       nodes: selectedNodeIds.map((id) => ({ id })),
       padding: FIT_PADDING,
       maxZoom: 1.25,
       duration: 220,
     })
-  }, [reactFlow, selectedNodeIds])
+  }, [cancelPendingFit, reactFlow, selectedNodeIds])
   return (
     <div
       data-testid="feature-flow-container"
@@ -439,6 +622,12 @@ function FeatureFlowCanvasInner({
             if (nextIds.length > 0) {
               onSelectNodes(nextIds, true)
             }
+          }
+        }}
+        onMoveStart={(event) => {
+          if (event) {
+            userInteractedViewportRef.current = true
+            cancelPendingFit()
           }
         }}
         onMoveEnd={(_event, viewport) => {

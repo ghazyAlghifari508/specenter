@@ -25,6 +25,8 @@ export interface FeatureNodeData extends Record<string, unknown> {
   hasMoreBehaviors: boolean
   /** Label for non-capability derived grouping nodes in the Build Map. */
   roleLabel?: string
+  /** True only while progressive generation is actively awaiting behaviors. */
+  isPendingChildren?: boolean
   isCollapsed: boolean
   isSelected: boolean
   selectedBehaviorId?: string | null
@@ -54,9 +56,12 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
   const priorityLabel = getPriorityShortLabel(data.priority)
   const isCapability = (data.roleLabel ?? 'Capability') === 'Capability'
   const showBehaviors = !data.isCollapsed && data.behaviors.length > 0
+  const showPendingBehavior = Boolean(
+    data.isPendingChildren && !data.isCollapsed && data.behaviorCount === 0,
+  )
   const dimensions = measureCapabilityNodeDimensions(
-    showBehaviors ? data.behaviorCount : 0,
-    !showBehaviors,
+    showBehaviors ? data.behaviorCount : showPendingBehavior ? 1 : 0,
+    !(showBehaviors || showPendingBehavior),
   )
   const behaviorSummary =
     data.behaviorCount === 1 ? '1 behavior' : `${data.behaviorCount} behaviors`
@@ -169,6 +174,13 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
               <ChevronRight className="size-3" aria-hidden="true" />
             </button>
           ) : null}
+        </div>
+      ) : showPendingBehavior ? (
+        <div
+          data-testid={`pending-behaviors-${data.nodeId}`}
+          className="mt-[6px] flex h-[20px] shrink-0 items-center px-1 text-[11px] leading-[15px] text-foreground-muted"
+        >
+          Pending behaviors
         </div>
       ) : null}
 
