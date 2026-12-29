@@ -702,7 +702,7 @@ export function applyPrototypeBuildProgressMutation(
       { source: 'manual', ...(mutation.acknowledgeWarning ? { acknowledgeWarning: true } : {}) },
       nowIso,
     )
-    if (command.warning) throw new Error(command.warning.message)
+    if (command.warning && !command.changed) throw new Error(command.warning.message)
     if (command.error) throw new Error(command.error)
     if (!command.changed) return existing
     return {

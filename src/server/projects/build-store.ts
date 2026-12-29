@@ -691,7 +691,9 @@ export async function mutateBuildProgressRow(
         },
         nowIso,
       )
-      if (command.warning) return failed('conflict')
+      // An acknowledged warning accompanies an applied change; only an
+      // unacknowledged one refuses it.
+      if (command.warning && !command.changed) return failed('conflict')
       if (command.error) return failed('invalid')
       if (!command.changed) return { status: 'unchanged', row }
       next = command.state

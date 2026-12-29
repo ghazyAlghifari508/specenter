@@ -293,6 +293,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
                 projectId,
                 taskId: action.taskId,
                 status: action.status,
+                // The store confirms unfinished prerequisites before it applies a status.
+                acknowledgeWarning: true,
                 expectedProgressWriteRevision,
               },
             })
