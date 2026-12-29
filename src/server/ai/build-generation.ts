@@ -55,7 +55,13 @@ import {
   type BuildUnitFailure,
 } from '@/features/tasks/domain/generation/provisional-plan'
 import { AI_OPERATION_LIMITS } from './operation-definitions'
-import { criterionRequirement, specPlainText } from './prompt-material'
+import {
+  MAX_PROMPT_SPEC_CHARS,
+  criterionRequirement,
+  specSections,
+  takeForPrompt,
+  type PromptOmissions,
+} from './prompt-material'
 import { createServerLogger } from '@/server/logger'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 import {
@@ -102,6 +108,7 @@ export const BUILD_GENERATION_SYSTEM_PROMPT = [
   'Tasks listed in feature_data.existingTasks already belong to this feature. Do not repeat them; plan only what is still missing.',
   'project_data.plannedTasks are tasks of other features. Do not plan their work again. When a task really needs one of them first, put its id in "dependsOn".',
   'Follow feature_data.groundwork about project setup and shared foundations. There is no project-wide task category: groundwork belongs inside the task of the behavior that needs it.',
+  'project_data.spec holds the Spec sections about the whole project and feature_data.spec the sections about this feature or its area. feature_data.designScreens lists the confirmed screens of this feature and their purpose.',
   'Use only the confirmed technology stack and the confirmed platform (web or mobile). Do not name frameworks, services or languages outside it, and do not add a backend, database, authentication, payment, AI, admin or deployment work that the confirmed Scope and Spec do not require.',
   'Do not plan anything listed in project_data.scopeExclusions, and do not add functionality that the Scope, Spec, acceptance criteria and Design do not contain.',
   'Each task is one concrete, reviewable piece of implementation with an outcome that can be checked against the acceptance criteria. Avoid vague tasks such as "Build the feature", "Set up everything", "Make the UI responsive" or "Test the system". Do not create one task per trivial criterion.',
@@ -257,6 +264,7 @@ export function resolveBuildGenerationSource(input: {
       screens: screens.map((screen) => ({
         id: screen.id,
         name: screen.name,
+        ...(screen.description ? { description: screen.description } : {}),
         featureIds: screen.featureIds,
         acceptanceCriterionIds: screen.acceptanceCriterionIds,
       })),
@@ -320,11 +328,26 @@ const MAX_PROMPT_CRITERION_CHARS = 600
 const MAX_PROMPT_DESIGN_SCREENS = 40
 const MAX_PROMPT_PLANNED_TASKS = 120
 
+/** Spec sections selected by the current Scope nodes they describe. */
+function specText(
+  source: BuildGenerationSource,
+  select: (nodeIds: readonly string[]) => boolean,
+): string {
+  const kinds = new Map(source.canvas.nodes.map((node) => [node.id, node.kind]))
+  return specSections(source.spec)
+    .filter((section) =>
+      select(section.nodeIds.filter((id) => kinds.has(id) && kinds.get(id) !== 'project')),
+    )
+    .map((section) => section.text)
+    .join('\n')
+}
+
 /** Project material that is the same for every feature of one plan. */
 export function buildBuildPromptContext(
   context: AuthorizedAiProjectContext,
   source: BuildGenerationSource,
   instruction?: string,
+  omitted: PromptOmissions = {},
 ): BuildPromptContext {
   const discovery = context.confirmedDiscovery
   const platform = resolveContextProjectPlatform(context)
@@ -336,11 +359,11 @@ export function buildBuildPromptContext(
     },
     discovery: discovery
       ? {
-          summary: discovery.analysisSummary.slice(0, 1_500),
-          items: discovery.items.slice(0, 60).map((item) => ({
+          summary: takeForPrompt(omitted, 'discoveryChars', discovery.analysisSummary, 1_500),
+          items: takeForPrompt(omitted, 'discoveryItems', discovery.items, 60).map((item) => ({
             section: item.sectionTitle,
-            prompt: item.prompt.slice(0, 300),
-            value: item.displayValue.slice(0, 600),
+            prompt: takeForPrompt(omitted, 'discoveryChars', item.prompt, 300),
+            value: takeForPrompt(omitted, 'discoveryChars', item.displayValue, 600),
           })),
         }
       : { summary: '', items: [] },
@@ -349,20 +372,31 @@ export function buildBuildPromptContext(
       featureCanvasState: source.canvas,
       platform,
     }),
-    scope: source.canvas.nodes
-      .filter((node) => node.kind !== 'project')
-      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
-      .slice(0, MAX_PROMPT_CAPABILITIES)
-      .map(({ id, kind, parentId, title }) => ({ id, kind, parentId, title })),
+    scope: takeForPrompt(
+      omitted,
+      'scopeNodes',
+      source.canvas.nodes
+        .filter((node) => node.kind !== 'project')
+        .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id)),
+      MAX_PROMPT_CAPABILITIES,
+    ).map(({ id, kind, parentId, title }) => ({ id, kind, parentId, title })),
     scopeExclusions: source.canvas.scopeExclusions.map((exclusion) => ({
       id: exclusion.id,
       title: exclusion.title,
       reason: exclusion.reason,
     })),
-    spec: specPlainText(source.spec),
-    requirements: source.requirements
-      .slice(0, MAX_PROMPT_REQUIREMENTS)
-      .map((requirement) => ({ id: requirement.id, heading: requirement.text })),
+    spec: takeForPrompt(
+      omitted,
+      'specChars',
+      specText(source, (nodeIds) => nodeIds.length === 0),
+      MAX_PROMPT_SPEC_CHARS,
+    ),
+    requirements: takeForPrompt(
+      omitted,
+      'requirements',
+      source.requirements,
+      MAX_PROMPT_REQUIREMENTS,
+    ).map((requirement) => ({ id: requirement.id, heading: requirement.text })),
     ...(instruction ? { instruction } : {}),
   }
 }
@@ -374,10 +408,12 @@ export function buildFeaturePromptContext(input: {
   feature: BuildFeatureScope
   tasks: readonly ImplementationTask[]
   maxTasks: number
+  omitted?: PromptOmissions
 }) {
-  const { source, scope, feature, tasks } = input
+  const { source, scope, feature, tasks, omitted = {} } = input
   const nodeById = new Map(source.canvas.nodes.map((node) => [node.id, node]))
   const owned = new Set([feature.id, ...feature.subfeatures.map((subfeature) => subfeature.id)])
+  const areaId = nodeById.get(feature.id)?.parentId
   const groundworkOwner = scope.features[0]
   const summary = (task: ImplementationTask) => ({
     id: task.id,
@@ -403,24 +439,49 @@ export function buildFeaturePromptContext(input: {
       groundworkOwner?.id === feature.id
         ? 'This is the first feature of the plan. Include the project setup and shared foundations that it needs inside its own tasks.'
         : `Project setup and shared foundations are planned under "${groundworkOwner?.title ?? ''}". Do not plan them again.`,
-    criteria: source.criteria
-      .filter((criterion) => criterion.featureId !== null && owned.has(criterion.featureId))
-      .slice(0, MAX_PROMPT_CRITERIA)
-      .map((criterion) => ({
-        id: criterion.id,
-        title: criterion.title,
-        requirement: criterionRequirement(criterion).slice(0, MAX_PROMPT_CRITERION_CHARS),
-        requirementIds: criterion.sourceRequirementIds,
-      })),
-    designScreens: (source.design?.screens ?? [])
-      .filter((screen) => screen.featureIds.some((id) => owned.has(id)))
-      .slice(0, MAX_PROMPT_DESIGN_SCREENS)
-      .map((screen) => ({ id: screen.id, name: screen.name })),
+    spec: takeForPrompt(
+      omitted,
+      'specChars',
+      specText(source, (nodeIds) => nodeIds.some((id) => owned.has(id) || id === areaId)),
+      MAX_PROMPT_SPEC_CHARS,
+    ),
+    criteria: takeForPrompt(
+      omitted,
+      'criteria',
+      source.criteria.filter(
+        (criterion) => criterion.featureId !== null && owned.has(criterion.featureId),
+      ),
+      MAX_PROMPT_CRITERIA,
+    ).map((criterion) => ({
+      id: criterion.id,
+      title: criterion.title,
+      requirement: takeForPrompt(
+        omitted,
+        'criterionChars',
+        criterionRequirement(criterion),
+        MAX_PROMPT_CRITERION_CHARS,
+      ),
+      requirementIds: criterion.sourceRequirementIds,
+    })),
+    designScreens: takeForPrompt(
+      omitted,
+      'designScreens',
+      (source.design?.screens ?? []).filter((screen) =>
+        screen.featureIds.some((id) => owned.has(id)),
+      ),
+      MAX_PROMPT_DESIGN_SCREENS,
+    ).map(({ id, name, description }) => ({
+      id,
+      name,
+      ...(description ? { purpose: description } : {}),
+    })),
     existingTasks: existing.map(summary),
-    plannedTasks: tasks
-      .filter((task) => !task.featureIds.includes(feature.id))
-      .slice(0, MAX_PROMPT_PLANNED_TASKS)
-      .map(summary),
+    plannedTasks: takeForPrompt(
+      omitted,
+      'plannedTasks',
+      tasks.filter((task) => !task.featureIds.includes(feature.id)),
+      MAX_PROMPT_PLANNED_TASKS,
+    ).map(summary),
   }
 }
 
@@ -478,6 +539,13 @@ export function resolveBuildUnits(canvas: ProjectFeatureCanvasState): {
     )
   }
   return { scope, limits }
+}
+
+/** A prompt that had to be shortened must be visible to whoever reads the plan's log. */
+function logOmissions(fields: object, omitted: PromptOmissions): void {
+  if (Object.keys(omitted).length > 0) {
+    log.warn({ ...fields, omitted }, 'Build prompt material shortened')
+  }
 }
 
 export interface ExecuteBuildGenerationInput {
@@ -646,7 +714,13 @@ export async function executeBuildPlanGeneration(
       retryable: false,
     })
   }
-  const promptContext = buildBuildPromptContext(input.context, source, input.instruction)
+  const sharedOmissions: PromptOmissions = {}
+  const promptContext = buildBuildPromptContext(
+    input.context,
+    source,
+    input.instruction,
+    sharedOmissions,
+  )
   const validationSource: BuildPlanValidationSource = {
     projectId,
     featureNodes: source.canvas.nodes,
@@ -675,6 +749,7 @@ export async function executeBuildPlanGeneration(
     },
     'Build hierarchy registered',
   )
+  logOmissions({ ...operationLog, stage: 'hierarchy' }, sharedOmissions)
 
   const sharedDeadline = new AbortController()
   const deadlineTimer = setTimeout(() => {
@@ -704,14 +779,17 @@ export async function executeBuildPlanGeneration(
       ...extra,
     })
     try {
+      const omitted: PromptOmissions = {}
       const featureContext = buildFeaturePromptContext({
         source,
         scope,
         feature,
         tasks: board.tasks(),
         maxTasks,
+        omitted,
       })
       const { plannedTasks, ...featureData } = featureContext
+      logOmissions(unitLog, omitted)
       const projectData = { ...promptContext, plannedTasks }
       assertTransientPayloadWithinLimit([projectData, featureData])
       const execution = await executeStructured<unknown, FeatureTaskPlan>({

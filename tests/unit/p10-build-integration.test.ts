@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { closeDatabase, getDatabase } from '@/db'
-import { executionOperations } from '@/db/schema'
+import { executionOperations, projects } from '@/db/schema'
 import { BUILD_GENERATION_SYSTEM_PROMPT } from '@/server/ai/build-generation'
 import {
   recoverBuildGenerationOperation,
@@ -53,10 +54,53 @@ const EXTRA_FEATURES = [
   { id: 'feat_report', title: 'Season report' },
 ]
 
+const PromptDataSchema = z.object({
+  project: z.object({
+    project: z.object({ platform: z.string() }),
+    techStack: z.unknown(),
+    spec: z.string(),
+  }),
+  feature: z.object({
+    feature: z.object({ id: z.string() }),
+    spec: z.string(),
+    criteria: z.array(z.object({ title: z.string() })),
+    designScreens: z.array(
+      z.object({ id: z.string(), name: z.string(), purpose: z.string().optional() }),
+    ),
+  }),
+})
+
+/** The project and feature material one Build request contains. */
+function promptData(prompt: string) {
+  const block = (tag: string): unknown =>
+    JSON.parse(new RegExp(`<${tag}>\\s*([\\s\\S]*?)\\s*</${tag}>`).exec(prompt)?.[1] ?? 'null')
+  return PromptDataSchema.parse({
+    project: block('project_data'),
+    feature: block('feature_data'),
+  })
+}
+
 /** The feature one Build request plans tasks for. */
 function requestedFeature(prompt: string): string {
-  const data = /<feature_data>\s*([\s\S]*?)\s*<\/feature_data>/.exec(prompt)?.[1] ?? ''
-  return (JSON.parse(data) as { feature: { id: string } }).feature.id
+  return promptData(prompt).feature.feature.id
+}
+
+/** Replaces the confirmed Scope the way a new revision of it would be stored. */
+async function reviseScope(project: ProjectRecord): Promise<void> {
+  const canvas = project.featureCanvasState!
+  const nodes = canvas.nodes.map((node) =>
+    node.id === 'feat_harvest' ? { ...node, title: 'Track harvest yields' } : node,
+  )
+  await getDatabase()
+    .update(projects)
+    .set({
+      featureCanvasState: {
+        ...canvas,
+        nodes,
+        hierarchyRevision: `${canvas.hierarchyRevision}_next`,
+      },
+    })
+    .where(eq(projects.id, project.id))
 }
 
 function singleTask(featureId: string, parentId = `${featureId}_view`) {
@@ -543,9 +587,11 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     const fixture = await createP10BuildProject(actor, 'build-progress', EXTRA_FEATURES)
     const { projectId } = fixture
     const gate = deferred()
+    const prompts = new Map<string, string>()
     const overrides = {
       structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
         const featureId = requestedFeature(request.prompt)
+        prompts.set(featureId, request.prompt)
         if (featureId !== fixture.featureId) return response(singleTask(featureId))
         await gate.promise
         return response(p10FeatureTasks(fixture))
@@ -573,6 +619,25 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
       ['feat_plant', 'generating'],
       ['feat_harvest', 'ready'],
       ['feat_report', 'ready'],
+    ])
+    // Every feature is planned from the project's own material and its own part of it.
+    const planting = promptData(prompts.get('feat_plant') ?? '')
+    const harvest = promptData(prompts.get('feat_harvest') ?? '')
+    expect(harvest.project.project.platform).toBe('web')
+    expect(JSON.stringify(harvest.project.techStack)).toContain('React')
+    expect(harvest.project.spec).toContain('Garden Plot Manager helps gardeners')
+    expect(harvest.project.spec).not.toContain('Record a planting with a plot')
+    expect(planting.feature.spec).toContain('Record a planting with a plot and quantity.')
+    expect(harvest.feature.spec).not.toContain('Record a planting with a plot')
+    expect(harvest.feature.criteria.map((criterion) => criterion.title)).toEqual([
+      'Log harvests works',
+    ])
+    expect(planting.feature.designScreens).toEqual([
+      {
+        id: fixture.screenId,
+        name: 'Garden dashboard',
+        purpose: 'See plots, plantings and harvests at a glance.',
+      },
     ])
     // A draft never initializes the canonical Build plan.
     expect((await reload(projectId)).taskWorkspaceState ?? null).toBeNull()
@@ -744,6 +809,64 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     expect(OperationProgressSchema.parse(row?.progress).build?.tasks).toHaveLength(3)
     expect(requested).toHaveLength(3)
     expect((await reload(projectId)).taskWorkspaceState).toBeUndefined()
+  }, 300_000)
+
+  it('never attaches tasks of one Scope revision to another', async () => {
+    const running = await createP10BuildProject(actor, 'scope-race', EXTRA_FEATURES)
+    let revised = false
+    const overrides = {
+      structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
+        const featureId = requestedFeature(request.prompt)
+        if (featureId === 'feat_harvest' && !revised) {
+          revised = true
+          await reviseScope(running.project)
+        }
+        return response(
+          featureId === running.featureId ? p10FeatureTasks(running) : singleTask(featureId),
+        )
+      },
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const request = buildRequest(running.project)
+    await startBuildGenerationForAccount(actor.accountId, request, overrides, fakeEnqueue)
+    await runJob(request.operationId, overrides)
+    expect(revised).toBe(true)
+    const rejected = await acceptBuildGeneration(
+      { projectId: running.projectId, operationId: request.operationId },
+      actor.request,
+    )
+    expect(rejected).toMatchObject({ ok: false, reason: 'stale' })
+    expect((await reload(running.projectId)).taskWorkspaceState).toBeUndefined()
+
+    // A draft is not continued against a Scope that replaced its own.
+    const interrupted = await createP10BuildProject(actor, 'scope-draft', EXTRA_FEATURES)
+    const failing = {
+      ...overrides,
+      structuredGenerator: async (prompt: Parameters<StructuredGenerator>[0]) => {
+        const featureId = requestedFeature(prompt.prompt)
+        return response(featureId === 'feat_harvest' ? { tasks: [] } : singleTask(featureId))
+      },
+    }
+    const first = buildRequest(interrupted.project)
+    await startBuildGenerationForAccount(actor.accountId, first, failing, fakeEnqueue)
+    await runDurableAiOperationJob({ operationId: first.operationId }, { overrides: failing })
+    const recover = () =>
+      recoverBuildGenerationOperation({ projectId: interrupted.projectId }, actor.request)
+    expect(await recover()).toMatchObject({ partialOperationId: first.operationId })
+    await reviseScope(interrupted.project)
+    expect(await recover()).not.toHaveProperty('partialOperationId', first.operationId)
+    expect(
+      await startBuildGenerationForAccount(
+        actor.accountId,
+        {
+          ...first,
+          operationId: globalThis.crypto.randomUUID(),
+          retry: { operationId: first.operationId, featureIds: ['feat_harvest'] },
+        },
+        failing,
+        fakeEnqueue,
+      ),
+    ).toMatchObject({ ok: false })
   }, 300_000)
 
   it('never accepts a plan with a task outside the confirmed Scope', async () => {

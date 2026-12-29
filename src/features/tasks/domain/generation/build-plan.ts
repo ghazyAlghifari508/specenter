@@ -27,6 +27,7 @@ export interface BuildRequirementReference {
 export interface BuildDesignScreenReference {
   id: string
   name: string
+  description?: string
   featureIds: readonly string[]
   acceptanceCriterionIds: readonly string[]
 }
