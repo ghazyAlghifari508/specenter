@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createMemoryHistory,
@@ -9,6 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '@/components/ui/toast'
 import { DesignSurface } from '@/features/design/components/design-surface'
 import { firstHeadingTarget } from '@/features/design/domain/content-editing'
 import { DESIGN_EDIT_MESSAGE_TYPE } from '@/features/design/domain/editing-bridge'
@@ -28,7 +29,13 @@ import {
   saveDesignDraftLayout,
   startDesignGeneration,
 } from '@/features/generation/generation-manager'
+import { DesignWorkspacePage } from '@/features/design/design-workspace'
+import {
+  ProjectAssistantProvider,
+  useProjectAssistant,
+} from '@/features/project-assistant/project-assistant-provider'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
+import { ThemeProvider } from '@/lib/theme'
 import type { AiOperationPublicRecord } from '@/schemas/ai'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
@@ -46,6 +53,7 @@ import {
   createMockProjectService,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
+import { useSessionStore } from '@/stores/session'
 
 vi.mock('@/services/ai-functions', () => ({
   startSpecGenerationFn: vi.fn(),
@@ -211,9 +219,12 @@ const HEADING = {
   signature: heading?.signature ?? '',
 }
 const projectService = createMockProjectService()
+let queryClient = new QueryClient()
 
 function open(project: ProjectRecord): void {
-  const queryClient = new QueryClient()
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
   queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), project)
   configureGenerationProject(PROJECT_ID, {
     ownerId: OWNER_ID,
@@ -523,6 +534,118 @@ describe('Design that is still being generated', () => {
           screens: [{ id: 'screen_home', html: expect.stringContaining('Finished typing') }],
         }),
       )
+    })
+
+    describe('in the workspace', () => {
+      let selected: ReturnType<typeof useProjectAssistant>['selectedContext'] = null
+      const button = (name: string) =>
+        container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+      const settle = (ms = 100) => act(() => vi.advanceTimersByTimeAsync(ms))
+      async function click(name: string) {
+        expect(button(name), name).not.toBeNull()
+        act(() => button(name)?.click())
+        await settle()
+      }
+
+      function Probe() {
+        selected = useProjectAssistant().selectedContext
+        return null
+      }
+
+      async function openWorkspace(state: DesignProvisionalDocument) {
+        useSessionStore.getState().signInForTests(
+          {
+            id: OWNER_ID,
+            displayName: 'Draft Owner',
+            email: 'draft-owner@example.com',
+            provider: 'google',
+          },
+          { onboardingStatus: 'completed' },
+        )
+        await startWith(state)
+        const router = createRouter({
+          routeTree: createRootRoute({
+            component: () => (
+              <ToastProvider>
+                <ProjectAssistantProvider projectId={PROJECT_ID} projectService={projectService}>
+                  <Probe />
+                  <DesignWorkspacePage projectId={PROJECT_ID} projectService={projectService} />
+                </ProjectAssistantProvider>
+              </ToastProvider>
+            ),
+          }),
+          history: createMemoryHistory({ initialEntries: ['/'] }),
+        })
+        await act(async () => {
+          root.render(
+            <ThemeProvider>
+              <QueryClientProvider client={queryClient}>
+                <RouterProvider router={router} />
+              </QueryClientProvider>
+            </ThemeProvider>,
+          )
+          await vi.advanceTimersByTimeAsync(500)
+        })
+      }
+
+      it('gives the assistant the selected frame and follows it into the saved design', async () => {
+        await openWorkspace(draft('ready', 'generating', 'queued'))
+        await click('Select frame Home')
+        expect(button('Remove Home context')).not.toBeNull()
+
+        // Another frame that becomes ready or fails does not change the selection.
+        serverReports('running', draft('ready', 'ready', 'failed'))
+        await settle(3_000)
+        expect(iframe('Catalog')).not.toBeNull()
+        expect(selected).toMatchObject({ target: 'design', context: { screenId: 'screen_home' } })
+
+        saveDesignDraftContent(PROJECT_ID, [{ id: 'screen_home', html: html('Edited') }])
+        serverReports('succeeded', draft('ready', 'ready', 'ready'))
+        await settle(5_000)
+        expect(design()?.status).toBe('completed')
+        const artifact = (await act(() => saved())).designGenerationResult
+        expect(selected).toEqual({
+          target: 'design',
+          context: {
+            projectId: PROJECT_ID,
+            artifactId: 'design_accepted',
+            versionId: artifact?.versionId,
+            sourceRevision: artifact?.versionId,
+            screenId: 'screen_home',
+            screenName: 'Home',
+            scope: 'frame',
+          },
+        })
+        expect(button('Select frame Home')?.getAttribute('aria-pressed')).toBe('true')
+        expect(button('Remove Home context')).not.toBeNull()
+      })
+
+      it('offers no context for a frame without content', async () => {
+        await openWorkspace(draft('ready', 'generating', 'queued'))
+        await click('Select frame Home')
+        await click('Select frame Catalog')
+        expect(selected).toBeNull()
+      })
+
+      it('undoes an edit made during generation after the design was saved', async () => {
+        await openWorkspace(draft('ready', 'generating', 'queued'))
+        act(() => container.querySelector<HTMLElement>('[data-testid="design-edit-tool"]')?.click())
+        await settle()
+        await homeReports({ event: 'text-commit', target: HEADING, text: 'Edited early' })
+        serverReports('succeeded', draft('ready', 'ready', 'ready'))
+        await settle(5_000)
+        expect(design()?.status).toBe('completed')
+        expect(storedHtml(await act(() => saved()), 'screen_home')).toContain('Edited early')
+
+        await click('Undo')
+        await settle(2_000)
+        const undone = storedHtml(await act(() => saved()), 'screen_home')
+        expect(undone).toContain('<h1>Home</h1>')
+        expect(undone).not.toContain('Edited early')
+        await click('Redo')
+        await settle(2_000)
+        expect(storedHtml(await act(() => saved()), 'screen_home')).toContain('Edited early')
+      })
     })
   })
 })

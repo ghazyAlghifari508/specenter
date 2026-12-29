@@ -31,6 +31,7 @@ import type {
 } from './components/design-canvas'
 import { DesignSurface } from './components/design-surface'
 import { resolveDesignArtifactScreens } from './domain/artifact-content'
+import { designDraftId } from './domain/generation/draft-artifact'
 import type { DesignEditElementInfo } from './domain/editing-bridge'
 import type { DesignElementTarget } from './domain/content-editing'
 import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
@@ -307,15 +308,31 @@ function DesignWorkspacePageContent({
     }
   }
 
+  /**
+   * The version a selected frame belongs to. A frame of the draft is bound to
+   * the draft; the assistant moves it to the accepted design.
+   */
+  function contextSource(): { id: string; versionId: string } | null {
+    if (!designPending) return artifact
+    const id = designDraftId(projectId)
+    return { id, versionId: id }
+  }
+
   function attachFrameContext(screen: DesignScreen) {
-    if (!project || !artifact) return
+    const source = contextSource()
+    if (!project || !source) return
+    if (designPending && !screen.html) {
+      // Nothing to talk about yet; only the previous selection ends.
+      handleFrameSelectionChange(screen)
+      return
+    }
     const context: SelectedProjectAssistantContext = {
       target: 'design',
       context: {
         projectId: project.id,
-        artifactId: artifact.id,
-        versionId: artifact.versionId,
-        sourceRevision: artifact.versionId,
+        artifactId: source.id,
+        versionId: source.versionId,
+        sourceRevision: source.versionId,
         screenId: screen.id,
         screenName: screen.name,
         scope: 'frame',
@@ -326,14 +343,15 @@ function DesignWorkspacePageContent({
   }
 
   function attachElementContext(screen: DesignScreen, element: DesignEditElementInfo) {
-    if (!project || !artifact) return
+    const source = contextSource()
+    if (!project || !source) return
     const context: SelectedProjectAssistantContext = {
       target: 'design',
       context: {
         projectId: project.id,
-        artifactId: artifact.id,
-        versionId: artifact.versionId,
-        sourceRevision: artifact.versionId,
+        artifactId: source.id,
+        versionId: source.versionId,
+        sourceRevision: source.versionId,
         screenId: screen.id,
         screenName: screen.name,
         scope: 'element',

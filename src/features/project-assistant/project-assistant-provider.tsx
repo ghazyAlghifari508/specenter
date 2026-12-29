@@ -53,6 +53,7 @@ import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { resolveDesignArtifactScreens } from '@/features/design/domain/artifact-content'
+import { designDraftId } from '@/features/design/domain/generation/draft-artifact'
 import { describeDesignElementTarget } from '@/features/design/domain/content-editing'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
@@ -418,17 +419,26 @@ export function ProjectAssistantProvider({
 
   const clearSelectedContext = useCallback(() => setSelectedContext(null), [setSelectedContext])
 
+  const reconcileContext = useCallback(
+    (contextTarget: ProjectAssistantArtifactTarget, latest: ProjectRecord | null | undefined) => {
+      const current = contextsByTargetRef.current[contextTarget]
+      if (!current) return
+      const next = reconcileSelectedContext(latest, current)
+      if (next === current) return
+      contextsByTargetRef.current[contextTarget] = next
+      if (targetRef.current !== contextTarget) return
+      selectedContextRef.current = next
+      setSelectedContextState(next)
+    },
+    [],
+  )
+
   // Drop a stored selection as soon as the underlying artifact changes or is
   // removed, so a stale frame/element can never be sent with a request.
   useEffect(() => {
     if (!project || project.id !== projectId) return
-    const current = selectedContextRef.current
-    if (current && !isSelectedContextStillValid(project, current)) {
-      contextsByTargetRef.current[current.target] = null
-      selectedContextRef.current = null
-      setSelectedContextState(null)
-    }
-  }, [project, projectId])
+    reconcileContext(targetRef.current, project)
+  }, [project, projectId, reconcileContext])
 
   const seenGenerationOpsRef = useRef(new Set<string>())
   useEffect(() => {
@@ -450,10 +460,15 @@ export function ProjectAssistantProvider({
           seenGenerationOpsRef.current.delete(operation.operationId)
         }
       }
+      // A frame selected in the Design draft follows it into the saved design.
+      reconcileContext(
+        'design',
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)),
+      )
     }
     handleGenerationState()
     return subscribeGenerationProject(projectId, handleGenerationState)
-  }, [projectId, setTarget])
+  }, [ownerId, projectId, queryClient, reconcileContext, setTarget])
 
   const activateArtifact = useCallback(
     async (nextArtifact: ProjectAssistantArtifactTarget) => {
@@ -465,15 +480,10 @@ export function ProjectAssistantProvider({
         setActiveArtifact(nextArtifact)
       }
       setTarget(nextArtifact)
-      const candidateContext = contextsByTargetRef.current[nextArtifact]
-      if (candidateContext && !isSelectedContextStillValid(project, candidateContext)) {
-        contextsByTargetRef.current[nextArtifact] = null
-        selectedContextRef.current = null
-        setSelectedContextState(null)
-      }
+      reconcileContext(nextArtifact, project)
       await ensureInitialized(nextArtifact)
     },
-    [ensureInitialized, project, setTarget],
+    [ensureInitialized, project, reconcileContext, setTarget],
   )
 
   const createConversation = useCallback(async () => {
@@ -976,6 +986,40 @@ export function useProjectAssistant(): ProjectAssistantContextValue {
 
 function createId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+/**
+ * The selection as it applies to the current project, or null when what was
+ * selected is gone. A frame or element of a Design draft stays bound to the
+ * draft until that design and the edits made on it are saved.
+ */
+function reconcileSelectedContext(
+  project: ProjectRecord | null | undefined,
+  selected: SelectedProjectAssistantContext,
+): SelectedProjectAssistantContext | null {
+  if (!project) return null
+  if (
+    selected.target !== 'design' ||
+    selected.context.sourceRevision !== designDraftId(project.id)
+  ) {
+    return isSelectedContextStillValid(project, selected) ? selected : null
+  }
+  const operation = getGenerationOperations(project.id).design
+  const artifact = project.designGenerationResult
+  if (!artifact || (operation && operation.status !== 'completed')) {
+    const ready = operation?.progress?.design?.provisional.screens
+    return ready?.some((screen) => screen.id === selected.context.screenId) ? selected : null
+  }
+  const accepted: SelectedProjectAssistantContext = {
+    target: 'design',
+    context: {
+      ...selected.context,
+      artifactId: artifact.id,
+      versionId: artifact.versionId,
+      sourceRevision: artifact.versionId,
+    },
+  }
+  return isSelectedContextStillValid(project, accepted) ? accepted : null
 }
 
 function isSelectedContextStillValid(

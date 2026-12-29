@@ -21,6 +21,11 @@ function plannedScreen(frame: DesignPlannedFrame, timestamp: string): DesignScre
   }
 }
 
+/** Artifact and version identity of a project's draft; constant across retries. */
+export function designDraftId(projectId: string): string {
+  return `draft_${projectId}`
+}
+
 /**
  * Canvas view of a design that is not accepted yet. Every planned frame is
  * present from the start, in plan order and at the position the accepted design
@@ -51,9 +56,9 @@ export function buildDraftDesignArtifact(
     changes ? resolveDraftEdits(changes, screens).map((edit) => [edit.id, edit.html]) : [],
   )
   return {
-    id: `draft_${project.id}`,
+    id: designDraftId(project.id),
     projectId: project.id,
-    versionId: `draft_${project.id}`,
+    versionId: designDraftId(project.id),
     sourceReferences: {
       specificationVersionId: project.prdWorkspaceState?.document.documentRevision ?? 'draft',
       acceptanceCriteriaVersionId: project.acWorkspaceState?.revision ?? 'draft',

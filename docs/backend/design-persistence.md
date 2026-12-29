@@ -229,8 +229,14 @@ cannot overwrite them:
 - Text that is being typed keeps the draft on screen until it is committed or
   discarded.
 
-The assistant attaches frames of accepted designs only, because its proposals are
-bound to an artifact version.
+- The accepted design continues the draft's undo history, as long as its frames
+  hold the content the draft left behind.
+
+A ready frame or element of a draft can be attached to the assistant. The
+selection is bound to the draft (`designDraftId`) and moves to the accepted
+artifact version once the design and its edits are saved. A request can be sent
+from then on, because a proposal needs an artifact version to apply to; the
+composer keeps the selection and the typed text until that point.
 
 ### Layered completeness validation
 

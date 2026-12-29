@@ -337,6 +337,7 @@ export function DesignCanvas({
   const latestVersionRef = useRef(artifact.versionId)
   const ownNextVersionRef = useRef<string | null>(null)
   const lastArtifactVersionRef = useRef(artifact.versionId)
+  const wasDraftRef = useRef(isDraft)
   const savingRef = useRef(false)
   const [savingEdit, setSavingEdit] = useState(false)
   const [elementSelection, setElementSelection] = useState<{
@@ -436,33 +437,33 @@ export function DesignCanvas({
   ])
 
   useEffect(() => {
-    latestHtmlRef.current = new Map(htmlByScreenId)
-  }, [htmlByScreenId])
-
-  useEffect(() => {
     if (artifact.versionId === lastArtifactVersionRef.current) return
     lastArtifactVersionRef.current = artifact.versionId
     latestVersionRef.current = artifact.versionId
-    if (ownNextVersionRef.current === artifact.versionId) {
-      ownNextVersionRef.current = null
-    } else {
+    const leavesDraft = wasDraftRef.current && !isDraft
+    wasDraftRef.current = isDraft
+    // The accepted design continues its draft: edits made on the draft can
+    // still be undone while the frames hold the content they left behind.
+    const continuesDraft =
+      leavesDraft &&
+      [...undoStackRef.current, ...redoStackRef.current].every((entry) =>
+        entry.screens.every(({ id }) => htmlByScreenId.get(id) === latestHtmlRef.current.get(id)),
+      )
+    if (ownNextVersionRef.current !== artifact.versionId && !continuesDraft) {
       setUndoStack([])
       setRedoStack([])
     }
+    ownNextVersionRef.current = null
     setElementSelection(null)
     setTextEditing(null)
     setPendingTextEdit(null)
     setEditError(null)
-  }, [artifact.versionId])
+  }, [artifact.versionId, htmlByScreenId, isDraft])
 
+  // After the version effect, which compares with the content shown before.
   useEffect(() => {
-    setUndoStack([])
-    setRedoStack([])
-    setElementSelection(null)
-    setTextEditing(null)
-    setPendingTextEdit(null)
-    setEditError(null)
-  }, [artifact.id])
+    latestHtmlRef.current = new Map(htmlByScreenId)
+  }, [htmlByScreenId])
 
   const handleIframeRef = useCallback((screenId: string, iframe: HTMLIFrameElement | null) => {
     if (iframe) {
@@ -1509,22 +1510,20 @@ export function DesignCanvas({
               }}
               onPointerDown={(event) => event.stopPropagation()}
             >
-              {onAttachElementContext ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-                  onClick={() => {
-                    const current = elementSelectionRef.current
-                    if (!current) return
-                    const screen = screenById.get(current.screenId) ?? selectedElementScreen
-                    callbacksRef.current.onAttachElementContext?.(screen, current.element)
-                  }}
-                >
-                  <MessageSquare className="size-3.5" aria-hidden="true" />
-                  Edit with AI
-                </button>
-              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => {
+                  const current = elementSelectionRef.current
+                  if (!current) return
+                  const screen = screenById.get(current.screenId) ?? selectedElementScreen
+                  callbacksRef.current.onAttachElementContext?.(screen, current.element)
+                }}
+              >
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                Edit with AI
+              </button>
               {elementSelection.element.textEditable ? (
                 <button
                   type="button"

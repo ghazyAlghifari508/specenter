@@ -112,9 +112,6 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
   const draftHandlers: Partial<DesignCanvasProps> = showsDraft
     ? {
         onCommitContent: commitDraftContent,
-        // The assistant edits accepted designs only.
-        onAttachFrameContext: undefined,
-        onAttachElementContext: undefined,
         ...(pending
           ? {
               onPersistLayout: (patch: DesignCanvasLayoutPatch) =>
