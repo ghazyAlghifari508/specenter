@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { evaluateStackCompatibility } from '@/features/tech-stack/compatibility-rules'
 import {
+  applyResetToRecommended,
   buildRecommendedBaseline,
   createDraftFromBaseline,
   detectRecommendationTemplate,
@@ -29,8 +30,14 @@ import {
   resolveCategoryRequirementStatus,
   resolveConfirmedTechnologyContext,
 } from '@/features/tech-stack/domain/stack-capabilities'
-import { validateTechStackDraftForSave } from '@/features/tech-stack/domain/stack-validation'
+import {
+  validateTechStackDraftForSave,
+  validateTechStackForCompletion,
+} from '@/features/tech-stack/domain/stack-validation'
 import { buildUpstreamContextSummary } from '@/features/prd/domain/context-sync'
+import { buildTechStackContent } from '@/features/prd/domain/generation/sections/tech-stack'
+import { resolvePrdContext } from '@/features/prd/domain/generation/project-context'
+import { validateTechStackRecommendationOutput } from '@/server/ai/tech-stack-operations'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
 import {
@@ -271,6 +278,200 @@ describe('Phase 02 canonical catalog, architecture, compatibility & downstream c
     ).toBe('postgresql')
     expect(switched.draft.stackRevision).not.toBe(initial.stackRevision)
     expect(resolveArchitectureMode(switched.draft, 'web')).toBe('separate-frontend-backend')
+
+    // Reset restores architectureMode and baseline framework
+    const reset = applyResetToRecommended(switched.draft)
+    expect(reset.architectureMode).toBe('full-stack-framework')
+    expect(reset.categories.some((cat) => cat.id === 'framework')).toBe(true)
+    expect(reset.selections.find((sel) => sel.categoryId === 'framework')?.technologyId).toBe(
+      'nextjs',
+    )
+  })
+
+  it('validates backend-runtime mismatches, migrates multi-role frameworks, and allows integrated server-rendered views', () => {
+    const discovery = makeDiscovery({ ideaText: 'Full-stack Laravel SaaS app.' })
+
+    // Hard runtime conflict: nodejs + fastapi / laravel; bun + nextjs allowed; deno + elysia rejected
+    expect(
+      evaluateStackCompatibility(
+        makeDraft(discovery, 'separate-frontend-backend', [
+          ['frontend', 'react'],
+          ['backend-framework', 'fastapi'],
+          ['backend-runtime', 'nodejs'],
+        ]),
+      ).status,
+    ).toBe('conflict')
+    expect(
+      evaluateStackCompatibility(
+        makeDraft(discovery, 'full-stack-framework', [
+          ['frontend', 'react'],
+          ['framework', 'nextjs'],
+          ['backend-runtime', 'bun'],
+        ]),
+      ).status,
+    ).toBe('compatible')
+    expect(
+      evaluateStackCompatibility(
+        makeDraft(discovery, 'separate-frontend-backend', [
+          ['frontend', 'react'],
+          ['backend-framework', 'elysia'],
+          ['backend-runtime', 'deno'],
+        ]),
+      ).status,
+    ).toBe('conflict')
+
+    // Multi-role migration: Laravel moves from framework -> backend-framework and drops incompatible nodejs runtime
+    const laravelFullStack = makeDraft(discovery, 'full-stack-framework', [
+      ['frontend', 'svelte'],
+      ['framework', 'laravel'],
+      ['backend-runtime', 'nodejs'],
+      ['database', 'mysql'],
+    ])
+    const migrated = switchArchitectureMode({
+      draft: laravelFullStack,
+      nextMode: 'separate-frontend-backend',
+      categoryCatalog: CORE_CATEGORY_DEFINITIONS,
+      resolveTechSupportsCategory: (techId, catId) =>
+        Boolean(CATALOG_BY_ID[techId] && supportsCategory(CATALOG_BY_ID[techId]!, catId)),
+      resolveTechImpliedRuntime: (techId) => CATALOG_BY_ID[techId]?.impliedRuntime,
+      evaluateCompatibility: evaluateStackCompatibility,
+    })
+    expect(
+      migrated.draft.selections.find((sel) => sel.categoryId === 'backend-framework')?.technologyId,
+    ).toBe('laravel')
+    expect(
+      migrated.draft.selections.find((sel) => sel.categoryId === 'backend-runtime')?.technologyId,
+    ).toBeNull()
+    expect(migrated.migratedCategoryNames).toContain('Framework → Backend framework')
+    expect(migrated.removedCategoryNames).toContain('Backend runtime')
+
+    // Integrated server-rendered Laravel allows frontend to remain null on completion
+    const bladeDraft = makeDraft(discovery, 'full-stack-framework', [
+      ['frontend', null],
+      ['framework', 'laravel'],
+      ['database', 'mysql'],
+      ['orm', 'eloquent'],
+      ['styling', 'tailwindcss'],
+    ])
+    expect(
+      validateTechStackForCompletion({
+        projectId: discovery.projectId,
+        draft: bladeDraft,
+        confirmedDiscovery: discovery,
+      }).ok,
+    ).toBe(true)
+  })
+
+  it('supports optional AI selections, native mobile styling, and rich PRD tech stack section roles', () => {
+    const discovery = makeDiscovery({
+      ideaText: 'Personal finance web dashboard with user accounts and Supabase storage.',
+      categoryKey: 'finance-fintrack',
+    })
+    const validated = validateTechStackRecommendationOutput({
+      projectName: 'Fintrack',
+      confirmedDiscovery: discovery,
+      platform: 'web',
+      output: {
+        summary: 'Next.js with PostgreSQL, Drizzle, Supabase, and Better Auth.',
+        selections: [
+          { categoryId: 'frontend', technologyId: 'react', rationale: 'UI library.' },
+          { categoryId: 'framework', technologyId: 'nextjs', rationale: 'Full-stack.' },
+          { categoryId: 'backend-runtime', technologyId: 'nodejs', rationale: 'Runtime.' },
+          { categoryId: 'database', technologyId: 'postgresql', rationale: 'Primary DB.' },
+          { categoryId: 'orm', technologyId: 'drizzle', rationale: 'SQL ORM.' },
+          { categoryId: 'styling', technologyId: 'tailwindcss', rationale: 'Styling.' },
+        ],
+        optionalSelections: [
+          {
+            categoryId: 'backend-service',
+            technologyId: 'supabase',
+            rationale: 'Managed backend.',
+          },
+          { categoryId: 'authentication', technologyId: 'better-auth', rationale: 'Auth.' },
+        ],
+      },
+    })
+    expect(validated.ok).toBe(true)
+    if (validated.ok) {
+      expect(
+        validated.value.items.find((item) => item.categoryId === 'backend-service')?.technologyId,
+      ).toBe('supabase')
+      expect(
+        validated.value.items.find((item) => item.categoryId === 'authentication')?.technologyId,
+      ).toBe('better-auth')
+    }
+
+    // Reject conflicting optional recommendation
+    const conflicting = validateTechStackRecommendationOutput({
+      projectName: 'Fintrack',
+      confirmedDiscovery: discovery,
+      platform: 'web',
+      output: {
+        summary: 'Invalid auth choice.',
+        selections: [
+          { categoryId: 'frontend', technologyId: 'react', rationale: 'UI.' },
+          { categoryId: 'framework', technologyId: 'nextjs', rationale: 'Full-stack.' },
+          { categoryId: 'backend-runtime', technologyId: 'nodejs', rationale: 'Runtime.' },
+          { categoryId: 'database', technologyId: 'postgresql', rationale: 'DB.' },
+          { categoryId: 'orm', technologyId: 'drizzle', rationale: 'ORM.' },
+          { categoryId: 'styling', technologyId: 'tailwindcss', rationale: 'CSS.' },
+        ],
+        optionalSelections: [
+          { categoryId: 'authentication', technologyId: 'laravel-sanctum', rationale: 'Wrong.' },
+        ],
+      },
+    })
+    expect(conflicting.ok).toBe(false)
+
+    // Flutter, SwiftUI, and Kotlin Compose all have real native styling options
+    for (const eco of ['flutter', 'swift', 'kotlin'] as const) {
+      const results = searchCatalogTechnologies(
+        'styling',
+        '',
+        {},
+        {
+          platform: 'mobile',
+          activeEcosystems: new Set([eco]),
+        },
+      )
+      expect(results.length).toBeGreaterThan(0)
+    }
+
+    // PRD tech stack section documents architecture mode, ui-library, cache, and BaaS capabilities
+    const richDraft = makeDraft(discovery, 'separate-frontend-backend', [
+      ['frontend', 'react'],
+      ['backend-framework', 'fastapi'],
+      ['backend-service', 'supabase'],
+      ['ui-library', 'shadcn-ui'],
+      ['cache', 'redis'],
+    ])
+    const prdCtx = resolvePrdContext(
+      {
+        id: discovery.projectId,
+        name: 'Rich App',
+        description: discovery.ideaText,
+        confirmedDiscovery: discovery,
+        techStackDraft: richDraft,
+      } as ProjectRecord,
+      {
+        projectId: discovery.projectId,
+        discoveryRevision: computeDiscoveryRevision(discovery),
+        stackRevision: richDraft.stackRevision,
+        hierarchyRevision: 'hier_1',
+        nodes: [],
+        positions: {},
+        hasInitialLayout: false,
+        collapsedIds: [],
+        scopeExclusions: [],
+        viewport: { x: 0, y: 0, zoom: 1 },
+        updatedAt: '2026-12-29T00:00:00.000Z',
+      },
+    )
+    const sectionMd = buildTechStackContent(prdCtx, 4)
+    expect(sectionMd).toContain('separate frontend backend')
+    expect(sectionMd).toContain('reusable UI components')
+    expect(sectionMd).toContain('auxiliary in-memory caching')
+    expect(sectionMd).toContain('database, auth, storage, realtime, functions, api')
   })
 
   it('resolves BaaS capabilities, lean static websites, and excludes unselected options from downstream context', () => {
