@@ -112,8 +112,14 @@ function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
               data-step-state={step.state}
               aria-current={active ? 'step' : undefined}
             >
-              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0">{step.label}</span>
+              <Icon
+                className={
+                  active ? 'size-3.5 shrink-0 motion-safe:animate-spin' : 'size-3.5 shrink-0'
+                }
+                aria-hidden="true"
+              />
+                {step.label}
+              </span>
               {outcome ? <span className="shrink-0">{outcome}</span> : null}
             </li>
           )
