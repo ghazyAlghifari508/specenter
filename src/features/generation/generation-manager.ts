@@ -607,11 +607,19 @@ function getCachedProject(config: ResolvedGenerationProjectConfig): ProjectRecor
   return cached?.id === config.projectId ? cached : null
 }
 
+/**
+ * The server locks the project row for every write, so a lower assistant write
+ * revision means an older copy. Its answer can still arrive last; caching it
+ * would make the server reject every later conversation write as stale.
+ */
 function applyProjectUpdate(config: ResolvedGenerationProjectConfig, updated: ProjectRecord): void {
   if (!config.queryClient) return
   config.queryClient.setQueryData<ProjectRecord>(
     projectQueryKeys.detail(config.ownerId, updated.id),
-    updated,
+    (cached) =>
+      cached && (updated.assistantWriteRevision ?? 0) < (cached.assistantWriteRevision ?? 0)
+        ? cached
+        : updated,
   )
 }
 
@@ -1014,72 +1022,91 @@ function appendAssistantEvents(
   if (events.length === 0) return Promise.resolve()
   return runAssistantPersistence(config.projectId, async () => {
     try {
-      const latest = await resolveLatestProject(config)
-      if (!latest) return
-      const projectId = latest.id
-      const migrated =
-        latest.projectAssistantState ??
-        migrateProjectAssistantConversations(
-          projectId,
-          {
-            prd: latest.prdWorkspaceState?.conversations ?? [],
-            ac: latest.acWorkspaceState?.conversations ?? [],
-            tasks: latest.taskWorkspaceState?.conversations ?? [],
-            activeConversationIds: {
-              prd: latest.prdWorkspaceState?.activeConversationId,
-              ac: latest.acWorkspaceState?.activeConversationId,
-              tasks: latest.taskWorkspaceState?.activeConversationId ?? undefined,
-            },
-          },
-          events[0]!.generation.target,
-        )
-
-      let state: ProjectAssistantState = migrated
-      if (!getActiveProjectAssistantConversation(state)) {
-        state = createProjectAssistantConversation(state, events[0]!.generation.target)
-      }
-      let nextState = state
-      const timestamp = nowIso()
-      for (const event of events) {
-        const conversationId = findEventConversationId(nextState, event)
-        if (!conversationId) return
-        const conversation = nextState.conversations.find((item) => item.id === conversationId)
-        if (!conversation) return
-        const existing = conversation.messages.find((message) => message.id === event.id)
-        if (existing && sameGenerationEvent(existing, event)) continue
-        nextState = upsertProjectAssistantMessage(
-          nextState,
-          conversationId,
-          existing
-            ? {
-                ...existing,
-                content: event.content,
-                createdAt: timestamp,
-                target: event.generation.target,
-                generation: event.generation,
-              }
-            : {
-                id: event.id,
-                role: event.role,
-                content: event.content,
-                createdAt: timestamp,
-                target: event.generation.target,
-                generation: event.generation,
-              },
-        )
-      }
-      if (nextState === state) return
-      const updated = await config.projectService.saveProjectAssistantState({
-        ownerId: config.ownerId,
-        projectId,
-        expectedAssistantWriteRevision: latest.assistantWriteRevision ?? 0,
-        projectAssistantState: nextState,
-      })
-      applyProjectUpdate(config, updated)
-    } catch {
+      await writeAssistantEvents(config, events, await resolveLatestProject(config))
+    } catch (error) {
       // Generation progress must not fail because a conversation write failed.
+      if (errorCode(error) !== 'stale') return
+      // The open copy was behind. The events still apply to the saved one.
+      try {
+        const saved = await config.projectService.getProject({
+          ownerId: config.ownerId,
+          projectId: config.projectId,
+        })
+        if (saved) applyProjectUpdate(config, saved)
+        await writeAssistantEvents(config, events, saved)
+      } catch {
+        // The workspace still shows the operation; only its message is missing.
+      }
     }
   })
+}
+
+async function writeAssistantEvents(
+  config: ResolvedGenerationProjectConfig,
+  events: readonly GenerationConversationEvent[],
+  latest: ProjectRecord | null,
+): Promise<void> {
+  if (!latest) return
+  const projectId = latest.id
+  const migrated =
+    latest.projectAssistantState ??
+    migrateProjectAssistantConversations(
+      projectId,
+      {
+        prd: latest.prdWorkspaceState?.conversations ?? [],
+        ac: latest.acWorkspaceState?.conversations ?? [],
+        tasks: latest.taskWorkspaceState?.conversations ?? [],
+        activeConversationIds: {
+          prd: latest.prdWorkspaceState?.activeConversationId,
+          ac: latest.acWorkspaceState?.activeConversationId,
+          tasks: latest.taskWorkspaceState?.activeConversationId ?? undefined,
+        },
+      },
+      events[0]!.generation.target,
+    )
+
+  let state: ProjectAssistantState = migrated
+  if (!getActiveProjectAssistantConversation(state)) {
+    state = createProjectAssistantConversation(state, events[0]!.generation.target)
+  }
+  let nextState = state
+  const timestamp = nowIso()
+  for (const event of events) {
+    const conversationId = findEventConversationId(nextState, event)
+    if (!conversationId) return
+    const conversation = nextState.conversations.find((item) => item.id === conversationId)
+    if (!conversation) return
+    const existing = conversation.messages.find((message) => message.id === event.id)
+    if (existing && sameGenerationEvent(existing, event)) continue
+    nextState = upsertProjectAssistantMessage(
+      nextState,
+      conversationId,
+      existing
+        ? {
+            ...existing,
+            content: event.content,
+            createdAt: timestamp,
+            target: event.generation.target,
+            generation: event.generation,
+          }
+        : {
+            id: event.id,
+            role: event.role,
+            content: event.content,
+            createdAt: timestamp,
+            target: event.generation.target,
+            generation: event.generation,
+          },
+    )
+  }
+  if (nextState === state) return
+  const updated = await config.projectService.saveProjectAssistantState({
+    ownerId: config.ownerId,
+    projectId,
+    expectedAssistantWriteRevision: latest.assistantWriteRevision ?? 0,
+    projectAssistantState: nextState,
+  })
+  applyProjectUpdate(config, updated)
 }
 
 function buildStartConversationEvents(

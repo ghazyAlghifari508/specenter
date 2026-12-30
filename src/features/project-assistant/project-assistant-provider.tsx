@@ -74,6 +74,10 @@ import {
   type GenerationTarget,
 } from '@/features/generation/generation-manager'
 
+function isStaleWrite(cause: unknown): boolean {
+  return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'stale'
+}
+
 export interface ProjectAssistantFailure {
   message: string
   canTopUp?: boolean
@@ -298,6 +302,13 @@ export function ProjectAssistantProvider({
         if (stateRef.current === nextState) {
           stateRef.current = previousState
           setState(previousState)
+        }
+        // Something else wrote first. Without the saved copy every retry would
+        // be rejected the same way.
+        if (isStaleWrite(cause)) {
+          await queryClient.invalidateQueries({
+            queryKey: projectQueryKeys.detail(ownerId, projectId),
+          })
         }
         throw cause
       }

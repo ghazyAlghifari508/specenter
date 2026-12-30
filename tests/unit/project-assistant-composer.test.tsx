@@ -599,9 +599,12 @@ describe('project assistant explicit composer target (R38.27)', () => {
     clearMockProjectLibrary()
   })
 
-  async function renderProvider(services?: {
-    tasks: { askTask: (request: TaskAssistantRequest) => Promise<TaskAssistantResponse> }
-  }) {
+  async function renderProvider(
+    services?: {
+      tasks: { askTask: (request: TaskAssistantRequest) => Promise<TaskAssistantResponse> }
+    },
+    projectService = createMockProjectService(),
+  ) {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
@@ -610,7 +613,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
         <QueryClientProvider client={queryClient}>
           <ProjectAssistantProvider
             projectId={project.id}
-            projectService={createMockProjectService()}
+            projectService={projectService}
             services={services}
           >
             <Probe />
@@ -750,6 +753,61 @@ describe('project assistant explicit composer target (R38.27)', () => {
     })
     expect(assistantValue!.conversation!.messages.at(-1)?.content).toContain('Generate design')
     expect(assistantValue!.draft).toBe('Review the Design screens')
+  })
+
+  it('sends a message on retry after another tab changed the conversation', async () => {
+    const base = createMockProjectService()
+    // Another tab has written since this one loaded; the server checks for that.
+    let revision = 0
+    const askTask = vi.fn(async () => ({
+      content: 'The plan has one task.',
+      proposal: null,
+      limited: false,
+    }))
+    await renderProvider(
+      { tasks: { askTask } },
+      {
+        ...base,
+        getProject: async (request) => {
+          const saved = await base.getProject(request)
+          return saved && { ...saved, assistantWriteRevision: revision }
+        },
+        saveProjectAssistantState: async (request) => {
+          if ((request.expectedAssistantWriteRevision ?? 0) !== revision) {
+            throw Object.assign(new Error('This project changed in another tab.'), {
+              code: 'stale',
+            })
+          }
+          revision += 1
+          const written = revision
+          return {
+            ...(await base.saveProjectAssistantState(request)),
+            assistantWriteRevision: written,
+          }
+        },
+      },
+    )
+    await act(async () => {
+      await assistantValue!.activateArtifact('tasks')
+    })
+    revision += 1
+
+    await act(async () => {
+      await assistantValue!.submit('How many tasks are there?', { target: 'tasks' })
+    })
+    expect(assistantValue!.error?.message).toBe('This project changed in another tab.')
+
+    await act(async () => {
+      await assistantValue!.retryLastRequest()
+    })
+    expect(assistantValue!.error).toBeNull()
+    expect(askTask).toHaveBeenCalledTimes(1)
+    const saved = await base.getProject({ ownerId: USER.id, projectId: project.id })
+    const messages = saved?.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
+    expect(messages.map((message) => message.content)).toEqual([
+      'How many tasks are there?',
+      'The plan has one task.',
+    ])
   })
 
   it('adopts a legacy title once without looping when its save fails', async () => {

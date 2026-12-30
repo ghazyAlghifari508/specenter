@@ -75,7 +75,30 @@ function configureSpecGeneration(options: {
     taskGenerationDelayMs: 0,
     simulatePrdOutcome: options.simulatePrdOutcome,
   })
-  return { generateInitialPrd }
+  return { generateInitialPrd, queryClient }
+}
+
+/** Checks the assistant write revision the way the server does. */
+function createRevisionCheckedService(startRevision: number) {
+  const base = createMockProjectService()
+  let revision = startRevision
+  const service: ProjectService = {
+    ...base,
+    getProject: async (request) => {
+      const project = await base.getProject(request)
+      return project && { ...project, assistantWriteRevision: revision }
+    },
+    saveProjectAssistantState: async (request) => {
+      if ((request.expectedAssistantWriteRevision ?? 0) !== revision) {
+        throw Object.assign(new Error('This project changed.'), { code: 'stale' })
+      }
+      revision += 1
+      const written = revision
+      const project = await base.saveProjectAssistantState(request)
+      return { ...project, assistantWriteRevision: written }
+    },
+  }
+  return { base, service, currentRevision: () => revision }
 }
 
 async function waitForCompletedAssistantMessage(
@@ -337,6 +360,75 @@ describe('generation conversation events', () => {
       expect(messages[1].generation.artifactRevision).toBeDefined()
     }
     expect(saved.planningStage).toBe('workspace')
+  })
+
+  it('still explains a failure when the open copy of the project is behind the saved one', async () => {
+    const project = createUncommittedProject()
+    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
+    const { service } = createRevisionCheckedService(3)
+    configureSpecGeneration({
+      project: { ...project, assistantWriteRevision: 2 },
+      projectService: service,
+      simulatePrdOutcome: 'failed',
+    })
+    const canvasState = project.featureCanvasState
+    if (!canvasState) throw new Error('Expected feature canvas state.')
+
+    startSpecGeneration(PROJECT_ID, { project, canvasState })
+    await vi.waitFor(() => {
+      expect(getGenerationOperations(PROJECT_ID).prd?.status).toBe('failed')
+    })
+    await vi.waitFor(async () => {
+      const saved = await service.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
+      const messages = saved?.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
+      expect(messages.map((message) => message.role)).toEqual(['user', 'assistant'])
+      expect(messages[1]?.generation).toMatchObject({ kind: 'completion', status: 'error' })
+    })
+  })
+
+  it('never puts an older copy of the project back when a save answers late', async () => {
+    const project = createUncommittedProject()
+    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
+    const { base, service, currentRevision } = createRevisionCheckedService(0)
+    // The artifact is saved first; its answer arrives after the next conversation write.
+    const completeFeaturesAndGeneratePrd: ProjectService['completeFeaturesAndGeneratePrd'] = async (
+      request,
+    ) => {
+      const revision = currentRevision()
+      const saved = await base.completeFeaturesAndGeneratePrd(request)
+      const current = await service.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
+      if (!current?.projectAssistantState) throw new Error('Expected a conversation.')
+      const newer = await service.saveProjectAssistantState({
+        ownerId: OWNER_ID,
+        projectId: PROJECT_ID,
+        expectedAssistantWriteRevision: current.assistantWriteRevision,
+        projectAssistantState: current.projectAssistantState,
+      })
+      queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), newer)
+      return { ...saved, assistantWriteRevision: revision }
+    }
+    const { queryClient } = configureSpecGeneration({
+      project: { ...project, assistantWriteRevision: 0 },
+      projectService: { ...service, completeFeaturesAndGeneratePrd },
+    })
+    const cachedRevisions: number[] = []
+    queryClient.getQueryCache().subscribe(() => {
+      const cached = queryClient.getQueryData<ProjectRecord>(
+        projectQueryKeys.detail(OWNER_ID, PROJECT_ID),
+      )
+      cachedRevisions.push(cached?.assistantWriteRevision ?? 0)
+    })
+    const canvasState = project.featureCanvasState
+    if (!canvasState) throw new Error('Expected feature canvas state.')
+
+    startSpecGeneration(PROJECT_ID, { project, canvasState })
+    await waitForCompletedAssistantMessage(service)
+
+    expect(cachedRevisions).toEqual([...cachedRevisions].sort((a, b) => a - b))
+    const cached = queryClient.getQueryData<ProjectRecord>(
+      projectQueryKeys.detail(OWNER_ID, PROJECT_ID),
+    )
+    expect(cached?.planningStage).toBe('workspace')
   })
 
   it('does not publish a completion response or card when generation fails', async () => {
