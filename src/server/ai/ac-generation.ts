@@ -269,6 +269,7 @@ function criterionBehavior(seed: AcceptanceCriterionSeed): string {
       ? [normalizedText(seed.statement)]
       : [seed.givenText, seed.whenText, seed.thenText].map(normalizedText)),
     seed.additionalConditions.map(({ phase, text }) => [phase, normalizedText(text)]),
+    seed.details ?? [],
   ])
 }
 
@@ -369,7 +370,6 @@ export function buildCanonicalAcResult(
       earlier.sourceRequirementIds = [
         ...new Set([...earlier.sourceRequirementIds, ...seed.sourceRequirementIds]),
       ]
-      if (!earlier.details?.length && seed.details?.length) earlier.details = seed.details
       continue
     }
     byBehavior.set(behavior, seed)

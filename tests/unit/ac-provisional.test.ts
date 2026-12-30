@@ -86,7 +86,7 @@ function criterion(title: string, overrides: Record<string, unknown> = {}) {
     criterionKind: 'scenario',
     statement: null,
     givenText: 'The ledger is open.',
-    whenText: 'The user records an expense.',
+    whenText: `The user opens "${title}".`,
     thenText: 'The expense is saved.',
     additionalConditions: [],
     scenarioType: null,

@@ -100,6 +100,19 @@ describe('acceptance criteria are consistent before they are accepted', () => {
     expect(criteria.map(({ order }) => order)).toEqual([0, 1])
   })
 
+  it('keeps criteria whose supporting details differ', () => {
+    const table = (cell: string) => ({
+      details: [{ kind: 'table' as const, caption: null, headers: ['Case'], rows: [[cell]] }],
+    })
+    const statement = 'Totals follow the table.'
+    expect(
+      acResult([
+        rule('Tax totals', statement, table('Tax')),
+        rule('Discount totals', statement, table('Discount')),
+      ]),
+    ).toHaveLength(2)
+  })
+
   it('keeps the same rule for two different features', () => {
     const statement = 'Results are paginated.'
     expect(
