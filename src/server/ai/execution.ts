@@ -239,6 +239,9 @@ export const defaultStructuredStreamGenerator: StructuredStreamGenerator = (requ
       retryable: false,
     })
   }
+  // As above: a provider error ends the stream without output, which alone
+  // would read as an incomplete answer of the model.
+  const streamErrors: unknown[] = []
   const result = streamText({
     model: request.model,
     system: request.system,
@@ -247,14 +250,21 @@ export const defaultStructuredStreamGenerator: StructuredStreamGenerator = (requ
     maxOutputTokens: request.maxOutputTokens,
     maxRetries: 0,
     abortSignal: request.abortSignal,
+    onError: ({ error }) => {
+      streamErrors.push(error)
+    },
   })
   return {
     partials: result.partialOutputStream,
     completed: (async () => {
-      const output = await result.output
-      const usage = await result.usage
-      const finishReason = await result.finishReason
-      return { output, usage, finishReason }
+      try {
+        const output = await result.output
+        const usage = await result.usage
+        const finishReason = await result.finishReason
+        return { output, usage, finishReason }
+      } catch (error) {
+        throw streamErrors[0] ?? error
+      }
     })(),
   }
 }

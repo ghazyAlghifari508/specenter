@@ -30,7 +30,7 @@ function gateway(parts: string[], finishReason = 'stop') {
   })
 }
 
-function run(fetchImpl: typeof fetch, maxAttempts = 1) {
+function run(fetchImpl: typeof fetch, maxAttempts = 1, onPartial?: (partial: unknown) => void) {
   const provider = createNineRouterProvider(
     { baseUrl: 'http://gateway.test/v1', apiKey: 'test-key', modelId: 'm' },
     { fetchImpl },
@@ -43,6 +43,7 @@ function run(fetchImpl: typeof fetch, maxAttempts = 1) {
     system: 'system',
     prompt: 'prompt',
     outputSchema: Schema,
+    ...(onPartial ? { stream: { onPartial } } : {}),
     limits: { maxAttempts, timeoutMs: 5_000, backoffBaseMs: 0, transportBackoffMs: 0 },
   })
 }
@@ -65,6 +66,14 @@ describe('structured response transport', () => {
     )
     await expect(run(unauthorized, 3)).rejects.toMatchObject({ reason: 'configuration' })
     expect(unauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report a failing provider as an invalid answer while drafts are observed', async () => {
+    const failing = vi.fn<typeof fetch>(
+      async () => new Response('{"error":{"message":"overloaded"}}', { status: 500 }),
+    )
+    await expect(run(failing, 2, vi.fn())).rejects.toMatchObject({ reason: 'provider' })
+    expect(failing).toHaveBeenCalledTimes(2)
   })
 
   it('rejects a response without valid JSON after its bounded attempts', async () => {
