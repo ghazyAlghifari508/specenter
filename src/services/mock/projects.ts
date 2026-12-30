@@ -1020,8 +1020,8 @@ export function createMockProjectService(): ProjectService {
               ...(request.selectedTaskId !== undefined
                 ? { selectedTaskId: request.selectedTaskId }
                 : {}),
+              // Like the server, a view change does not date the plan itself.
               layoutRevision: (state.layoutRevision ?? 0) + 1,
-              updatedAt: nowIso,
             },
           }
         },

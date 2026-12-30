@@ -2103,17 +2103,21 @@ export function getBuildDraftChanges(projectId: string): BuildDraftChanges | und
   return draft?.applied ? undefined : draft?.changes
 }
 
-/** Stores task states and the view of a Build plan that is not accepted yet. */
-export function saveBuildDraftChanges(projectId: string, changes: BuildDraftChanges): void {
+/**
+ * Stores task states and the view of a Build plan that is not accepted yet.
+ * Returns false when the draft is already part of the plan and takes no more.
+ */
+export function saveBuildDraftChanges(projectId: string, changes: BuildDraftChanges): boolean {
   const state = getState(projectId)
-  if (state.buildDraft?.applied) return
+  if (state.buildDraft?.applied) return false
   state.buildDraft = { changes, applied: false }
-  if (!storageAvailable()) return
+  if (!storageAvailable()) return true
   try {
     window.sessionStorage.setItem(buildDraftStorageKey(projectId), JSON.stringify(changes))
   } catch {
     // The changes still reach the plan from memory; only a reload would lose them.
   }
+  return true
 }
 
 /**

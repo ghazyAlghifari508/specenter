@@ -93,6 +93,8 @@ export interface TaskWorkspaceStoreState {
   markSaving: () => void
   markSaved: (savedAt?: string) => void
   markSaveError: (message: string) => void
+  /** Keeps newer local changes and bases them on the plan that was just saved. */
+  continueFromSaved: (accepted: TaskWorkspaceState) => void
   clearError: () => void
 }
 
@@ -426,6 +428,25 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
 
   markSaved(savedAt = new Date().toISOString()) {
     set({ saveStatus: 'saved', saveError: null, lastSavedAt: savedAt })
+  },
+
+  continueFromSaved(accepted) {
+    set((store) =>
+      store.workspace
+        ? {
+            workspace: {
+              ...store.workspace,
+              planRevision: accepted.planRevision,
+              progressRevision: accepted.progressRevision,
+              planWriteRevision: accepted.planWriteRevision,
+              progressWriteRevision: accepted.progressWriteRevision,
+              layoutRevision: accepted.layoutRevision,
+            },
+            saveStatus: 'dirty',
+            saveError: null,
+          }
+        : {},
+    )
   },
 
   markSaveError(message) {

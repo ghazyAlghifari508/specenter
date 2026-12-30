@@ -311,6 +311,7 @@ function createProject(): ProjectRecord {
 describe('Build workspace while the plan is a draft', () => {
   let container: HTMLDivElement
   let root: Root
+  let queryClient: QueryClient
 
   beforeEach(() => {
     window.sessionStorage.clear()
@@ -413,7 +414,7 @@ describe('Build workspace while the plan is a draft', () => {
   /** Opens the Build address directly, as after a reload. */
   async function openBuild(project = createProject(), cached = false, address = 'tasks') {
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     if (cached) queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), project)
     const rootRoute = createRootRoute({
       component: () => (
@@ -703,6 +704,98 @@ describe('Build workspace while the plan is a draft', () => {
     await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
     expect((await saved())?.taskWorkspaceState?.tasks).toEqual(before)
   }, 40_000)
+
+  it('keeps the open view when the plan is refetched before that view is saved', async () => {
+    vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: FAILED_OP })
+    const writeLayout = serverProjectService.saveBuildLayout.bind(serverProjectService)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const saveLayout = vi
+      .spyOn(serverProjectService, 'saveBuildLayout')
+      .mockImplementationOnce(async (request) => {
+        await held
+        return writeLayout(request)
+      })
+    serverReports(FAILED_OP, 'running', draft('ready'))
+    await openBuild()
+    await until(() => expect(group('feat_list')?.textContent).toContain('Show the expense table'))
+    serverReports(FAILED_OP, 'succeeded')
+    await until(() => expect(saveLayout).toHaveBeenCalledTimes(1))
+
+    // The server already has the plan, but still with its default view.
+    const accepted = await saved()
+    expect(accepted?.taskWorkspaceState?.activeView).toBe('phases')
+    act(() => queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), accepted))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(store().workspace?.activeView).toBe('canvas')
+
+    release()
+    await until(() => expect(operation()?.status).toBe('completed'))
+    await until(() => expect(store().draft).toBeNull())
+    expect(store().workspace?.activeView).toBe('canvas')
+    act(() => store().setActiveView('phases'))
+    await until(() => expect(saveLayout).toHaveBeenCalledTimes(2))
+    await until(async () => expect((await saved())?.taskWorkspaceState?.activeView).toBe('phases'))
+  }, 40_000)
+
+  function savedPlan(): ProjectRecord {
+    return {
+      ...createProject(),
+      taskGenerationResult: generationResult(FAILED_OP),
+      taskWorkspaceState: {
+        ...initializeTaskWorkspace(PROJECT_ID, generationResult(FAILED_OP)),
+        planWriteRevision: 0,
+        progressWriteRevision: 0,
+        layoutRevision: 0,
+      },
+    }
+  }
+
+  it('saves a change made while the previous one is still being saved', async () => {
+    const saveLayout = vi.spyOn(serverProjectService, 'saveBuildLayout')
+    await openBuild(savedPlan())
+    await until(() => expect(store().workspace?.tasks).toHaveLength(3))
+
+    act(() => store().setActiveView('kanban'))
+    await until(() => expect(saveLayout).toHaveBeenCalledTimes(1))
+    const [form] = allTasks
+    act(() => {
+      store().setActiveView('canvas')
+      store().runCommand('Complete task', (current) => setTaskStatus(current, form!.id, 'Done'))
+    })
+
+    await until(async () => {
+      const workspace = (await saved())?.taskWorkspaceState
+      expect(workspace?.activeView).toBe('canvas')
+      expect(workspace?.tasks.find((task) => task.id === form!.id)?.status).toBe('Done')
+    })
+    await until(() => expect(store().saveStatus).toBe('saved'))
+    expect(store().workspace?.activeView).toBe('canvas')
+  }, 30_000)
+
+  it('writes the unsaved change when the user retries a failed save', async () => {
+    const saveLayout = vi
+      .spyOn(serverProjectService, 'saveBuildLayout')
+      .mockRejectedValueOnce(new Error('Network error.'))
+    await openBuild(savedPlan())
+    await until(() => expect(store().workspace?.tasks).toHaveLength(3))
+
+    act(() => store().setActiveView('kanban'))
+    await until(() => expect(store().saveStatus).toBe('error'))
+    // A failed save waits for the user instead of repeating itself.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_200))
+    })
+    expect(saveLayout).toHaveBeenCalledTimes(1)
+    expect((await saved())?.taskWorkspaceState?.activeView).toBe('phases')
+
+    await press('Retry save')
+    await until(async () => expect((await saved())?.taskWorkspaceState?.activeView).toBe('kanban'))
+    await until(() => expect(store().saveStatus).toBe('saved'))
+    expect(buttonNamed('Retry save')).toBeUndefined()
+  }, 30_000)
 
   it('still leaves an address whose plan was never started', async () => {
     vi.mocked(recoverBuildGenerationFn).mockResolvedValue({ ok: true, operationId: null })

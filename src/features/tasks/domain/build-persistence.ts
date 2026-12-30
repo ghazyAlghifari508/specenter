@@ -104,3 +104,17 @@ export function detectBuildPersistenceActions(
   }
   return actions
 }
+
+/**
+ * What `current` still holds that the saved plan does not. Proposals live only
+ * in the browser, so their absence from the saved plan is not a change.
+ */
+export function listUnsavedBuildActions(
+  accepted: TaskWorkspaceState,
+  current: TaskWorkspaceState,
+): BuildPersistenceAction[] {
+  return detectBuildPersistenceActions(
+    { ...accepted, proposals: current.proposals },
+    current,
+  ).filter((action) => action.kind !== 'unsupported-plan-change')
+}

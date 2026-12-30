@@ -45,13 +45,14 @@ import {
   EMPTY_BUILD_DRAFT_CHANGES,
   recordBuildDraftChanges,
 } from './domain/generation/draft-workspace'
-import { detectBuildPersistenceActions } from './domain/build-persistence'
+import { detectBuildPersistenceActions, listUnsavedBuildActions } from './domain/build-persistence'
 import { shouldDeferExternalWorkspaceSync } from './domain/workspace-sync'
 import {
   resolveArtifactAvailability,
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
 import { useSessionStore } from '@/stores/session'
+import type { ProjectRecord } from '@/schemas/project'
 import {
   normalizeTaskViewId,
   type TaskVersion,
@@ -112,6 +113,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const markSaving = useTaskWorkspaceStore((state) => state.markSaving)
   const markSaved = useTaskWorkspaceStore((state) => state.markSaved)
   const markSaveError = useTaskWorkspaceStore((state) => state.markSaveError)
+  const continueFromSaved = useTaskWorkspaceStore((state) => state.continueFromSaved)
   const clearError = useTaskWorkspaceStore((state) => state.clearError)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setActiveView = useTaskWorkspaceStore((state) => state.setActiveView)
@@ -169,12 +171,20 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const lastPersistedRef = useRef<TaskWorkspaceState | null>(null)
   const deferredSnapshotRef = useRef<string | null>(null)
   const persistingRef = useRef(false)
+  /** The workspace whose save failed; it waits for Retry save or another change. */
+  const failedSaveRef = useRef<TaskWorkspaceState | null>(null)
   const [retryToken, setRetryToken] = useState(0)
 
   // Generation, interruption and the saved plan are states of one workspace, so
   // its canvas, viewport and selection carry through all of them.
+  // A refetch can bring the accepted plan before the changes made on its draft are
+  // part of it, so the draft stays until the operation has saved both.
   const draftOperation =
-    project && !resolveArtifactAvailability(project).tasks ? operation : undefined
+    project &&
+    operation &&
+    (!resolveArtifactAvailability(project).tasks || isActiveGenerationStatus(operation.status))
+      ? operation
+      : undefined
   const draftDocument = draftOperation?.progress?.tasks?.provisional
   const draftActive = Boolean(draftOperation && isActiveGenerationStatus(draftOperation.status))
   const isDraft = draftOperation !== undefined
@@ -288,19 +298,21 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     // take the canvas away from a user who only watched it.
     if (!draft || !isDraft || !workspace) return
     if (saveStatus !== 'dirty' && getBuildDraftChanges(projectId)?.activeView) return
-    saveBuildDraftChanges(
+    const kept = saveBuildDraftChanges(
       projectId,
       recordBuildDraftChanges(
         getBuildDraftChanges(projectId) ?? EMPTY_BUILD_DRAFT_CHANGES,
         workspace,
       ),
     )
-    markSaved()
+    // Otherwise the change stays unsaved and is written to the saved plan.
+    if (kept) markSaved()
   }, [draft, isDraft, workspace, saveStatus, projectId, markSaved])
 
   useEffect(() => {
     if (!workspace || !project || draft || storeProjectId !== projectId) return
     if (restoreInFlightRef.current || persistingRef.current) return
+    if (failedSaveRef.current === workspace) return
     const previous = lastPersistedRef.current
     if (!previous) return
     const actions = detectBuildPersistenceActions(previous, workspace)
@@ -319,6 +331,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       markSaving()
       void (async () => {
         try {
+          let savedProject: ProjectRecord | undefined
           const expectedPlanWriteRevision = snapshot.planWriteRevision
           if (action.kind !== 'save-layout' && expectedPlanWriteRevision === undefined) {
             throw new Error('The Build plan revision is unavailable. Reload and try again.')
@@ -328,7 +341,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             if (expectedLayoutRevision === undefined) {
               throw new Error('The Build layout revision is unavailable. Reload and try again.')
             }
-            await saveLayoutMutation.mutateAsync({
+            savedProject = await saveLayoutMutation.mutateAsync({
               projectId,
               positions: snapshot.positions,
               viewport: snapshot.viewport,
@@ -338,7 +351,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               expectedLayoutRevision,
             })
           } else if (action.kind === 'acknowledge-review') {
-            await savePlanMutation.mutateAsync({
+            savedProject = await savePlanMutation.mutateAsync({
               projectId,
               mutation: {
                 kind: 'acknowledge-review',
@@ -350,7 +363,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           } else if (action.kind === 'apply-proposal') {
             const proposal = snapshot.proposals.find((item) => item.id === action.proposalId)
             if (!proposal) throw new Error('The proposal is no longer available.')
-            await applyProposalMutation.mutateAsync({
+            savedProject = await applyProposalMutation.mutateAsync({
               projectId,
               proposalId: proposal.id,
               basePlanRevision: proposal.basePlanRevision,
@@ -364,7 +377,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             if (expectedProgressWriteRevision === undefined) {
               throw new Error('The Build progress revision is unavailable. Reload and try again.')
             }
-            await saveProgressMutation.mutateAsync({
+            savedProject = await saveProgressMutation.mutateAsync({
               projectId,
               mutation: {
                 kind: 'set-status',
@@ -381,7 +394,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             if (expectedProgressWriteRevision === undefined) {
               throw new Error('The Build progress revision is unavailable. Reload and try again.')
             }
-            await saveProgressMutation.mutateAsync({
+            savedProject = await saveProgressMutation.mutateAsync({
               projectId,
               mutation: {
                 kind: 'reorder-board',
@@ -393,12 +406,28 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           }
           // 'unsupported-plan-change' stays local-only until a supported
           // canonical mutation exists for it (no UI creates one today).
-          markSaved()
+          failedSaveRef.current = null
+          const accepted = savedProject?.taskWorkspaceState
+          const store = useTaskWorkspaceStore.getState()
+          const current = store.projectId === projectId ? store.workspace : null
+          const unsaved =
+            accepted && current && (current !== snapshot || actions.length > 1)
+              ? listUnsavedBuildActions(accepted, current)
+              : []
+          if (accepted && current && unsaved.length > 0) {
+            // The user changed something during this save, or it covered only one
+            // of several changes. The rest is saved next, on the new revisions.
+            lastPersistedRef.current = { ...accepted, proposals: current.proposals }
+            continueFromSaved(accepted)
+          } else {
+            lastPersistedRef.current = snapshot
+            markSaved()
+          }
         } catch (error) {
+          failedSaveRef.current = snapshot
           markSaveError(error instanceof Error ? error.message : 'Save failed.')
         } finally {
           persistingRef.current = false
-          lastPersistedRef.current = snapshot
         }
       })()
     }, 500)
@@ -417,6 +446,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     markSaving,
     markSaved,
     markSaveError,
+    continueFromSaved,
   ])
 
   function openEditWithAI(taskId: string) {
@@ -663,6 +693,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       onOpenExport={implementationActions.exportProjectZip}
       onRetrySave={() => {
         clearError()
+        failedSaveRef.current = null
         setRetryToken((token) => token + 1)
       }}
     >
