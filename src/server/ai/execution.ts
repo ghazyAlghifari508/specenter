@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { NoObjectGeneratedError, Output, generateText, streamText, type LanguageModel } from 'ai'
+import { NoObjectGeneratedError, Output, streamText, type LanguageModel } from 'ai'
 import type { z } from 'zod'
 import type { AiAttemptStatus } from '@/db/schema/ai'
 import type { AiOperationType } from '@/schemas/ai'
@@ -159,14 +159,22 @@ export async function repairStructuredJsonText(options: {
   }
 }
 
+/**
+ * Returns one complete response but receives it as a stream. The configured
+ * gateway holds non-streaming responses: identical screen requests took 13-18 s
+ * streamed, and 60 s to more than 260 s otherwise.
+ */
 export const defaultStructuredGenerator: StructuredGenerator = async (request) => {
   if (!request.model) {
     throw new AiOperationError('configuration', 'AI provider is not configured.', {
       retryable: false,
     })
   }
+  // Provider errors become part of the stream; without the original one the
+  // result only reports that there was no output.
+  const streamErrors: unknown[] = []
   try {
-    const result = await generateText({
+    const result = streamText({
       model: request.model,
       system: request.system,
       prompt: request.prompt,
@@ -174,14 +182,19 @@ export const defaultStructuredGenerator: StructuredGenerator = async (request) =
       maxOutputTokens: request.maxOutputTokens,
       maxRetries: 0,
       abortSignal: request.abortSignal,
+      onError: ({ error }) => {
+        streamErrors.push(error)
+      },
     })
-    return {
-      output: result.output,
-      usage: result.usage,
-      text: result.text,
-      finishReason: result.finishReason,
-    }
-  } catch (error) {
+    const [output, usage, text, finishReason] = await Promise.all([
+      result.output,
+      result.usage,
+      result.text,
+      result.finishReason,
+    ])
+    return { output, usage, text, finishReason }
+  } catch (caught) {
+    const error = streamErrors[0] ?? caught
     if (error instanceof NoObjectGeneratedError && error.text) {
       const repaired = await repairStructuredJsonText({ text: error.text, error })
       if (repaired !== null) {
