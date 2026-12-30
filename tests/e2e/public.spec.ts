@@ -49,7 +49,7 @@ test.describe('Public website', () => {
     await resources.click()
     await helpLink.click()
     await expect(page).toHaveURL(/\/help$/)
-    await expect(page.getByRole('heading', { name: 'Help center' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'How can we help?' })).toBeVisible()
 
     await page
       .getByRole('navigation', { name: 'Main navigation' })
@@ -88,7 +88,7 @@ test.describe('Public website', () => {
     await gotoApp(page, '/')
 
     const idea = 'Campus equipment reservation app for students to borrow lab gear'
-    await page.getByPlaceholder('Describe the app you want to build').first().fill(idea)
+    await page.getByRole('textbox', { name: 'Describe your app idea' }).fill(idea)
     await page.getByRole('button', { name: 'Submit app idea' }).first().click()
 
     await expect(page).toHaveURL(/\/register$/)
@@ -130,15 +130,20 @@ test.describe('Public website', () => {
     const consoleLog = collectConsole(page)
     await gotoApp(page, '/help')
 
-    const search = page.getByPlaceholder('Search articles')
+    const search = page.getByPlaceholder('Search projects, Spec, credits...')
     await search.fill('export')
-    await expect(page.getByRole('link', { name: /Export your plan/ })).toBeVisible()
+    const results = page.getByRole('listbox', { name: 'Article search results' })
+    await expect(results.getByRole('option', { name: /Export your plan/ })).toBeVisible()
+    await expect(results.getByRole('option', { name: /Create your first project/ })).toHaveCount(0)
 
     await search.fill('zzzz-no-article')
     await expect(page.getByText('No articles found.')).toBeVisible()
 
     await search.fill('')
-    await page.getByRole('link', { name: /Create your first project/ }).click()
+    await page
+      .getByRole('link', { name: /Create your first project/ })
+      .first()
+      .click()
     await expect(page).toHaveURL(/\/help\/create-your-first-project$/)
     await expect(page.getByRole('complementary', { name: 'On this page' })).toBeVisible()
 
@@ -149,7 +154,7 @@ test.describe('Public website', () => {
     expectCleanConsole(consoleLog)
   })
 
-  test('contact validates required fields and simulates a successful submission', async ({
+  test('contact validates required fields and never claims an undelivered message was sent', async ({
     page,
   }) => {
     const consoleLog = collectConsole(page)
@@ -174,7 +179,15 @@ test.describe('Public website', () => {
 
     await page.getByPlaceholder('you@example.com').fill('jordan.lee@example.com')
     await page.getByRole('button', { name: 'Send message' }).click()
-    await expect(page.getByText('Message sent')).toBeVisible({ timeout: 15_000 })
+    // No delivery provider is configured for this environment. The form says so,
+    // and the visitor keeps what they wrote.
+    await expect(
+      page.getByText(/Message delivery isn't available right now|Too many messages were sent/),
+    ).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Message sent')).toHaveCount(0)
+    await expect(page.getByPlaceholder('Describe your question or issue')).toHaveValue(
+      'Please explain the demo invoice format.',
+    )
 
     expectCleanConsole(consoleLog)
   })
