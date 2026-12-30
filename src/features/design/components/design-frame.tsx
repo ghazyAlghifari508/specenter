@@ -8,6 +8,7 @@ import {
   resolveScreenViewport,
   screenRectForFrame,
   screenRectIntersectsViewport,
+  visiblePartOfFrame,
   type CanvasView,
   type FrameBounds,
 } from '../domain/canvas-layout'
@@ -196,6 +197,9 @@ export const DesignFrame = memo(function DesignFrame({
   )
 }, sameFrameProps)
 
+/** Room the message and its action need, in screen pixels. */
+const RECOVERY_MIN_SIZE = { width: 160, height: 96 }
+
 /**
  * Explains, inside the frame, why it has no content and offers to generate only
  * this frame again.
@@ -300,6 +304,11 @@ export function DesignFrameScreenOverlay({
   const surfaceTop = rect.y + DESIGN_FRAME_HEADER_PX * view.zoom
   const statusLabel = planned ? FRAME_STATUS_LABELS[planned.status] : undefined
   const unfinished = planned?.status === 'failed' || planned?.status === 'cancelled'
+  const recoveryArea = visiblePartOfFrame(
+    { ...rect, y: surfaceTop, height: rect.height - DESIGN_FRAME_HEADER_PX * view.zoom },
+    viewportSize,
+    RECOVERY_MIN_SIZE,
+  )
 
   return (
     <div
@@ -342,10 +351,16 @@ export function DesignFrameScreenOverlay({
         ) : null}
       </div>
       {planned && unfinished && onRetryFrame ? (
-        // Screen-space so the message and its action stay readable at any zoom.
+        // Screen-space, inside the part of the frame that is on screen, so the
+        // message and its action stay readable at any zoom and screen size.
         <div
-          className="absolute top-0 left-0 flex items-center justify-center overflow-hidden"
-          style={{ width: rect.width, height: rect.height - DESIGN_FRAME_HEADER_PX * view.zoom }}
+          className="absolute flex items-center justify-center overflow-hidden"
+          style={{
+            left: recoveryArea.x,
+            top: recoveryArea.y,
+            width: recoveryArea.width,
+            height: recoveryArea.height,
+          }}
         >
           <FrameRecovery
             frame={planned}

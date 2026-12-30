@@ -24,6 +24,7 @@ import {
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
+  visiblePartOfFrame,
   zoomAtPoint,
   type FrameBounds,
 } from '@/features/design/domain/canvas-layout'
@@ -337,6 +338,53 @@ describe('display sizes, overlap detection, and legacy seed layouts (R38.35.1)',
     expect(screenRectIntersectsViewport({ ...onScreen, x: 1200 }, viewport)).toBe(false)
     // Unmeasured viewport (before first layout) never culls.
     expect(screenRectIntersectsViewport(onScreen, { width: 0, height: 0 })).toBe(true)
+  })
+})
+
+describe('the on-screen part of a frame', () => {
+  const phone = { width: 390, height: 740 }
+  const least = { width: 160, height: 96 }
+
+  it('is the whole frame when it fits and only the visible side when it is cut off', () => {
+    expect(visiblePartOfFrame({ x: 10, y: 300, width: 360, height: 225 }, phone, least)).toEqual({
+      x: 0,
+      y: 0,
+      width: 360,
+      height: 225,
+    })
+    // Zoomed in, the frame reaches past the right and bottom edge.
+    expect(visiblePartOfFrame({ x: 96, y: 124, width: 1440, height: 900 }, phone, least)).toEqual({
+      x: 0,
+      y: 0,
+      width: 294,
+      height: 616,
+    })
+    // Panned to the left, its visible side starts inside the frame.
+    expect(visiblePartOfFrame({ x: -183, y: 300, width: 360, height: 225 }, phone, least)).toEqual({
+      x: 183,
+      y: 0,
+      width: 177,
+      height: 225,
+    })
+  })
+
+  it('stays inside a frame that is leaving the screen instead of being squeezed', () => {
+    const left = visiblePartOfFrame({ x: -340, y: 300, width: 360, height: 225 }, phone, least)
+    expect(left).toMatchObject({ x: 200, width: 160 })
+    const right = visiblePartOfFrame({ x: 380, y: 300, width: 360, height: 225 }, phone, least)
+    expect(right).toMatchObject({ x: 0, width: 160 })
+    const tiny = visiblePartOfFrame({ x: 0, y: 0, width: 90, height: 60 }, phone, least)
+    expect(tiny).toEqual({ x: 0, y: 0, width: 90, height: 60 })
+  })
+
+  it('is the whole frame before the canvas has been measured', () => {
+    const rect = { x: -50, y: 20, width: 360, height: 225 }
+    expect(visiblePartOfFrame(rect, { width: 0, height: 0 }, least)).toEqual({
+      x: 0,
+      y: 0,
+      width: 360,
+      height: 225,
+    })
   })
 })
 

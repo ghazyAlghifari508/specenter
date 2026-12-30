@@ -326,6 +326,34 @@ export function screenRectIntersectsViewport(
     rect.y < viewportSize.height
   )
 }
+
+/**
+ * The on-screen part of a frame, relative to the frame's own top-left corner.
+ * It never gets smaller than `minimum` (or the frame itself), so what is placed
+ * in it stays readable and leaves the screen together with the frame.
+ */
+export function visiblePartOfFrame(
+  rect: FrameScreenRect,
+  viewportSize: { width: number; height: number },
+  minimum: { width: number; height: number },
+): ContentBox {
+  const along = (start: number, size: number, available: number, least: number) => {
+    if (available <= 0) return { start: 0, size }
+    const from = Math.max(0, -start)
+    const visible = Math.min(size, available - start) - from
+    const length = Math.min(size, Math.max(visible, least))
+    // A sliver grows into the frame, away from the edge that cuts it off.
+    return { start: Math.min(from, size - length), size: length }
+  }
+  const horizontal = along(rect.x, rect.width, viewportSize.width, minimum.width)
+  const vertical = along(rect.y, rect.height, viewportSize.height, minimum.height)
+  return {
+    x: horizontal.start,
+    y: vertical.start,
+    width: horizontal.size,
+    height: vertical.size,
+  }
+}
 export interface ContentBox {
   x: number
   y: number

@@ -154,7 +154,7 @@ export function WorkspaceTopbar({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`Project menu for ${projectName}`}
-              className="inline-flex h-8 max-w-[160px] items-center gap-1 rounded-[7px] px-1.5 text-[14px] leading-5 font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent sm:max-w-[220px]"
+              className="inline-flex h-8 max-w-[160px] min-w-0 items-center gap-1 rounded-[7px] px-1.5 text-[14px] leading-5 font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent sm:max-w-[220px]"
             >
               <span className="truncate">{projectName}</span>
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
@@ -215,7 +215,7 @@ export function WorkspaceTopbar({
         </div>
 
         {/* Center: Desktop/Tablet Artifact Tabs */}
-        <div className="hidden md:flex">
+        <div className="hidden shrink-0 md:flex">
           <ArtifactTabs
             activeArtifact={activeArtifact}
             hasAc={hasAc}
@@ -320,7 +320,7 @@ export function WorkspaceTopbar({
               size="sm"
               disabled={primaryActionDisabled}
               onClick={onPrimaryAction}
-              className="hidden h-8 gap-1.5 px-3 text-[14px] leading-5 md:inline-flex"
+              className="h-8 gap-1.5 px-3 text-[14px] leading-5 max-md:hidden"
             >
               {primaryActionLabel}
               {primaryActionKind === 'open-ac' || primaryActionKind === 'open-design' ? (
