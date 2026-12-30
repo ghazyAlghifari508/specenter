@@ -734,6 +734,36 @@ function buildStepLabel(
   return `Generating tasks${names.length > 0 ? ` for ${names.join(' and ')}` : ''} · ${counted}`
 }
 
+/**
+ * Spec and AC counters come from the draft the worker persisted, so a label
+ * only ever reports sections or criteria that actually exist.
+ */
+function specStepLabel(
+  spec: SpecProvisionalDocument | undefined,
+  interrupted: boolean,
+  complete: boolean,
+): string {
+  const count = spec?.sections.length ?? 0
+  if (count === 0) return GENERATION_WRITE_LABEL.prd
+  const sections = `${count} ${count === 1 ? 'section' : 'sections'}`
+  if (interrupted) return `Specification · ${sections} written`
+  return complete ? `Generated specification · ${sections}` : `Writing specification · ${sections}`
+}
+
+function acStepLabel(
+  ac: AcceptanceCriteriaGenerationResult | undefined,
+  interrupted: boolean,
+  complete: boolean,
+): string {
+  const count = ac?.criteria.length ?? 0
+  if (count === 0) return GENERATION_WRITE_LABEL.ac
+  const criteria = `${count} ${count === 1 ? 'criterion' : 'criteria'}`
+  if (interrupted) return `Acceptance criteria · ${criteria} written`
+  return complete
+    ? `Generated acceptance criteria · ${criteria}`
+    : `Writing acceptance criteria · ${criteria}`
+}
+
 function frameStepLabel(design: DesignProvisionalDocument, interrupted: boolean): string {
   const { ready, total } = summarizeDesignFrames(design)
   if (interrupted) return `${ready} of ${total} frames ready`
@@ -786,16 +816,23 @@ export function generationSteps(
   phase: GenerationPhase,
   options: {
     interruption?: GenerationInterruption
+    /** Sections of the Spec written so far, from the operation's draft. */
+    spec?: SpecProvisionalDocument
+    /** Criteria written so far, from the operation's draft. */
+    ac?: AcceptanceCriteriaGenerationResult
     /** Frame states, known once the Design screens were planned. */
     design?: DesignProvisionalDocument
     /** Feature states of a Build plan, with the confirmed feature titles. */
     build?: { document: BuildProvisionalDocument; titles: ReadonlyMap<string, string> }
   } = {},
 ): ProjectAssistantExecutionStep[] {
-  const { interruption, design, build } = options
+  const { interruption, spec, ac, design, build } = options
   const interrupted = interruption !== undefined && phase === 'generating'
   // Until the plan exists, planning is the only work that is happening.
   const planning = target === 'design' && !design && phase === 'generating'
+  const phases: GenerationPhase[] = ['preparing', 'generating', 'saving', 'complete']
+  const reached = phases.indexOf(phase)
+  const writeComplete = reached > phases.indexOf('generating')
   const order: Array<Omit<ProjectAssistantExecutionStep, 'state'> & { phase: GenerationPhase }> = [
     {
       phase: 'preparing',
@@ -824,13 +861,15 @@ export function generationSteps(
               ? frameStepLabel(design, interrupted)
               : build
                 ? buildStepLabel(build.document, build.titles, interrupted)
-                : GENERATION_WRITE_LABEL[target],
+                : target === 'prd'
+                  ? specStepLabel(spec, interrupted, writeComplete)
+                  : target === 'ac'
+                    ? acStepLabel(ac, interrupted, writeComplete)
+                    : GENERATION_WRITE_LABEL[target],
           } as const,
         ]),
     { phase: 'saving', id: 'save', kind: 'save', label: GENERATION_SAVE_LABEL[target] },
   ]
-  const phases: GenerationPhase[] = ['preparing', 'generating', 'saving', 'complete']
-  const reached = phases.indexOf(phase)
   return order
     .filter((step) => phases.indexOf(step.phase) <= reached)
     .map(({ phase: stepPhase, ...step }) => ({
@@ -846,6 +885,8 @@ export function generationStepDetails(
 ): Pick<NonNullable<Parameters<typeof generationSteps>[2]>, 'design' | 'build'> {
   const document = progress?.tasks?.provisional
   return {
+    ...(progress?.prd?.provisional ? { spec: progress.prd.provisional } : {}),
+    ...(progress?.ac?.result ? { ac: progress.ac.result } : {}),
     ...(progress?.design ? { design: progress.design.provisional } : {}),
     ...(document
       ? {
@@ -1185,7 +1226,14 @@ function applyProgress(
   } else if (JSON.stringify(current.snapshot.progress) !== JSON.stringify(progress)) {
     updateOperation(projectId, target, { progress })
   }
-  if (current.snapshot.progress?.design || current.snapshot.progress?.tasks) {
+  // Spec and AC labels advance with the sections/criteria already written, so
+  // their active step refreshes through the same throttled publish.
+  if (
+    current.snapshot.progress?.prd ||
+    current.snapshot.progress?.ac ||
+    current.snapshot.progress?.design ||
+    current.snapshot.progress?.tasks
+  ) {
     const key = `${projectId}:${operationId}`
     const signature =
       generationSteps(target, 'generating', currentStepDetails(current)).at(-1)?.label ?? ''

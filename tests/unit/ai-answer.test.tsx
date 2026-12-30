@@ -119,6 +119,32 @@ describe('AiAnswer', () => {
     expect(details()?.open).toBe(true)
   })
 
+  it('animates only the active step and leaves the others static', () => {
+    render({
+      text: '',
+      status: 'streaming',
+      steps: [
+        { id: 'context', kind: 'context', label: 'Reading project scope', state: 'complete' },
+        { id: 'write', kind: 'write', label: 'Generating designs · 1 of 4 ready', state: 'active' },
+        { id: 'save', kind: 'save', label: 'Saving design', state: 'pending' },
+      ],
+    })
+    const active = container.querySelector('[data-step-state="active"]')
+    const completed = container.querySelector('[data-step-state="complete"]')
+    const pending = container.querySelector('[data-step-state="pending"]')
+    // The active row is the only one that moves, and it moves both ways:
+    // a spinning icon and a shimmering label.
+    const spinner = '[class*="animate-spin"]'
+    expect(active?.querySelector(spinner)).not.toBeNull()
+    expect(active?.querySelector('.step-label-shimmer')).not.toBeNull()
+    expect(completed?.querySelector(spinner)).toBeNull()
+    expect(completed?.querySelector('.step-label-shimmer')).toBeNull()
+    expect(pending?.querySelector(spinner)).toBeNull()
+    expect(pending?.querySelector('.step-label-shimmer')).toBeNull()
+    // The label still carries the real provider counters.
+    expect(active?.textContent).toContain('Generating designs · 1 of 4 ready')
+  })
+
   it('distinguishes a stopped step from a failed one in words, not only in color', () => {
     render({
       text: 'Generation stopped.',

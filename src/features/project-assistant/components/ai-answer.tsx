@@ -7,6 +7,7 @@ import {
   FilePenLine,
   FileSearch,
   ListChecks,
+  Loader2,
   PanelsTopLeft,
   RotateCcw,
   Save,
@@ -73,6 +74,11 @@ function stepIcon({ kind, state }: AiAnswerStep): LucideIcon {
  * The list is open while there is something to follow or an interruption to
  * understand, and settles into one line once everything completed. An explicit
  * choice by the user always wins.
+ *
+ * Only the active step moves: a spinner beside its label and a slow shimmer
+ * across the text that is still being produced. Pending and finished steps
+ * stay static, and nothing here invents progress the label does not already
+ * report.
  */
 function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -94,14 +100,17 @@ function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
       </summary>
       <ol className="mt-1 space-y-1">
         {steps.map((step) => {
-          const Icon = stepIcon(step)
+          const active = step.state === 'active'
+          // The active row shows motion instead of a second icon: the step
+          // kind icon yields to a spinner so the label keeps its place.
+          const Icon = active ? Loader2 : stepIcon(step)
           const outcome = STEP_OUTCOMES[step.state]
           return (
             <li
               key={step.id ?? step.label}
               className={`flex items-center gap-2 text-[12px] leading-[18px] ${STEP_TONES[step.state]}`}
               data-step-state={step.state}
-              aria-current={step.state === 'active' ? 'step' : undefined}
+              aria-current={active ? 'step' : undefined}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0">{step.label}</span>

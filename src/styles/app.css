@@ -980,6 +980,48 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --sp-logo-accent: #00b8dd;
 }
 
+/*
+ * The AI Assistant's active execution step: one slow text shimmer that says
+ * "still working" without inventing a percentage. Only the active label is
+ * animated; pending and completed rows keep plain text.
+ */
+.step-label-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--step-shimmer-base) 0%,
+    var(--step-shimmer-peak) 45%,
+    var(--step-shimmer-base) 90%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: specenter-step-shimmer 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+:root {
+  --step-shimmer-base: color-mix(in srgb, currentColor 62%, transparent);
+  --step-shimmer-peak: currentColor;
+}
+
+@keyframes specenter-step-shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-label-shimmer {
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+}
+
 @keyframes specenter-generation-progress {
   0% {
     transform: translateX(-110%);
