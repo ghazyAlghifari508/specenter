@@ -1,8 +1,10 @@
+import { getSchema } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 import {
   computeRequirementDigests,
   diffRequirementDigests,
   extractTocHeadings,
+  normalizeBlockIdentities,
 } from '@/features/prd/domain/document-identity'
 import {
   validatePrdDocument,
@@ -16,7 +18,8 @@ import {
   validateAcBlockBounds,
   AcModelOutputSchema,
 } from '@/features/ac/domain/generation/model-criteria'
-import type { PrdJsonNode } from '@/schemas/prd'
+import { buildPrdEditorExtensions } from '@/features/prd/editor/editor-extensions'
+import { PrdJsonNodeSchema, type PrdJsonNode } from '@/schemas/prd'
 
 function text(value: string, marks?: PrdJsonNode['marks']): PrdJsonNode {
   return {
@@ -107,6 +110,56 @@ function validDocument(): PrdJsonNode {
 }
 
 describe('P08 Spec editor document validation', () => {
+  it('accepts what the editor itself writes for tables, lists and links', () => {
+    const paragraph = (value: string): PrdJsonNode => ({
+      type: 'paragraph',
+      content: [text(value)],
+    })
+    const base = validDocument()
+    const source: PrdJsonNode = {
+      ...base,
+      content: [
+        ...(base.content ?? []),
+        {
+          type: 'table',
+          content: [
+            { type: 'tableRow', content: [{ type: 'tableHeader', content: [paragraph('Role')] }] },
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableCell', attrs: { align: 'right' }, content: [paragraph('Admin')] },
+              ],
+            },
+          ],
+        },
+        { type: 'orderedList', content: [{ type: 'listItem', content: [paragraph('First')] }] },
+      ],
+    }
+    // Loading a document into the editor fills in every default attribute.
+    const written = normalizeBlockIdentities(
+      PrdJsonNodeSchema.parse(getSchema(buildPrdEditorExtensions()).nodeFromJSON(source).toJSON()),
+    )
+    expect(validatePrdDocument(written)).toEqual({ ok: true, value: written })
+
+    const cell = (attrs: PrdJsonNode['attrs']): PrdJsonNode => ({
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            {
+              type: 'tableRow',
+              content: [{ type: 'tableCell', attrs, content: [paragraph('A')] }],
+            },
+          ],
+        },
+      ],
+    })
+    expect(validatePrdDocument(cell({ align: 'left' })).ok).toBe(true)
+    expect(validatePrdDocument(cell({ align: 'left;color:red' })).ok).toBe(false)
+    expect(validatePrdDocument(cell({ colwidth: 'wide' })).ok).toBe(false)
+  })
+
   it('accepts the rich-text structures supported by the installed editor', () => {
     const result = validatePrdDocument(validDocument())
     expect(result.ok).toBe(true)

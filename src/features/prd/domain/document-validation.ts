@@ -44,6 +44,8 @@ const ALLOWED_NODE_TYPES = new Set([
   'tableHeader',
   'tableCell',
 ])
+const TABLE_CELL_ALIGNMENTS: ReadonlySet<unknown> = new Set(['left', 'center', 'right'])
+const ORDERED_LIST_TYPES: ReadonlySet<unknown> = new Set(['1', 'a', 'A', 'i', 'I'])
 const ALLOWED_MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link'])
 
 function utf8Length(value: string): number {
@@ -109,6 +111,13 @@ function validateAttrs(
       }
       continue
     }
+    // The editor writes every optional attribute, as null when it is unset.
+    if (nodeType === 'orderedList' && key === 'type') {
+      if (value !== null && !ORDERED_LIST_TYPES.has(value)) {
+        errors.push(`${path}: ordered list type is invalid.`)
+      }
+      continue
+    }
     if (nodeType === 'codeBlock' && key === 'language') {
       if (value !== null && !boundedString(value, 40)) {
         errors.push(`${path}: code block language is invalid.`)
@@ -129,11 +138,18 @@ function validateAttrs(
     }
     if ((nodeType === 'tableCell' || nodeType === 'tableHeader') && key === 'colwidth') {
       if (
-        !Array.isArray(value) ||
-        value.length > PRD_DOCUMENT_LIMITS.maxTableColumns ||
-        value.some((width) => typeof width !== 'number' || width < 0 || width > 10_000)
+        value !== null &&
+        (!Array.isArray(value) ||
+          value.length > PRD_DOCUMENT_LIMITS.maxTableColumns ||
+          value.some((width) => typeof width !== 'number' || width < 0 || width > 10_000))
       ) {
         errors.push(`${path}: table cell colwidth is invalid.`)
+      }
+      continue
+    }
+    if ((nodeType === 'tableCell' || nodeType === 'tableHeader') && key === 'align') {
+      if (value !== null && !TABLE_CELL_ALIGNMENTS.has(value)) {
+        errors.push(`${path}: table cell align is invalid.`)
       }
       continue
     }
@@ -164,7 +180,7 @@ function validateMark(
     }
     for (const [key, value] of Object.entries(attrs)) {
       if (key === 'href') continue
-      if (key === 'target' || key === 'rel' || key === 'class') {
+      if (key === 'target' || key === 'rel' || key === 'class' || key === 'title') {
         if (value !== null && !boundedString(value, 200)) {
           errors.push(`${path}: link attribute "${key}" is invalid.`)
         }
