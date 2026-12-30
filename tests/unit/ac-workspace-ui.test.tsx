@@ -22,7 +22,10 @@ import {
 import { UpstreamContextChangedBanner } from '@/features/prd/components/prd-recovery-states'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ProjectAssistantPanel } from '@/features/project-assistant/components/project-assistant-panel'
-import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
+import {
+  ProjectAssistantProvider,
+  useProjectAssistant,
+} from '@/features/project-assistant/project-assistant-provider'
 import { ToastProvider } from '@/components/ui/toast'
 import { ThemeProvider } from '@/lib/theme'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
@@ -125,6 +128,12 @@ function findButton(container: HTMLElement, text: string): HTMLButtonElement | n
   )
 }
 
+/** What the failure notices of the project route read. */
+function AssistantVisibility() {
+  const { assistantVisible } = useProjectAssistant()
+  return <output data-assistant-visible={assistantVisible} />
+}
+
 describe('F15 AC workspace UI', () => {
   let container: HTMLDivElement
   let root: Root
@@ -213,6 +222,7 @@ describe('F15 AC workspace UI', () => {
               tasks: mockTaskAssistantService,
             }}
           >
+            <AssistantVisibility />
             <Outlet />
           </ProjectAssistantProvider>
         )
@@ -636,6 +646,28 @@ describe('F15 AC workspace UI', () => {
 
     expect(findButton(container, 'Review coverage')).toBeNull()
     expect(document.body.textContent).not.toContain('Requirement coverage')
+  })
+
+  it('counts the assistant as out of sight while its panel is closed', async () => {
+    await renderWorkspace()
+    const visible = () =>
+      container.querySelector('[data-assistant-visible]')?.getAttribute('data-assistant-visible')
+    expect(visible()).toBe('true')
+
+    const close = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Close assistant sidebar"]',
+    )
+    await act(async () => close?.click())
+    await flushUi(4)
+    // The panel keeps its content for reopening, but nobody can read it.
+    expect(visible()).toBe('false')
+
+    const reopen = container.querySelector<HTMLButtonElement>(
+      'nav button[aria-label="AI assistant"], footer button',
+    )
+    await act(async () => reopen?.click())
+    await flushUi(4)
+    expect(visible()).toBe('true')
   })
 
   it('keeps one project conversation when switching between artifact workspaces', async () => {

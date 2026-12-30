@@ -74,7 +74,7 @@ export function useWorkspaceSuggestions(input: {
   target: ProjectAssistantArtifactTarget
   selectedContext: SelectedProjectAssistantContext | null
   service: WorkspaceSuggestionService
-  /** True while the user waits for other AI work, which goes first. */
+  /** True while the assistant is closed or the user waits for other AI work. */
   paused: boolean
 }): ContextualShortcut[] {
   const { project, target, service, paused } = input

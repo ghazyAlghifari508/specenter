@@ -34,11 +34,12 @@ export function ProjectAssistantWorkspacePanel({
   onNavigateArtifact,
 }: ProjectAssistantWorkspacePanelProps) {
   const assistant = useProjectAssistant()
-  const { setAssistantVisible } = assistant
+  // The layout keeps a closed panel mounted, so being mounted is not being seen.
+  const { assistantOpen, setAssistantVisible } = assistant
   useEffect(() => {
-    setAssistantVisible(true)
+    setAssistantVisible(assistantOpen)
     return () => setAssistantVisible(false)
-  }, [setAssistantVisible])
+  }, [assistantOpen, setAssistantVisible])
   const proposalViews = useMemo(
     () => (assistant.project ? getProjectAssistantProposalViews(assistant.project) : {}),
     [assistant.project],
@@ -53,7 +54,7 @@ export function ProjectAssistantWorkspacePanel({
     target: assistant.target,
     selectedContext: matchingContext,
     service: assistant.suggestionService,
-    paused: assistant.isGenerating || generatingArtifact !== null,
+    paused: !assistantOpen || assistant.isGenerating || generatingArtifact !== null,
   })
   const messages = assistant.conversation?.messages
   // A suggestion the user already sent has served its purpose.
