@@ -1,96 +1,75 @@
 import { expect, test } from '@playwright/test'
-import fs from 'node:fs'
-import {
-  BILLING_KEY,
-  GOOGLE_USER,
-  collectConsole,
-  expectCleanConsole,
-  gotoApp,
-  seedCompletedProject,
-  seedSession,
-} from './helpers'
+import { collectConsole, expectCleanConsole, gotoApp } from './helpers'
+import { createAccount, signIn } from './support/accounts'
+import { completePaymentWindow, reportPayment } from './support/payments'
+import { findPaymentOrders, findSubscription } from './support/records'
 
 test.describe.configure({ timeout: 120_000 })
 
 test.describe('Billing', () => {
-  test('purchases a plan through simulated checkout, activates once, and downloads the invoice', async ({
-    page,
-  }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+  test('purchases a plan through checkout, and activates it once', async ({ page }) => {
+    const account = await createAccount({ planId: 'free' })
+    await signIn(page.context(), account)
+    await completePaymentWindow(page)
     const consoleLog = collectConsole(page)
 
     await gotoApp(page, '/settings/billing')
     await expect(page.getByRole('heading', { name: 'Plan & billing' })).toBeVisible()
     await expect(page.getByText('Current plan')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Upgrade plan' })).toBeVisible()
-
     await page.getByRole('button', { name: 'Upgrade plan' }).click()
-    await expect(page).toHaveURL(/\/settings\/billing\/plans$/)
-    await expect(page.getByRole('heading', { name: 'Choose your plan' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Upgrade' }).first().click()
-    const confirmDialog = page.getByRole('dialog')
-    await expect(confirmDialog.getByText('Upgrade Confirmation')).toBeVisible()
-    await confirmDialog.getByRole('button', { name: 'Continue to checkout' }).click()
+    const plans = page.getByRole('dialog', { name: 'Choose your plan' })
+    await expect(plans).toBeVisible()
+    // Only the plan with a configured price can be bought.
+    await plans
+      .getByRole('article')
+      .filter({ has: page.getByRole('heading', { name: 'Pro', exact: true }) })
+      .getByRole('button', { name: 'Upgrade' })
+      .click()
+    await expect(page.getByText('Upgrade Confirmation')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to checkout' }).click()
 
     await expect(page).toHaveURL(/\/settings\/billing\/checkout$/)
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible()
-    await expect(page.getByText('No real payment will be taken')).toBeVisible()
-    await expect(page.getByText('$5.00').first()).toBeVisible()
+    await expect(page.getByText('Specenter never stores card details.')).toBeVisible()
     expect(await page.locator('input[type="password"], input[name*="card" i]').count()).toBe(0)
 
     await page.getByRole('button', { name: 'Subscribe' }).click()
     await expect(page).toHaveURL(/\/settings\/billing\/payments\//)
     await expect(page.getByRole('heading', { name: 'Payment pending' })).toBeVisible()
 
-    const billingBefore = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? 'null'),
-      BILLING_KEY,
-    )
-    const accountBefore = billingBefore.accounts[GOOGLE_USER.id]
-    expect(accountBefore.subscription.planId).toBe('free')
-    expect(accountBefore.transactions).toHaveLength(1)
-    expect(accountBefore.invoices).toHaveLength(0)
+    // Closing the payment window is no proof of payment.
+    const [order, ...others] = await findPaymentOrders(account.accountId)
+    expect(others).toEqual([])
+    expect(order?.status).toBe('pending')
+    expect((await findSubscription(account.accountId))?.planId ?? 'free').toBe('free')
 
+    await reportPayment(order?.providerOrderId ?? '', 'settlement')
     await page.getByRole('button', { name: 'Check payment status' }).click()
     await expect(page.getByRole('heading', { name: 'Your plan is active' })).toBeVisible({
       timeout: 30_000,
     })
+    const activated = await findSubscription(account.accountId)
+    expect(activated).toMatchObject({
+      planId: 'pro',
+      status: 'active',
+      sourcePaymentOrderId: order?.id,
+    })
 
-    const billingAfter = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? 'null'),
-      BILLING_KEY,
-    )
-    const accountAfter = billingAfter.accounts[GOOGLE_USER.id]
-    expect(accountAfter.subscription.planId).toBe('pro')
-    expect(
-      accountAfter.transactions.filter((item: { status: string }) => item.status === 'paid'),
-    ).toHaveLength(1)
-    expect(accountAfter.invoices).toHaveLength(1)
-
-    // Reloading the completed payment must not duplicate payment or invoice.
+    // Reloading the completed payment must not pay or activate again.
     await page.reload({ waitUntil: 'load' })
     await expect(page.getByRole('heading', { name: 'Your plan is active' })).toBeVisible()
-    const billingReloaded = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? 'null'),
-      BILLING_KEY,
-    )
-    expect(billingReloaded.accounts[GOOGLE_USER.id].transactions).toHaveLength(
-      accountAfter.transactions.length,
-    )
-    expect(billingReloaded.accounts[GOOGLE_USER.id].invoices).toHaveLength(1)
+    const ordersAfter = await findPaymentOrders(account.accountId)
+    expect(ordersAfter.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: order?.id, status: 'paid' },
+    ])
+    expect(await findSubscription(account.accountId)).toEqual(activated)
 
-    await page.getByRole('link', { name: 'View invoice' }).click()
-    await expect(page.getByText('Demo invoice — no real payment')).toBeVisible()
-    const downloadPromise = page.waitForEvent('download', { timeout: 30_000 })
-    await page.getByRole('button', { name: 'Download invoice' }).click()
-    const download = await downloadPromise
-    expect(download.suggestedFilename()).toMatch(/\.html?$/i)
-    const invoiceHtml = fs.readFileSync((await download.path())!, 'utf8')
-    expect(invoiceHtml).toMatch(/demo invoice/i)
-    expect(invoiceHtml).toContain('Jordan Lee')
-    expect(invoiceHtml).toContain('5.00')
+    await page.getByRole('link', { name: 'Back to billing' }).click()
+    const history = page.getByRole('table', { name: 'Billing transactions for this account' })
+    await expect(history.locator('tbody').getByRole('row')).toHaveCount(1)
+    await expect(history.locator('tbody')).toContainText('Paid')
+    await expect(page.getByRole('region', { name: 'Current plan' })).toContainText('Pro')
 
     expectCleanConsole(consoleLog)
   })

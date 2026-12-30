@@ -1,84 +1,129 @@
 import { expect, test } from '@playwright/test'
-import {
-  BILLING_KEY,
-  GOOGLE_USER,
-  collectConsole,
-  expectCleanConsole,
-  gotoApp,
-  seedCompletedProject,
-  seedSession,
-} from './helpers'
+import { collectConsole, expectCleanConsole, gotoApp } from './helpers'
+import { createAccount, createCompletedProject, signIn } from './support/accounts'
+import { completePaymentWindow } from './support/payments'
+import { findBuildView, findPaymentOrders, findSpecText, findSubscription } from './support/records'
 
 test.describe.configure({ timeout: 120_000 })
 
-const PROJECT = 'proj_campus_equipment_1'
-
 test.describe('Persistence, isolation, and repeated actions', () => {
-  test('PRD edits persist across reload and remain scoped to their project', async ({ page }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+  test('Spec edits persist across reload and remain scoped to their project', async ({ page }) => {
+    const account = await createAccount()
+    const edited = await createCompletedProject(account, 'edited')
+    const untouched = await createCompletedProject(account, 'untouched')
+    await signIn(page.context(), account)
     const consoleLog = collectConsole(page)
+    const paragraph = 'QA persisted paragraph for the garden workspace.'
 
-    await gotoApp(page, `/projects/${PROJECT}/prd`)
-    const editor = page.locator('[contenteditable="true"]').first()
+    await gotoApp(page, `/projects/${edited.projectId}/prd`)
+    const editor = page.getByRole('textbox', { name: /Product Specification editor$/ })
     await expect(editor).toBeVisible({ timeout: 30_000 })
     await editor.click()
     await page.keyboard.press('Control+End')
     await page.keyboard.press('Enter')
-    await page.keyboard.type('QA persisted paragraph for the campus equipment workspace.')
-    await expect(page.getByText('Saved.', { exact: true }).first()).toBeVisible({
-      timeout: 20_000,
-    })
+    await page.keyboard.type(paragraph)
+    // A successful autosave is silent, so wait for the stored document.
+    await expect
+      .poll(() => findSpecText(edited.projectId), { timeout: 20_000 })
+      .toContain(paragraph)
 
     await page.reload({ waitUntil: 'load' })
-    await expect(
-      page.getByText('QA persisted paragraph for the campus equipment workspace.').first(),
-    ).toBeVisible({ timeout: 30_000 })
+    await expect(editor.getByText(paragraph)).toBeVisible({ timeout: 30_000 })
 
-    await gotoApp(page, '/projects/proj_fintrack/prd')
-    await expect(page.getByText('QA persisted paragraph', { exact: false })).toHaveCount(0)
+    await gotoApp(page, `/projects/${untouched.projectId}/prd`)
+    await expect(editor).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(paragraph)).toHaveCount(0)
 
     expectCleanConsole(consoleLog)
   })
 
   test('task view selection and admin filters survive reloads', async ({ page }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+    const account = await createAccount({ isAdmin: true })
+    const { projectId } = await createCompletedProject(account, 'views')
+    await signIn(page.context(), account)
     const consoleLog = collectConsole(page)
 
-    await gotoApp(page, `/projects/${PROJECT}/tasks`)
-    await expect(page.getByText('T-001').first()).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('tab', { name: 'Kanban' }).click()
-    await expect(page.getByRole('tab', { name: 'Kanban' })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByText('Saved.', { exact: true }).first()).toBeVisible({
+    await gotoApp(page, `/projects/${projectId}/tasks`)
+    const board = page.getByRole('tab', { name: 'Board' })
+    await board.click()
+    await expect(board).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(() => findBuildView(projectId), { timeout: 20_000 }).toBe('kanban')
+    await page.reload({ waitUntil: 'load' })
+    await expect(board).toHaveAttribute('aria-selected', 'true')
+
+    await gotoApp(page, '/admin/users?plan=pro&status=active')
+    await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible({
       timeout: 20_000,
     })
     await page.reload({ waitUntil: 'load' })
-    await expect(page.getByRole('tab', { name: 'Kanban' })).toHaveAttribute('aria-selected', 'true')
-
-    await gotoApp(page, '/admin/users?plan=pro&status=active')
-    await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible({ timeout: 20_000 })
-    await page.reload({ waitUntil: 'load' })
     await expect(page).toHaveURL(/\/admin\/users\?.*plan=pro/)
     await expect(page).toHaveURL(/status=active/)
-    await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Filter by plan' })).toHaveValue('pro')
+    await expect(page.getByRole('combobox', { name: 'Filter by account status' })).toHaveValue(
+      'active',
+    )
 
     expectCleanConsole(consoleLog)
   })
 
-  test('invalid project records show an unavailable state instead of another project', async ({
+  test('Build keeps a change made during a save and writes a failed one on retry', async ({
     page,
   }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+    const account = await createAccount()
+    const { projectId } = await createCompletedProject(account, 'saving')
+    await signIn(page.context(), account)
+    await gotoApp(page, `/projects/${projectId}/tasks`)
+    const open = (view: string) => page.getByRole('tab', { name: view }).click()
+    await expect(page.getByRole('tab', { name: 'Phases' })).toHaveAttribute('aria-selected', 'true')
+
+    // Hold the first save until the user has already moved on.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let requests = 0
+    await page.route('**/_serverFn/**', async (route) => {
+      if (route.request().postData()?.includes('activeView')) {
+        requests += 1
+        if (requests === 1) await held
+      }
+      await route.continue()
+    })
+    await open('Board')
+    await expect.poll(() => requests).toBe(1)
+    await open('Map')
+    release()
+    await expect.poll(() => findBuildView(projectId), { timeout: 20_000 }).toBe('canvas')
+    await page.unrouteAll({ behavior: 'wait' })
+
+    // Without a connection the change stays on screen until the retry saves it.
+    await page.route('**/_serverFn/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    )
+    await open('Board')
+    const retry = page.getByRole('button', { name: 'Retry save' })
+    await expect(retry).toBeVisible({ timeout: 20_000 })
+    expect(await findBuildView(projectId)).toBe('canvas')
+    await page.unrouteAll({ behavior: 'wait' })
+    await retry.click()
+    await expect.poll(() => findBuildView(projectId), { timeout: 20_000 }).toBe('kanban')
+    await expect(retry).toBeHidden()
+    await page.reload({ waitUntil: 'load' })
+    await expect(page.getByRole('tab', { name: 'Board' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('a missing or foreign project shows an unavailable state instead of its content', async ({
+    page,
+  }) => {
+    const foreign = await createCompletedProject(await createAccount(), 'foreign')
+    await signIn(page.context(), await createAccount())
     const consoleLog = collectConsole(page)
 
-    await gotoApp(page, '/projects/proj-does-not-exist')
-    await expect(page.getByRole('heading', { name: 'Project not found' })).toBeVisible({
-      timeout: 20_000,
-    })
-    await expect(page.getByText('Campus Equipment')).toHaveCount(0)
-    await expect(page.getByText('Fintrack')).toHaveCount(0)
+    for (const path of ['/projects/proj-does-not-exist', `/projects/${foreign.projectId}/prd`]) {
+      await gotoApp(page, path)
+      await expect(page.getByRole('heading', { name: 'Project not found' })).toBeVisible({
+        timeout: 20_000,
+      })
+      await expect(page.getByText(foreign.project.name)).toHaveCount(0)
+    }
     await page
       .getByRole('link', { name: /Back to All projects/ })
       .first()
@@ -89,33 +134,30 @@ test.describe('Persistence, isolation, and repeated actions', () => {
   })
 
   test('double-clicking Subscribe creates one pending payment only', async ({ page }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+    const account = await createAccount({ planId: 'free' })
+    await signIn(page.context(), account)
+    await completePaymentWindow(page)
     const consoleLog = collectConsole(page)
 
     await gotoApp(page, '/settings/billing/plans')
-    await page.getByRole('button', { name: 'Upgrade' }).first().click()
+    await page
+      .getByRole('dialog', { name: 'Choose your plan' })
+      .getByRole('article')
+      .filter({ has: page.getByRole('heading', { name: 'Pro', exact: true }) })
+      .getByRole('button', { name: 'Upgrade' })
+      .click()
     await page.getByRole('button', { name: 'Continue to checkout' }).click()
     await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Subscribe' }).dblclick()
     await expect(page).toHaveURL(/\/settings\/billing\/payments\//)
-    const billing = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? 'null'),
-      BILLING_KEY,
-    )
-    const account = billing.accounts[GOOGLE_USER.id]
-    expect(account.payments).toHaveLength(1)
-    expect(account.payments[0].status).toBe('pending')
-    expect(account.transactions).toHaveLength(1)
-    expect(account.subscription.planId).toBe('free')
+    const orders = await findPaymentOrders(account.accountId)
+    expect(orders.map(({ status }) => status)).toEqual(['pending'])
+    expect((await findSubscription(account.accountId))?.planId ?? 'free').toBe('free')
 
     await page.reload({ waitUntil: 'load' })
-    const reloaded = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? 'null'),
-      BILLING_KEY,
-    )
-    expect(reloaded.accounts[GOOGLE_USER.id].payments).toHaveLength(1)
+    await expect(page.getByRole('heading', { name: 'Payment pending' })).toBeVisible()
+    expect(await findPaymentOrders(account.accountId)).toHaveLength(1)
 
     expectCleanConsole(consoleLog)
   })

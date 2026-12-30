@@ -1,20 +1,18 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import {
-  BILLING_KEY,
-  GOOGLE_USER,
   collectConsole,
   expectCleanConsole,
   expectNoHorizontalOverflow,
   gotoApp,
-  seedCompletedProject,
-  seedSession,
   seedTheme,
 } from './helpers'
+import { createAccount, createCompletedProject, signIn } from './support/accounts'
+import { E2E_BASE_URL } from './support/environment'
+import { findProjects, findSubscription } from './support/records'
 
 test.describe.configure({ timeout: 120_000 })
 
-const PROJECT = 'proj_campus_equipment_1'
 const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'small-mobile', width: 320, height: 568 },
@@ -50,8 +48,9 @@ test.describe('Responsive and appearance', () => {
   test('user and admin surfaces stay within the viewport on mobile and tablet', async ({
     page,
   }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+    const account = await createAccount({ isAdmin: true })
+    const { projectId } = await createCompletedProject(account, 'responsive')
+    await signIn(page.context(), account)
     const consoleLog = collectConsole(page)
 
     for (const viewport of [
@@ -62,8 +61,8 @@ test.describe('Responsive and appearance', () => {
       for (const path of [
         '/app',
         '/settings/billing',
-        `/projects/${PROJECT}/prd`,
-        `/projects/${PROJECT}/tasks`,
+        `/projects/${projectId}/prd`,
+        `/projects/${projectId}/tasks`,
         '/admin',
         '/admin/users',
         '/admin/transactions',
@@ -100,7 +99,7 @@ test.describe('Responsive and appearance', () => {
     })
     const systemPage = await systemContext.newPage()
     await systemPage.emulateMedia({ colorScheme: 'dark' })
-    await systemPage.goto('http://localhost:3002/', { waitUntil: 'load' })
+    await systemPage.goto(E2E_BASE_URL, { waitUntil: 'load' })
     await expect(systemPage.locator('html')).toHaveClass(/dark/)
     await systemContext.close()
 
@@ -108,13 +107,24 @@ test.describe('Responsive and appearance', () => {
   })
 
   test('appearance switching preserves committed project and billing state', async ({ page }) => {
-    await seedSession(page.context(), GOOGLE_USER, 'completed')
-    await seedCompletedProject(page.context())
+    const account = await createAccount()
+    const { projectId } = await createCompletedProject(account, 'appearance')
+    await signIn(page.context(), account)
     await seedTheme(page.context(), 'light')
     const consoleLog = collectConsole(page)
 
-    await gotoApp(page, `/projects/${PROJECT}/tasks`)
+    await gotoApp(page, `/projects/${projectId}/tasks`)
     await expect(page.getByText('T-001').first()).toBeVisible({ timeout: 30_000 })
+
+    const readState = async () => ({
+      // Opening a workspace creates its empty conversation; that is not artifact data.
+      projects: (await findProjects(account.accountId)).map(
+        ({ assistantState: _state, assistantWriteRevision: _write, updatedAt: _at, ...kept }) =>
+          kept,
+      ),
+      subscription: await findSubscription(account.accountId),
+    })
+    const before = await readState()
 
     await page
       .getByRole('button', { name: /Account menu for Jordan Lee/ })
@@ -131,8 +141,7 @@ test.describe('Responsive and appearance', () => {
     await expect(page.locator('html')).toHaveClass(/dark/)
     await expect(page.getByText('T-001').first()).toBeVisible()
 
-    const billing = await page.evaluate((key) => localStorage.getItem(key), BILLING_KEY)
-    expect(billing === null || typeof billing === 'string').toBe(true)
+    expect(await readState()).toEqual(before)
 
     expectCleanConsole(consoleLog)
   })

@@ -1,14 +1,11 @@
 import { expect, test } from '@playwright/test'
 import {
   PENDING_IDEA_KEY,
-  PLAN_SELECTION_KEY,
-  PROJECTS_KEY,
   collectConsole,
   expectCleanConsole,
   expectNoHorizontalOverflow,
   gotoApp,
   readSessionStorage,
-  readStorage,
 } from './helpers'
 
 test.describe.configure({ timeout: 60_000 })
@@ -85,6 +82,10 @@ test.describe('Public website', () => {
 
   test('landing idea is preserved for handoff without creating a project', async ({ page }) => {
     const consoleLog = collectConsole(page)
+    const projectRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST') projectRequests.push(request.url())
+    })
     await gotoApp(page, '/')
 
     const idea = 'Campus equipment reservation app for students to borrow lab gear'
@@ -97,8 +98,8 @@ test.describe('Public website', () => {
     const pending = await readSessionStorage<{ idea: string }>(page, PENDING_IDEA_KEY)
     expect(pending?.idea).toBe(idea)
 
-    const projects = await readStorage<unknown>(page, PROJECTS_KEY)
-    expect(projects).toBeNull()
+    // No request may store the idea before the visitor has an account.
+    expect(projectRequests).toEqual([])
 
     expectCleanConsole(consoleLog)
   })
@@ -119,7 +120,7 @@ test.describe('Public website', () => {
 
     const intent = await readSessionStorage<{ planId: string; billingPeriod: string }>(
       page,
-      PLAN_SELECTION_KEY,
+      'specenter.selected-plan',
     )
     expect(intent).toMatchObject({ planId: 'pro', billingPeriod: 'yearly' })
 

@@ -279,7 +279,7 @@ Inspect `package.json` before relying on a command. The current scripts are:
 | `pnpm format`       | Oxfmt write.                                                                  |
 | `pnpm test`         | Run Vitest unit tests once.                                                   |
 | `pnpm test:watch`   | Vitest watch mode.                                                            |
-| `pnpm test:e2e`     | Playwright; starts the dev server unless one is already running.              |
+| `pnpm test:e2e`     | Playwright; builds its own server and database, never the dev ones.           |
 | `pnpm build`        | Build the client, SSR, and Nitro server output.                               |
 | `pnpm check`        | `typecheck` + `lint` + `format:check` + `test`. It does not build or run E2E. |
 
