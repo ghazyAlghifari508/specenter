@@ -742,33 +742,18 @@ function draftUnits(progress: GenerationProgress | null | undefined): DraftUnits
   return null
 }
 
-const MAX_STEP_TITLE_LENGTH = 32
-
 interface BuildStepDetails {
   ready: number
   total: number
   tasks: number
-  /** Titles of the features being planned right now. */
-  generating: string[]
 }
 
-/** Names the features being planned right now and counts only settled ones. */
-function buildStepLabel(
-  { ready, total, tasks, generating }: BuildStepDetails,
-  interrupted: boolean,
-  complete: boolean,
-): string {
-  const taskCount = `${tasks} ${tasks === 1 ? 'task' : 'tasks'}`
+/** Counts only settled features. The canvas shows which ones are being planned. */
+function buildStepLabel({ ready, total, tasks }: BuildStepDetails, complete: boolean): string {
   const features = total === 1 ? 'feature' : 'features'
-  const counted = `${ready} of ${total} ${features} ready`
-  if (interrupted) return `${counted} · ${taskCount}`
-  if (complete) return `Generated ${taskCount} for ${total} ${features}`
-  const names = generating.map((title) =>
-    title.length > MAX_STEP_TITLE_LENGTH
-      ? `${title.slice(0, MAX_STEP_TITLE_LENGTH - 1).trimEnd()}…`
-      : title,
-  )
-  return `Generating tasks${names.length > 0 ? ` for ${names.join(' and ')}` : ''} · ${counted}`
+  if (complete)
+    return `Generated ${tasks} ${tasks === 1 ? 'task' : 'tasks'} for ${total} ${features}`
+  return `${GENERATION_WRITE_LABEL.tasks} · ${ready} of ${total} ${features} ready`
 }
 
 /** Unit of the content a Spec or criteria draft is counted in. */
@@ -842,7 +827,7 @@ export function generationSteps(
   const complete = phase === 'complete'
   const unit = WRITTEN_UNIT[target]
   const writeLabel = build
-    ? buildStepLabel(build, interruption !== undefined, complete)
+    ? buildStepLabel(build, complete)
     : [
         GENERATION_WRITE_LABEL[target],
         ...(frames ? [`${frames.ready} of ${frames.total} ready`] : []),
@@ -907,15 +892,11 @@ function generationStepDetails(
     details.frames = { ready: finished ? total : ready, total }
   }
   if (progress?.tasks) {
-    const { ready, total, tasks, generating } = summarizeBuildUnits(progress.tasks.provisional)
-    const titles = new Map(
-      project?.featureCanvasState?.nodes.map((node) => [node.id, node.title] as const),
-    )
+    const { ready, total, tasks } = summarizeBuildUnits(progress.tasks.provisional)
     details.build = {
       ready: finished ? total : ready,
       total,
       tasks: complete ? (project?.taskWorkspaceState?.tasks.length ?? tasks) : tasks,
-      generating: finished ? [] : generating.flatMap((id) => titles.get(id) ?? []),
     }
   }
   return details

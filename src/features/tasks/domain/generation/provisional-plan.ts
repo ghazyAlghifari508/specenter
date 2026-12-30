@@ -182,8 +182,6 @@ export interface BuildUnitSummary {
   total: number
   ready: number
   tasks: number
-  /** Features being planned right now. */
-  generating: string[]
 }
 
 export function summarizeBuildUnits(document: BuildProvisionalDocument): BuildUnitSummary {
@@ -191,9 +189,6 @@ export function summarizeBuildUnits(document: BuildProvisionalDocument): BuildUn
     total: document.units.length,
     ready: document.units.filter((unit) => unit.status === 'ready').length,
     tasks: document.tasks.length,
-    generating: document.units
-      .filter((unit) => unit.status === 'generating')
-      .map((unit) => unit.featureId),
   }
 }
 
