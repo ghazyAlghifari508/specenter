@@ -1,9 +1,6 @@
-import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
-import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
@@ -19,7 +16,6 @@ import {
 import { readingPositionKey } from '@/features/prd/domain/reading-position'
 import { useDocumentNavigation } from '@/features/prd/hooks/use-document-navigation'
 import { buildProvisionalSpecDocument } from '@/features/prd/domain/generation/provisional-document'
-import { CanvasInlineError } from '@/features/feature-canvas/components/canvas-inline-error'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import { AcDocumentSections } from '@/features/ac/components/ac-document-sections'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
@@ -32,12 +28,7 @@ import {
 import { AcCriterionBody } from '@/features/ac/components/ac-criterion-body'
 import type { PrdJsonNode } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import {
-  operationSteps,
-  retryGeneration,
-  type GenerationTargetOperation,
-} from '../generation-manager'
-import { resolveGenerationFailureAction } from '../domain/generation-failure'
+import { operationSteps, type GenerationTargetOperation } from '../generation-manager'
 
 function isActive(operation: GenerationTargetOperation): boolean {
   return (
@@ -74,131 +65,15 @@ export function GenerationAnnouncement({
   )
 }
 
-/** Resolves the recovery that matches the actual failure responsibility. */
-function useGenerationRecovery(operation: GenerationTargetOperation, openStage: () => void) {
-  const navigate = useNavigate()
-  const { projectId, target } = operation
-  const action = resolveGenerationFailureAction(operation.failureKind)
-  const run = () => {
-    if (action.kind === 'review-scope') {
-      void navigate({ to: '/projects/$projectId/features', params: { projectId } })
-    } else if (action.kind === 'open-stage') {
-      openStage()
-    } else {
-      void retryGeneration(projectId, target)
-    }
-  }
-  return { kind: action.kind, label: action.label, run: action.kind === 'upgrade' ? null : run }
-}
-
 /**
- * Explains why a draft is incomplete without taking the draft away. It sits
- * below the document so appearing does not move what is being read.
+ * Body of an ended generation that wrote nothing. The assistant explains the
+ * outcome and owns its recovery, so this neither repeats it nor keeps loading.
  */
-export function DraftInterruptionNotice({
-  operation,
-  title,
-  openStage,
-}: {
-  operation: GenerationTargetOperation
-  title: string
-  openStage: () => void
-}) {
-  const recovery = useGenerationRecovery(operation, openStage)
-  const cancelled = operation.status === 'cancelled'
+function EmptyDraft({ label }: { label: string }) {
   return (
-    <div
-      role={cancelled ? 'status' : 'alert'}
-      data-testid="generation-draft-notice"
-      className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-surface px-5 py-2.5"
-    >
-      <p className="min-w-0 text-[13px] leading-[20px] text-foreground-secondary">
-        <span className="font-medium text-foreground">
-          {cancelled ? 'Generation stopped.' : title}
-        </span>{' '}
-        {cancelled || !operation.error ? '' : `${operation.error} `}
-        This draft is not saved.
-      </p>
-      {recovery.kind === 'upgrade' && operation.canUpgrade ? (
-        <UsageLimitAction label="View usage options" />
-      ) : recovery.run && recovery.label ? (
-        <Button variant="secondary" size="sm" className="h-7 px-2.5" onClick={recovery.run}>
-          {recovery.label}
-        </Button>
-      ) : null}
-    </div>
-  )
-}
-
-/**
- * Compact horizontal failure surface inside the affected editor area. The
- * workspace shell, tabs, assistant and any existing canonical document stay
- * visible; the recovery action matches the real failure responsibility.
- */
-export function GenerationFailurePanel({
-  operation,
-  title,
-  description,
-  backLabel,
-  onBack,
-  className,
-}: {
-  operation: GenerationTargetOperation
-  title: string
-  description: string
-  backLabel: string
-  onBack: () => void
-  className?: string
-}) {
-  const recovery = useGenerationRecovery(operation, onBack)
-  const cancelled = operation.status === 'cancelled'
-  const isInsufficient = recovery.kind === 'upgrade'
-  const isNavigation = recovery.kind === 'review-scope' || recovery.kind === 'open-stage'
-  const secondaryLabel = recovery.kind === 'review-scope' ? null : backLabel
-  const message = cancelled
-    ? 'Generation stopped'
-    : isInsufficient
-      ? operation.canUpgrade
-        ? 'Not enough AI usage'
-        : 'Usage limit reached'
-      : title
-
-  return (
-    <div
-      data-testid="generation-in-place-error"
-      className={className ?? 'mx-auto w-full max-w-[760px] px-5 py-6 sm:px-8'}
-    >
-      <div role="alert">
-        {isInsufficient && operation.canUpgrade ? (
-          <div className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-2.5">
-            <p className="min-w-0 text-[13px] leading-[18px] font-medium text-foreground">
-              {message}
-            </p>
-            <UsageLimitAction label="View usage options" />
-          </div>
-        ) : (
-          <CanvasInlineError
-            className="flex w-full items-center gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-2.5"
-            message={message}
-            actionLabel={recovery.label ?? 'Retry'}
-            onAction={recovery.run ?? undefined}
-            showActionIcon={!isNavigation}
-          />
-        )}
-      </div>
-      <p className="mt-2 px-0.5 text-[12px] leading-[18px] text-foreground-secondary">
-        {cancelled ? description : (operation.error ?? description)}
-      </p>
-      {secondaryLabel ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-2 px-0.5 text-[12px] font-medium text-foreground-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {secondaryLabel}
-        </button>
-      ) : null}
-    </div>
+    <p data-testid="generation-empty-draft" className="text-[14px] text-foreground-muted">
+      {label}
+    </p>
   )
 }
 
@@ -259,7 +134,6 @@ export function SpecGenerationView({
   project: ProjectRecord
   operation: GenerationTargetOperation
 }) {
-  const navigate = useNavigate()
   const [scrollRequest, setScrollRequest] = useState<{
     sectionId: string
     nonce: number
@@ -274,8 +148,6 @@ export function SpecGenerationView({
   const interrupted = isInterrupted(operation)
   const headings = draft?.headings ?? []
 
-  const backToScope = () =>
-    void navigate({ to: '/projects/$projectId/features', params: { projectId: project.id } })
   const selectSection = (sectionId: string) =>
     setScrollRequest((previous) => ({ sectionId, nonce: (previous?.nonce ?? 0) + 1 }))
 
@@ -295,26 +167,10 @@ export function SpecGenerationView({
         streaming={isActive(operation)}
         placeholder={
           draft ? null : interrupted ? (
-            <GenerationFailurePanel
-              operation={operation}
-              title="Couldn't generate the Spec"
-              description="Your scope is unchanged. Try again or return to Scope."
-              backLabel="Back to Scope"
-              onBack={backToScope}
-              className="w-full"
-            />
+            <EmptyDraft label="No sections have been written yet." />
           ) : (
             <DocumentSkeleton label="Generating the Spec document" />
           )
-        }
-        notice={
-          draft && interrupted ? (
-            <DraftInterruptionNotice
-              operation={operation}
-              title="Couldn't finish the Spec."
-              openStage={backToScope}
-            />
-          ) : null
         }
         outlinePicker={
           headings.length > 0 ? (
@@ -348,7 +204,6 @@ export function AcGenerationView({
   project: ProjectRecord
   operation: GenerationTargetOperation
 }) {
-  const navigate = useNavigate()
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const partial = operation.progress?.ac?.result
@@ -406,9 +261,6 @@ export function AcGenerationView({
     onActiveSectionChange: setActiveSectionId,
   })
 
-  const backToSpec = () =>
-    void navigate({ to: '/projects/$projectId/prd', params: { projectId: project.id } })
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <GenerationAnnouncement operation={operation} />
@@ -424,15 +276,6 @@ export function AcGenerationView({
             artwork={<DocumentBannerArtwork className="h-full w-full" />}
             className="mb-10"
           />
-        }
-        notice={
-          hasDraft && interrupted ? (
-            <DraftInterruptionNotice
-              operation={operation}
-              title="Couldn't finish the acceptance criteria."
-              openStage={backToSpec}
-            />
-          ) : null
         }
         outlinePicker={
           hasDraft ? (
@@ -487,14 +330,7 @@ export function AcGenerationView({
               <AcDocumentSections sections={sections.appendix} />
             </article>
           ) : interrupted ? (
-            <GenerationFailurePanel
-              operation={operation}
-              title="Couldn't generate acceptance criteria"
-              description="Your Spec is saved. Try again or return to your document."
-              backLabel="Back to Spec"
-              onBack={backToSpec}
-              className="w-full"
-            />
+            <EmptyDraft label="No criteria have been written yet." />
           ) : (
             <DocumentSkeleton label="Generating acceptance criteria" />
           )}

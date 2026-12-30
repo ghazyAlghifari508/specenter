@@ -139,12 +139,15 @@ export interface ProjectAssistantContextValue {
   lastAttempt: (ProjectAssistantSubmitOptions & { message: string }) | null
   selectedContext: SelectedProjectAssistantContext | null
   assistantOpen: boolean
+  /** Whether an assistant panel is on screen, which not every page has. */
+  assistantVisible: boolean
   pendingReview: { target: ProjectAssistantArtifactTarget; proposalId: string } | null
   setDraft: (value: string) => void
   setTarget: (target: ProjectAssistantArtifactTarget) => void
   setSelectedContext: (context: SelectedProjectAssistantContext | null) => void
   clearSelectedContext: () => void
   setAssistantOpen: (open: boolean) => void
+  setAssistantVisible: (visible: boolean) => void
   activateArtifact: (target: ProjectAssistantArtifactTarget) => Promise<void>
   ensureInitialized: (target: ProjectAssistantArtifactTarget) => Promise<void>
   createConversation: () => Promise<void>
@@ -230,6 +233,7 @@ export function ProjectAssistantProvider({
   })
   const submittingRef = useRef(false)
   const [assistantOpen, setAssistantOpen] = useState(true)
+  const [assistantVisible, setAssistantVisible] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<ProjectAssistantFailure | null>(null)
   const [lastAttempt, setLastAttempt] = useState<
@@ -895,12 +899,14 @@ export function ProjectAssistantProvider({
       lastAttempt,
       selectedContext,
       assistantOpen,
+      assistantVisible,
       pendingReview,
       setDraft,
       setTarget,
       setSelectedContext,
       clearSelectedContext,
       setAssistantOpen,
+      setAssistantVisible,
       activateArtifact,
       ensureInitialized,
       createConversation,
@@ -926,6 +932,7 @@ export function ProjectAssistantProvider({
       lastAttempt,
       selectedContext,
       assistantOpen,
+      assistantVisible,
       pendingReview,
       setDraft,
       setTarget,

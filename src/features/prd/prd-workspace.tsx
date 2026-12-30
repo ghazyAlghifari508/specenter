@@ -44,6 +44,7 @@ import {
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import { recoverGenerationOperations } from '@/features/generation/generation-manager'
+import { useGenerationStartNotice } from '@/features/generation/components/generation-notices'
 import { SpecGenerationView } from '@/features/generation/components/generation-progress'
 import type {
   PrdConversation,
@@ -167,6 +168,9 @@ function PrdWorkspaceSession({
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
   const toast = useToast()
+  const { report: reportStartFailure, clear: clearStartNotice } = useGenerationStartNotice(
+    () => void executeGenerateAc(),
+  )
   const assistant = useProjectAssistant()
   const generation = useGenerationWorkflow(project.id)
   const { activateArtifact, consumePendingReview, pendingReview, assistantOpen, setAssistantOpen } =
@@ -226,8 +230,6 @@ function PrdWorkspaceSession({
     const proposalId = consumePendingReview('prd')
     if (proposalId) setReviewProposalId(proposalId)
   }, [consumePendingReview, pendingReview])
-
-  const [actionError, setActionError] = useState<string | null>(null)
 
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>(
     shouldPersistInitialSeed ? 'dirty' : 'saved',
@@ -619,11 +621,12 @@ function PrdWorkspaceSession({
       return
     }
     const current = workspaceRef.current
-    setActionError(null)
+    clearStartNotice()
     if (saveState !== 'saved' || !isOnline) {
       const saved = await persistStateNow(current)
       if (!saved) {
-        setActionError(
+        reportStartFailure(
+          'ac',
           "Your Spec couldn't be saved, so acceptance criteria generation did not start. Retry saving and try again.",
         )
         return
@@ -631,14 +634,23 @@ function PrdWorkspaceSession({
     }
     const started = generation.startAcGeneration({ project, prdWorkspaceState: current })
     if (!started.ok) {
-      setActionError(started.error ?? "Couldn't start acceptance criteria generation.")
+      reportStartFailure('ac', started.error ?? "Couldn't start acceptance criteria generation.")
       return
     }
     await navigate({
       to: '/projects/$projectId/ac',
       params: { projectId: project.id },
     })
-  }, [generation, isOnline, navigate, persistStateNow, project, saveState])
+  }, [
+    clearStartNotice,
+    generation,
+    isOnline,
+    navigate,
+    persistStateNow,
+    project,
+    reportStartFailure,
+    saveState,
+  ])
 
   const handleTogglePanel = useCallback(
     (panel: Exclude<WorkspacePanelId, null>) => {
@@ -900,23 +912,6 @@ function PrdWorkspaceSession({
         {!isOnline ? <PrdOfflineBanner /> : null}
         {saveState === 'error' ? (
           <PrdSaveErrorBanner onRetry={() => void persistStateNow(workspaceRef.current)} />
-        ) : null}
-        {actionError ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
-          >
-            <span>{actionError}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-[12px]"
-              onClick={() => setActionError(null)}
-            >
-              Dismiss
-            </Button>
-          </div>
         ) : null}
         {project.acceptanceCriteriaGenerationResult &&
         project.downstreamArtifactStatus?.acNeedsReview ? (

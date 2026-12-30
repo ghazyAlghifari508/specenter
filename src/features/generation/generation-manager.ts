@@ -1220,8 +1220,8 @@ export interface LiveGenerationAnswer {
   status: 'thinking' | 'streaming' | 'complete' | 'error' | 'cancelled'
   steps: ProjectAssistantExecutionStep[]
   error?: string
-  /** Present while the operation can be retried. */
-  retryLabel?: string
+  /** Present once the operation was interrupted. */
+  interruption?: { failureKind?: GenerationFailureKind; canUpgrade?: boolean }
 }
 
 /**
@@ -1245,8 +1245,19 @@ export function getLiveGenerationAnswer(
   return value
 }
 
+const DRAFT_NOT_SAVED = 'The draft so far is not saved.'
+
+/** Whether an ended operation left something readable in the workspace. */
+function hasDraft(progress: GenerationProgress | undefined): boolean {
+  const units = draftUnits(progress)
+  if (units) return units.ready > 0
+  return Boolean(
+    progress?.prd?.provisional?.sections.length || progress?.ac?.result.criteria.length,
+  )
+}
+
 function readGenerationAnswer(internal: InternalOperation): LiveGenerationAnswer {
-  const { status, error, failureKind } = internal.snapshot
+  const { status, error, failureKind, canUpgrade, progress } = internal.snapshot
   if (status === 'completed') {
     return { status: 'complete', steps: currentSteps(internal, 'complete') }
   }
@@ -1256,8 +1267,11 @@ function readGenerationAnswer(internal: InternalOperation): LiveGenerationAnswer
     return {
       status: interruption,
       steps: currentSteps(internal, phase, interruption),
-      ...(error ? { error } : {}),
-      retryLabel: failureKind === 'save-failed' ? 'Retry saving' : 'Retry',
+      ...(error ? { error: hasDraft(progress) ? `${error} ${DRAFT_NOT_SAVED}` : error } : {}),
+      interruption: {
+        ...(failureKind ? { failureKind } : {}),
+        ...(canUpgrade ? { canUpgrade } : {}),
+      },
     }
   }
   return {

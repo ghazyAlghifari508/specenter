@@ -265,6 +265,18 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
+  /** The workspace menu leads back to Scope while the Spec has no content. */
+  async function returnToScope() {
+    const menu = container.querySelector<HTMLElement>('[aria-label="Project menu for InvoiceFlow"]')
+    await clickElement(menu)
+    await flushUi(4)
+    const item = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (entry) => entry.textContent?.includes('Scope'),
+    )
+    await clickElement(item ?? null)
+    await flushUi(6)
+  }
+
   it('renders the Features Map as the single Scope artifact with no Wireframe tab', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
@@ -465,12 +477,13 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(10)
-
-    expect(container.textContent).toContain('Usage limit reached')
+    const response = container.querySelector('[data-ai-answer-status="error"]')
+    expect(response?.textContent).toContain('Usage limit reached')
     expect(container.textContent).not.toContain('View plans')
+    expect(container.textContent).not.toContain('View usage options')
+    expect(findButtonByText(container, 'Retry')).not.toBeNull()
 
-    await clickElement(findButtonByText(container, 'Back to Scope'))
-    await flushUi(4)
+    await returnToScope()
     expect(container.textContent).toContain('Generate Spec')
   })
 
@@ -488,11 +501,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(8)
-    expect(container.textContent).toContain('Not enough AI usage')
-    expect(container.textContent).toContain('View usage options')
+    const response = container.querySelector('[data-ai-answer-status="error"]')
+    expect(response?.textContent).toContain('View usage options')
+    expect(response?.textContent).toContain('Retry')
 
-    await clickElement(findButtonByText(container, 'Back to Scope'))
-    await flushUi(4)
+    await returnToScope()
     expect(container.textContent).toContain('Generate Spec')
   })
 

@@ -36,7 +36,6 @@ export interface PrdEditorProps {
   draft?: boolean
   /** Rendered in the document area while there is no content yet. */
   placeholder?: ReactNode
-  notice?: ReactNode
 }
 
 export function PrdEditor({
@@ -57,7 +56,6 @@ export function PrdEditor({
   streaming = false,
   draft = false,
   placeholder,
-  notice,
 }: PrdEditorProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const appliedRevisionRef = useRef<string>(documentRevision)
@@ -143,7 +141,6 @@ export function PrdEditor({
       banner={<PrdHeaderBanner projectName={projectName} className="mb-10" />}
       outlinePicker={outlinePicker}
       tocContent={tocContent}
-      notice={notice}
       onJumpToLatest={canJumpToLatest ? jumpToLatest : undefined}
     >
       <PrdDocumentFrame className="relative">

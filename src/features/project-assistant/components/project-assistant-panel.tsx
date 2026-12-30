@@ -59,7 +59,13 @@ import {
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
+import { Link } from '@tanstack/react-router'
 import { retryGeneration } from '@/features/generation/generation-manager'
+import {
+  GENERATION_SOURCES,
+  resolveGenerationFailureAction,
+} from '@/features/generation/domain/generation-failure'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import { useLiveGenerationAnswer } from '@/features/generation/generation-workflow'
 import { AiAnswer, type AiAnswerStatus } from './ai-answer'
 import { GeneratedArtifactCard } from './generated-artifact-card'
@@ -919,16 +925,38 @@ function GenerationAnswer({
   const interrupted = (value: AiAnswerStatus) => value === 'error' || value === 'stopped'
   const text =
     live?.error ?? (interrupted(status) && !interrupted(answerStatus) ? '' : message.content)
+  const interruption = target ? live?.interruption : undefined
+  const recovery = interruption
+    ? resolveGenerationFailureAction(interruption.failureKind, target)
+    : null
+  // A generation of a changed or missing source fails again until it is reviewed.
+  const opensSource = recovery?.kind === 'review-source' || recovery?.kind === 'open-stage'
   return (
     <AiAnswer
       text={text}
       status={answerStatus}
       {...(steps ? { steps } : {})}
-      {...(live?.retryLabel && target
+      {...(recovery && target && !opensSource
         ? {
             onRegenerate: () => void retryGeneration(projectId, target),
-            regenerateLabel: live.retryLabel,
+            regenerateLabel: recovery.label,
           }
+        : {})}
+      {...(recovery && target && opensSource
+        ? {
+            actions: (
+              <Link
+                to={GENERATION_SOURCES[target].route}
+                params={{ projectId }}
+                className="inline-flex items-center rounded-[6px] px-1.5 py-1 font-medium text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                {recovery.label}
+              </Link>
+            ),
+          }
+        : {})}
+      {...(interruption?.canUpgrade
+        ? { actions: <UsageLimitAction label="View usage options" className="h-7 px-2.5" /> }
         : {})}
     />
   )

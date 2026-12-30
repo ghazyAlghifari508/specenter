@@ -256,10 +256,9 @@ describe('workspace generation lifecycle', () => {
     const stored = JSON.stringify(response()?.steps)
 
     records.set(OP_A, record(OP_A, 'running', { ...draft('One', 'Two', 'Three'), summary: '' }))
-    await vi.waitFor(
-      () => expect(activeLabel()).toBe('Writing specification · 3 sections'),
-      { timeout: 3_000 },
-    )
+    await vi.waitFor(() => expect(activeLabel()).toBe('Writing specification · 3 sections'), {
+      timeout: 3_000,
+    })
     expect(JSON.stringify(response()?.steps)).toBe(stored)
   })
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type {
   ProjectAssistantArtifactTarget,
   SelectedProjectAssistantContext,
@@ -96,6 +96,11 @@ export function ProjectAssistantWorkspacePanel({
   onNavigateArtifact,
 }: ProjectAssistantWorkspacePanelProps) {
   const assistant = useProjectAssistant()
+  const { setAssistantVisible } = assistant
+  useEffect(() => {
+    setAssistantVisible(true)
+    return () => setAssistantVisible(false)
+  }, [setAssistantVisible])
   const proposalViews = useMemo(
     () => (assistant.project ? getProjectAssistantProposalViews(assistant.project) : {}),
     [assistant.project],

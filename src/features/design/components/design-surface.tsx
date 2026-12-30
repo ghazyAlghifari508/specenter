@@ -1,16 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import {
-  DraftInterruptionNotice,
-  GenerationAnnouncement,
-  GenerationFailurePanel,
-} from '@/features/generation/components/generation-progress'
+import { GenerationAnnouncement } from '@/features/generation/components/generation-progress'
 import {
   isActiveGenerationStatus,
   retryDesignFrame,
   saveDesignDraftContent,
   saveDesignDraftLayout,
-  type GenerationTargetOperation,
 } from '@/features/generation/generation-manager'
 import {
   useDesignDraftChanges,
@@ -20,10 +14,6 @@ import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import { buildDraftDesignArtifact } from '../domain/generation/draft-artifact'
 import {
-  unfinishedDesignFrames,
-  type DesignProvisionalDocument,
-} from '../domain/generation/provisional-design'
-import {
   DesignCanvas,
   type DesignCanvasDraft,
   type DesignCanvasLayoutPatch,
@@ -31,25 +21,6 @@ import {
   type DesignContentCommitInput,
   type DesignContentCommitResult,
 } from './design-canvas'
-
-/** Whether the frames themselves already explain the failure and offer the retry. */
-function framesExplainFailure(
-  operation: GenerationTargetOperation,
-  provisional: DesignProvisionalDocument,
-): boolean {
-  if (operation.status !== 'failed') return false
-  if (operation.failureKind !== 'generation' && operation.failureKind !== 'interrupted') {
-    return false
-  }
-  // Frames that never ran, or a design without any ready frame, need the
-  // recovery of the whole operation.
-  const unfinished = unfinishedDesignFrames(provisional)
-  return (
-    provisional.screens.length > 0 &&
-    unfinished.length > 0 &&
-    unfinished.every((frame) => frame.status === 'failed')
-  )
-}
 
 export interface DesignSurfaceProps extends Omit<DesignCanvasProps, 'artifact' | 'draft'> {
   project: ProjectRecord
@@ -64,7 +35,6 @@ export interface DesignSurfaceProps extends Omit<DesignCanvasProps, 'artifact' |
  * them.
  */
 export function DesignSurface({ project, artifact, ...canvas }: DesignSurfaceProps) {
-  const navigate = useNavigate()
   const operation = useGenerationOperation(project.id, 'design')
   const pending = artifact === null
   const changes = useDesignDraftChanges(project.id)
@@ -121,12 +91,7 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
       }
     : {}
   const interrupted =
-    pending && operation && (operation.status === 'failed' || operation.status === 'cancelled')
-      ? operation
-      : null
-  const backToAc = () =>
-    void navigate({ to: '/projects/$projectId/ac', params: { projectId: project.id } })
-
+    pending && (operation?.status === 'failed' || operation?.status === 'cancelled')
   if (!displayed) return null
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -138,30 +103,16 @@ export function DesignSurface({ project, artifact, ...canvas }: DesignSurfacePro
           </p>
         ) : null}
         {interrupted && !provisional ? (
-          <div className="absolute inset-x-0 top-12 z-20">
-            <GenerationFailurePanel
-              operation={interrupted}
-              title="Couldn't generate the design"
-              description="Your Spec and acceptance criteria are unchanged. Try again."
-              backLabel="Back to acceptance criteria"
-              onBack={backToAc}
-            />
-          </div>
+          <p
+            data-testid="generation-empty-draft"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-[13px] text-foreground-muted"
+          >
+            No screens have been generated yet.
+          </p>
         ) : null}
       </div>
       {pending && operation && !interrupted ? (
         <GenerationAnnouncement operation={operation} />
-      ) : null}
-      {interrupted && provisional && !framesExplainFailure(interrupted, provisional) ? (
-        <DraftInterruptionNotice
-          operation={interrupted}
-          title={
-            interrupted.failureKind === 'save-failed'
-              ? "Couldn't save the design."
-              : "Couldn't finish the design."
-          }
-          openStage={backToAc}
-        />
       ) : null}
     </div>
   )

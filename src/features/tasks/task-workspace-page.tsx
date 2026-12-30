@@ -16,13 +16,8 @@ import {
   recoverGenerationOperations,
   retryBuildFeature,
   saveBuildDraftChanges,
-  type GenerationTargetOperation,
 } from '@/features/generation/generation-manager'
-import {
-  DraftInterruptionNotice,
-  GenerationAnnouncement,
-  GenerationFailurePanel,
-} from '@/features/generation/components/generation-progress'
+import { GenerationAnnouncement } from '@/features/generation/components/generation-progress'
 import { AlertTriangle, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
@@ -50,7 +45,6 @@ import {
   EMPTY_BUILD_DRAFT_CHANGES,
   recordBuildDraftChanges,
 } from './domain/generation/draft-workspace'
-import { unfinishedBuildUnits } from './domain/generation/provisional-plan'
 import { detectBuildPersistenceActions } from './domain/build-persistence'
 import { shouldDeferExternalWorkspaceSync } from './domain/workspace-sync'
 import {
@@ -77,19 +71,6 @@ import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
-
-/** Whether the one branch that failed already explains it and offers the retry. */
-function branchExplainsFailure(operation: GenerationTargetOperation, view: TaskViewId): boolean {
-  if (view !== 'canvas' || operation.status !== 'failed') return false
-  if (operation.failureKind !== 'generation' && operation.failureKind !== 'interrupted') {
-    return false
-  }
-  const provisional = operation.progress?.tasks?.provisional
-  const unfinished = provisional ? unfinishedBuildUnits(provisional) : []
-  return (
-    unfinished.length === 1 && unfinished[0]!.status === 'failed' && provisional!.units.length > 1
-  )
-}
 
 export interface TaskWorkspacePageProps {
   projectId: string
@@ -506,10 +487,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const designNotApplicable = project
     ? resolveDesignApplicability(project) === 'not-applicable'
     : false
-  const interrupted =
-    draftOperation && (draftOperation.status === 'failed' || draftOperation.status === 'cancelled')
-      ? draftOperation
-      : null
   const implementationActions = useWorkspaceImplementationActions(project, {
     tasks: draft ? undefined : workspace?.tasks,
     onExportUnavailable: () => navigateToArtifact('prd'),
@@ -805,28 +782,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             ) : null}
             {draftOperation && draftActive ? (
               <GenerationAnnouncement operation={draftOperation} project={project} />
-            ) : null}
-            {interrupted && !draftDocument ? (
-              <GenerationFailurePanel
-                operation={interrupted}
-                title="Couldn't generate the build plan"
-                description="Your Spec, acceptance criteria, and design are unchanged. Try again."
-                backLabel="Back to acceptance criteria"
-                onBack={() => navigateToArtifact('ac')}
-              />
-            ) : null}
-            {interrupted &&
-            draftDocument &&
-            !branchExplainsFailure(interrupted, workspace.activeView) ? (
-              <DraftInterruptionNotice
-                operation={interrupted}
-                title={
-                  interrupted.failureKind === 'save-failed'
-                    ? "Couldn't save the build plan."
-                    : "Couldn't finish the build plan."
-                }
-                openStage={() => navigateToArtifact('ac')}
-              />
             ) : null}
           </div>
 

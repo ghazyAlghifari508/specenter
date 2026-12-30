@@ -644,9 +644,14 @@ describe('Build workspace while the plan is a draft', () => {
 
     expect(group('feat_add')?.textContent).toContain('Build the expense form')
     expect(group('feat_list')?.textContent).toContain('Show the expense table')
-    expect(
-      container.querySelector('[data-testid="generation-draft-notice"]')?.textContent,
-    ).toContain('This draft is not saved.')
+    // The assistant response is the only place that explains and recovers it.
+    const recoveries = Array.from(document.querySelectorAll('button')).filter(
+      (button) => button.textContent === 'Retry saving',
+    )
+    expect(recoveries).toHaveLength(1)
+    expect(recoveries[0]?.closest('[data-ai-answer-status="error"]')?.textContent).toContain(
+      'The draft so far is not saved.',
+    )
     expect((await saved())?.taskWorkspaceState).toBeUndefined()
 
     await press('Retry saving')

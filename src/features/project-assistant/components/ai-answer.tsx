@@ -37,6 +37,8 @@ export interface AiAnswerProps {
   steps?: readonly AiAnswerStep[]
   onRegenerate?: () => void
   regenerateLabel?: string
+  /** Further recovery next to, or instead of, a retry. */
+  actions?: ReactNode
   meta?: ReactNode
   className?: string
 }
@@ -136,6 +138,7 @@ export function AiAnswer({
   steps,
   onRegenerate,
   regenerateLabel = 'Retry',
+  actions,
   meta,
   className,
 }: AiAnswerProps) {
@@ -163,7 +166,8 @@ export function AiAnswer({
     }
   }
 
-  const hasActions = text.trim().length > 0 || Boolean(onRegenerate) || Boolean(meta)
+  const hasActions =
+    text.trim().length > 0 || Boolean(onRegenerate) || Boolean(actions) || Boolean(meta)
 
   return (
     <div
@@ -186,7 +190,7 @@ export function AiAnswer({
         </div>
       ) : null}
       {hasActions && !busy ? (
-        <div className="flex items-center gap-1 pt-0.5 text-[12px] leading-[18px] text-foreground-muted">
+        <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[12px] leading-[18px] text-foreground-muted">
           {text.trim().length > 0 ? (
             <button
               type="button"
@@ -212,6 +216,7 @@ export function AiAnswer({
               <span>{regenerateLabel}</span>
             </button>
           ) : null}
+          {actions}
           {meta ? <span className="ml-auto">{meta}</span> : null}
         </div>
       ) : null}

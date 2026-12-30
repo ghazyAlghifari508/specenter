@@ -36,6 +36,7 @@ import {
   GenerationOperation,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
+import { useGenerationStartNotice } from '@/features/generation/components/generation-notices'
 import { AcGenerationView } from '@/features/generation/components/generation-progress'
 import { AcCriterionBody } from './components/ac-criterion-body'
 import {
@@ -122,11 +123,6 @@ interface AcWorkspaceSessionProps {
   targetCriterionId?: string
   generationResult: AcceptanceCriteriaGenerationResult | null
   projectService: ProjectService
-}
-
-interface AcActionError {
-  message: string
-  target: 'design' | 'tasks'
 }
 
 function formatCriterionField(
@@ -409,7 +405,11 @@ function AcWorkspaceSession({
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [applyFailureProposalId, setApplyFailureProposalId] = useState<string | null>(null)
   const [taskReviewOpen, setTaskReviewOpen] = useState(false)
-  const [actionError, setActionError] = useState<AcActionError | null>(null)
+  const startNotice = useGenerationStartNotice((target) => {
+    if (target === 'ac') void handleGenerateFromPrd()
+    else if (target === 'design') void startDesignGeneration()
+    else void launchTaskGeneration(false)
+  })
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
@@ -775,7 +775,7 @@ function AcWorkspaceSession({
   }
 
   async function handleGenerateFromPrd() {
-    setActionError(null)
+    startNotice.clear()
     if (!document || !project.prdWorkspaceState) {
       setNotice('A confirmed Spec is required before generating criteria.')
       return
@@ -786,7 +786,7 @@ function AcWorkspaceSession({
       prdWorkspaceState: project.prdWorkspaceState,
     })
     if (!started.ok) {
-      setNotice(started.error ?? 'Could not generate acceptance criteria.')
+      startNotice.report('ac', started.error ?? 'Could not generate acceptance criteria.')
     }
   }
 
@@ -801,21 +801,15 @@ function AcWorkspaceSession({
       return
     }
     if (!document) {
-      setActionError({
-        target: 'design',
-        message: 'A confirmed Spec is required before generating design.',
-      })
+      startNotice.report('design', 'A confirmed Spec is required before generating design.')
       return
     }
     const snapshot = workspaceRef.current
     if (snapshot.criteria.length === 0) {
-      setActionError({
-        target: 'design',
-        message: 'Generate acceptance criteria before generating design.',
-      })
+      startNotice.report('design', 'Generate acceptance criteria before generating design.')
       return
     }
-    setActionError(null)
+    startNotice.clear()
     const needsPersist =
       saveState !== 'saved' ||
       !project.acWorkspaceState ||
@@ -823,11 +817,10 @@ function AcWorkspaceSession({
     if (!isOnline || needsPersist) {
       const saved = await persistNow(snapshot)
       if (!saved) {
-        setActionError({
-          target: 'design',
-          message:
-            'Acceptance criteria could not be saved before design generation. Retry the save, then try again.',
-        })
+        startNotice.report(
+          'design',
+          'Acceptance criteria could not be saved before design generation. Retry the save, then try again.',
+        )
         return
       }
     }
@@ -837,10 +830,7 @@ function AcWorkspaceSession({
       acWorkspace: snapshot,
     })
     if (!started.ok) {
-      setActionError({
-        target: 'design',
-        message: started.error ?? "Couldn't start design generation.",
-      })
+      startNotice.report('design', started.error ?? "Couldn't start design generation.")
       return
     }
     await navigate({
@@ -869,19 +859,16 @@ function AcWorkspaceSession({
         return
       }
       if (check.kind === 'precondition') {
-        setActionError({ target: 'tasks', message: check.message })
+        startNotice.report('tasks', check.message)
         return
       }
     }
     if (!activeDocument) {
-      setActionError({
-        target: 'tasks',
-        message: 'A confirmed Spec is required before generating tasks.',
-      })
+      startNotice.report('tasks', 'A confirmed Spec is required before generating tasks.')
       return
     }
     setTaskReviewOpen(false)
-    setActionError(null)
+    startNotice.clear()
     const needsPersist =
       saveState !== 'saved' ||
       !project.acWorkspaceState ||
@@ -889,11 +876,10 @@ function AcWorkspaceSession({
     if (!isOnline || needsPersist) {
       const saved = await persistNow(snapshot)
       if (!saved) {
-        setActionError({
-          target: 'tasks',
-          message:
-            'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
-        })
+        startNotice.report(
+          'tasks',
+          'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
+        )
         return
       }
     }
@@ -903,10 +889,7 @@ function AcWorkspaceSession({
       document: activeDocument,
     })
     if (!started.ok) {
-      setActionError({
-        target: 'tasks',
-        message: started.error ?? "Couldn't start build plan generation.",
-      })
+      startNotice.report('tasks', started.error ?? "Couldn't start build plan generation.")
       return
     }
     await navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } })
@@ -1167,35 +1150,6 @@ function AcWorkspaceSession({
                 onRetry={() => handleApplyProposal(applyFailureProposal.id)}
               />
             ) : null}
-            {actionError ? (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
-              >
-                <span>{actionError.message}</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      actionError.target === 'design'
-                        ? void startDesignGeneration()
-                        : void launchTaskGeneration(false)
-                    }
-                    className="rounded-[6px] border border-border px-2 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover"
-                  >
-                    Retry
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActionError(null)}
-                    className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
             <div className="contents">
               {workspaceState.partialGeneration && !historicalVersion ? (
                 <AcPartialGenerationState

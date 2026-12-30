@@ -3,13 +3,17 @@ import { resolveGenerationFailureAction } from '@/features/generation/domain/gen
 import { describeSpecDrift, specDriftMessage } from '@/features/prd/domain/generation/spec-drift'
 
 describe('generation failure recovery mapping', () => {
-  it('offers Review scope for a meaningful source change', () => {
+  it('leads a meaningful source change to the stage that was read', () => {
     const action = resolveGenerationFailureAction('source-conflict')
     expect(action).toMatchObject({
-      kind: 'review-scope',
-      label: 'Review scope',
+      kind: 'review-source',
+      label: 'Review Scope',
       retriesSave: false,
     })
+    expect(resolveGenerationFailureAction('source-conflict', 'ac').label).toBe('Review Spec')
+    expect(resolveGenerationFailureAction('precondition', 'design').label).toBe(
+      'Open acceptance criteria',
+    )
   })
 
   it('offers Retry saving only for an acceptance/save failure', () => {

@@ -252,37 +252,31 @@ describe('streaming documents', () => {
     expect(container.textContent).not.toMatch(/provisional/i)
   })
 
-  it('explains an interrupted draft beside the document and offers the right recovery', async () => {
-    const update = await mountSpec(
-      specOperation([section('Overview', 'A shared ledger.')], {
+  it('leaves an interrupted draft as it was and its recovery to the assistant', async () => {
+    const written = [section('Overview', 'A shared ledger.')]
+    const update = await mountSpec(specOperation(written))
+    const layout = scroller()?.parentElement?.parentElement
+    const regions = layout?.childElementCount
+    await update(
+      specOperation(written, {
         status: 'failed',
         failureKind: 'generation',
         error: 'The AI provider is unavailable.',
       }),
     )
-    const notice = () => container.querySelector('[data-testid="generation-draft-notice"]')
-    expect(notice()?.textContent).toContain('The AI provider is unavailable.')
-    expect(notice()?.textContent).toMatch(/not saved/i)
-    expect(notice()?.querySelector('button')?.textContent).toBe('Retry')
-    expect(container.querySelector('[data-testid="generation-in-place-error"]')).toBeNull()
-
-    await update(
-      specOperation([section('Overview', 'A shared ledger.')], {
-        status: 'failed',
-        failureKind: 'save-failed',
-        error: 'Storage is unavailable.',
-      }),
+    expect(container.textContent).toContain('A shared ledger.')
+    expect(container.textContent).not.toContain('The AI provider is unavailable.')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    const names = Array.from(container.querySelectorAll('button')).map(
+      (button) => button.textContent,
     )
-    expect(notice()?.querySelector('button')?.textContent).toBe('Retry saving')
-
-    await update(specOperation([section('Overview', 'A shared ledger.')]))
-    expect(notice()).toBeNull()
+    expect(names.filter((name) => /retry/i.test(name ?? ''))).toEqual([])
+    expect(layout?.childElementCount).toBe(regions)
   })
 
-  it('shows the recovery panel in the same layout when nothing was written', async () => {
+  it('stops loading in the same layout when nothing was written', async () => {
     await mountSpec(specOperation([], { status: 'failed', error: 'The request timed out.' }))
-    expect(scroller()).not.toBeNull()
-    expect(container.querySelector('[data-testid="generation-in-place-error"]')).not.toBeNull()
+    expect(scroller()?.textContent).toContain('No sections have been written yet.')
     expect(container.querySelector('[data-testid="document-generation-skeleton"]')).toBeNull()
   })
 
@@ -330,6 +324,6 @@ describe('streaming documents', () => {
     )
     expect(container.querySelector('article')?.textContent).toContain('The transaction is saved.')
     expect(outline()).toEqual(['Project-wide'])
-    expect(container.querySelector('[data-testid="generation-draft-notice"]')).not.toBeNull()
+    expect(container.querySelector('[role="alert"], [role="status"]')?.textContent ?? '').toBe('')
   })
 })

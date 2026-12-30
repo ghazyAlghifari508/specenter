@@ -7,6 +7,7 @@ import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useGenerationStartNotice } from '@/features/generation/components/generation-notices'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
 import {
   ProjectAssistantBoundary,
@@ -153,7 +154,7 @@ function DesignWorkspacePageContent({
     [project, saveAcMutation],
   )
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const startNotice = useGenerationStartNotice(() => void startBuildGeneration())
   const [proposalError, setProposalError] = useState<string | null>(null)
   const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false)
@@ -221,17 +222,18 @@ function DesignWorkspacePageContent({
         void navigate({ to: '/projects/$projectId/ac', params: { projectId } })
         return
       }
-      setActionError(check.message)
+      startNotice.report('tasks', check.message)
       return
     }
     if (!activeDocument) {
-      setActionError('A confirmed Spec is required before generating tasks.')
+      startNotice.report('tasks', 'A confirmed Spec is required before generating tasks.')
       return
     }
-    setActionError(null)
+    startNotice.clear()
     const savedProject = await persistTaskSnapshot(normalizeAcWorkspace(snapshot, project.id))
     if (!savedProject) {
-      setActionError(
+      startNotice.report(
+        'tasks',
         'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
       )
       return
@@ -242,7 +244,7 @@ function DesignWorkspacePageContent({
       document: activeDocument,
     })
     if (!started.ok) {
-      setActionError(started.error ?? "Couldn't start build plan generation.")
+      startNotice.report('tasks', started.error ?? "Couldn't start build plan generation.")
       return
     }
     await navigate({ to: '/projects/$projectId/tasks', params: { projectId } })
@@ -612,30 +614,6 @@ function DesignWorkspacePageContent({
         onPrimaryAction={() => void startBuildGeneration()}
       >
         <div className="flex h-full min-h-0 flex-col">
-          {actionError ? (
-            <div
-              role="alert"
-              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
-            >
-              <span>{actionError}</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void startBuildGeneration()}
-                  className="rounded-[6px] border border-border px-2 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover"
-                >
-                  Retry
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActionError(null)}
-                  className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ) : null}
           {proposalError ? (
             <div
               role="alert"

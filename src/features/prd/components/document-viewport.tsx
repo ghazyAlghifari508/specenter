@@ -15,8 +15,6 @@ export interface DocumentViewportProps {
   scrollTestId?: string
   /** Set while newer generated content is out of view. */
   onJumpToLatest?: () => void
-  /** Message below the document; it never displaces what is being read. */
-  notice?: ReactNode
 }
 
 /**
@@ -38,7 +36,6 @@ export function DocumentViewport({
   onScroll,
   scrollTestId,
   onJumpToLatest,
-  notice,
 }: DocumentViewportProps) {
   return (
     <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -78,7 +75,6 @@ export function DocumentViewport({
           </button>
         ) : null}
       </div>
-      {notice}
     </div>
   )
 }
