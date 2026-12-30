@@ -687,7 +687,7 @@ export type RecoverWorkspaceGenerationResult =
   | {
       ok: true
       operationId: string | null
-      /** Failed or cancelled operation whose validated partial draft is readable. */
+      /** Failed or cancelled operation to retry, preferably one that kept a draft. */
       partialOperationId?: string
     }
   | AiOperationFailure

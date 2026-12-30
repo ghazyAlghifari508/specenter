@@ -717,6 +717,19 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       }
     }
 
+    // Nothing was written yet: the failure itself can still be retried later.
+    const silent = await start(() => {
+      const failure = Promise.reject(new Error('provider unreachable'))
+      failure.catch(() => undefined)
+      return { partials: (async function* () {})(), completed: failure }
+    })
+    expect((await silent.job).status).toBe('failed')
+    expect(await recoverSpecGenerationOperation({ projectId }, actor.request)).toEqual({
+      ok: true,
+      operationId: null,
+      partialOperationId: silent.operationId,
+    })
+
     // The provider dies in a burst: the newest received text must not be lost.
     const failing = await start(() => {
       const failure = Promise.reject(new Error('provider connection lost'))

@@ -33,7 +33,10 @@ import {
   resolveFeatureGenerationSource,
 } from './feature-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
-import { resolveIdempotentOperationId } from './operation-identity'
+import {
+  findLatestOperationForFingerprint,
+  resolveIdempotentOperationId,
+} from './operation-identity'
 import { recoverableOperationProgress } from './operation-progress'
 import {
   finalizeOperationFailure,
@@ -421,8 +424,19 @@ export async function findRecoverableWorkspaceGeneration(input: {
 }): Promise<{ ok: true; operationId: string | null; partialOperationId?: string }> {
   const operation = await findRecoverableDurableOperation(input)
   if (operation) return { ok: true, operationId: operation.id }
-  const partial = await findPartialDurableOperation(input)
-  return { ok: true, operationId: null, ...(partial ? { partialOperationId: partial.id } : {}) }
+  // Without a draft to continue, the newest failure still says what happened and
+  // can be retried after the page was closed.
+  const interrupted =
+    (await findPartialDurableOperation(input)) ??
+    (await findLatestOperationForFingerprint({
+      ...input,
+      requestFingerprint: input.fingerprint,
+    }))
+  return {
+    ok: true,
+    operationId: null,
+    ...(interrupted ? { partialOperationId: interrupted.id } : {}),
+  }
 }
 
 export async function recoverFeatureGenerationOperation(input: unknown, request?: Request) {
