@@ -109,6 +109,7 @@ const COMMON_SYSTEM_PROMPT = [
   'Answer the user’s question directly and specifically. When the user requests a concrete change, return the matching structured proposal; otherwise return proposal null (or kind "none").',
   'A proposal is a reviewable suggestion, not an applied change. Do not claim that anything has been applied.',
   'Scope changes are allowed from any workspace target: use proposal kind "scope" with add/modify/remove changes. Only use exact existing node ids for modify/remove; new nodes use unique refs and parentRef.',
+  'When the requested behavior is a new capability that no confirmed scope node covers, return a scope proposal for it instead of writing it into the artifact, and say so in assistantMessage. Behavior that refines a confirmed scope node belongs in the artifact.',
   'Never change more than the user requested. Preserve unrelated content, identities and confirmed decisions.',
   'Return exactly one JSON object with keys "assistantMessage" (non-empty string) and "proposal" (null when no concrete change is requested, or the matching proposal object). Do not wrap the JSON in markdown fences and do not add prose outside the JSON.',
   'When a concrete change is requested, return the matching proposal with all required fields. When the request is already satisfied or cannot be expressed as a valid proposal, return proposal null and explain why in assistantMessage instead of fabricating a change.',

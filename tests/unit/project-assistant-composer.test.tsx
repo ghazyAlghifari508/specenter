@@ -412,10 +412,9 @@ describe('assistant composer auto-growth', () => {
     const shortcut: ContextualShortcut = {
       id: 'prd-extend-feat',
       label: 'Extend Checkout',
-      icon: 'plus',
+      icon: 'add',
       prompt: 'Extend the functional requirements for Checkout in the Shopfront Spec.',
       target: 'prd',
-      action: { kind: 'simple', key: 'extend-feature' },
     }
     await render({ shortcuts: [shortcut], draft: '' })
     const strip = container.querySelector('[data-testid="assistant-shortcut-strip"]')!
@@ -437,10 +436,9 @@ describe('assistant composer auto-growth', () => {
     const shortcut: ContextualShortcut = {
       id: 'ac-revise',
       label: 'Clarify selected criterion',
-      icon: 'pencil',
+      icon: 'edit',
       prompt: 'Revise acceptance criterion AC-001 (Checkout screen shows errors) in Shopfront.',
       target: 'ac',
-      action: { kind: 'simple', key: 'revise-criterion' },
     }
     const send = () =>
       act(async () => {

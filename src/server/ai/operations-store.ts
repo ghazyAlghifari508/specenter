@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm'
 import { getDatabase, type SpecenterDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import type { AiAttemptStatus, AiUsageStatus } from '@/db/schema/ai'
@@ -19,6 +19,7 @@ import { boundProvisionalScope } from '@/features/feature-canvas/domain/generati
 import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
+import { AI_BACKGROUND_OPERATION_TYPES } from './operation-definitions'
 import { recoverableOperationProgress } from './operation-progress'
 import type { NormalizedUsage } from './usage'
 
@@ -307,7 +308,12 @@ export async function getOperationForAccount(
   return row ?? null
 }
 
-export async function countActiveOperationsForAccount(accountId: string): Promise<number> {
+/** Active operations the user requested, or the ones running in the background. */
+export async function countActiveOperationsForAccount(
+  accountId: string,
+  kind: 'requested' | 'background' = 'requested',
+): Promise<number> {
+  const inKind = kind === 'background' ? inArray : notInArray
   const [result] = await getDatabase()
     .select({ activeCount: sql<number>`count(*)::int` })
     .from(schema.executionOperations)
@@ -315,6 +321,7 @@ export async function countActiveOperationsForAccount(accountId: string): Promis
       and(
         eq(schema.executionOperations.accountId, accountId),
         inArray(schema.executionOperations.status, [...ACTIVE_STATUSES]),
+        inKind(schema.executionOperations.operationType, [...AI_BACKGROUND_OPERATION_TYPES]),
       ),
     )
   return result?.activeCount ?? 0

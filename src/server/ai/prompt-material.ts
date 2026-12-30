@@ -64,6 +64,45 @@ export function specSections(
     .map(({ lines, nodeIds }) => ({ text: lines.join('\n'), nodeIds }))
 }
 
+/** Heading and text of one section with everything nested in it. */
+export function specSectionById(
+  document: Pick<PrdDocumentRow, 'content'>,
+  sectionId: string,
+): { title: string; text: string } | null {
+  const blocks = document.content.content ?? []
+  const start = blocks.findIndex(
+    (block) => block.type === 'heading' && block.attrs?.blockId === sectionId,
+  )
+  const heading = blocks[start]
+  if (!heading) return null
+  const levelOf = (block: PrdJsonNode) =>
+    typeof block.attrs?.level === 'number' ? block.attrs.level : 2
+  const next = blocks.findIndex(
+    (block, index) =>
+      index > start && block.type === 'heading' && levelOf(block) <= levelOf(heading),
+  )
+  return {
+    title: plainText(heading).trim(),
+    text: blocks
+      .slice(start + 1, next === -1 ? undefined : next)
+      .map((block) => plainText(block).trim())
+      .filter(Boolean)
+      .join('\n'),
+  }
+}
+
+/** The words a person sees on a generated screen, without markup or styling. */
+export function visibleHtmlText(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(head|style|script|svg|template)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(?:nbsp|#160);/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** How much material of each kind did not fit into a prompt. Counts only, never content. */
 export type PromptOmissions = Record<string, number>
 

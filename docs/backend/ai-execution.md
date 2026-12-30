@@ -123,15 +123,17 @@ an opt-in `stream` option used by Spec and AC generation.
 | `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500                         | 3                                    |
 | `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000                        | 3                                    |
 | `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000                        | 3                                    |
-| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000                        | 3                                    |
-| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 plan, 24000 per screen | 3 plan, 4 per screen, 30 calls total |
-| `build.generate-plan`                    | worker, project-scoped (multi-call)   | 420s    | 12000 per feature            | 3 per feature, 16 repeats total      |
+| `ac.generate-criteria`                   | worker, project-scoped                | 300s    | 32000                        | 5                                    |
+| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 24000 plan, 64000 per screen | 3 plan, 4 per screen, 30 calls total |
+| `build.generate-plan`                    | worker, project-scoped (multi-call)   | 420s    | 24000 per feature            | 3 per feature, 16 repeats total      |
 | `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000                        | 2                                    |
+| `workspace.suggest`                      | interactive, background               | 90s     | 8000                         | 2                                    |
 | `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500                         | 3                                    |
 
 Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
-operation safeguard 3; maximum transient input snapshot 256 KiB; queue
+operation safeguard 3 (background operations have their own limit of 2 and
+never count against it); maximum transient input snapshot 256 KiB; queue
 expiration 480 seconds (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`), above the
 longest operation deadline (420s Design and Build).
 
@@ -159,6 +161,15 @@ remain readable. `discovery.recommend-answer` is one focused request and
 `discovery.recommend-all-answers` is one structured batch for unanswered
 questions in the current phase (no second follow-up recommendation call).
 
+`workspace.suggest` proposes product improvements beside the assistant composer.
+It reads only saved artifacts; the client sends the workspace and the identity
+of the selected section, criterion, screen or tasks. Its fingerprint is that
+material, so unchanged content returns the stored result without a provider
+request. `selectSuggestions()` rejects artifact checks, repetitions of existing
+content, excluded Scope and incomplete text. Artifact completeness is the job of
+the generation pipelines, never of a suggestion. When none are available the
+composer shows none; there are no template fallbacks.
+
 ## Structured execution boundary
 
 `executeStructured()` in `src/server/ai/execution.ts`:
@@ -184,6 +195,11 @@ replaces the linear backoff with an exponential one for provider and network
 failures. Design and Build set them. A response that ends before its output is
 complete is retryable `invalid-output` with detail `output-truncated`, and the
 repair prompt asks for a more compact object.
+
+The default structured generator receives every response as a stream, also when
+no caller observes partials: the gateway holds non-streaming responses, and
+identical requests took several times longer that way. It still returns one
+complete response.
 
 Streaming execution uses `executeStructuredStream()` and `executeTextStream()`
 with the same attempt/cancellation/usage hooks; partial text is never treated

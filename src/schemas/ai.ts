@@ -66,6 +66,7 @@ export const AI_OPERATION_TYPE_VALUES = [
   'design.generate-screens',
   'build.generate-plan',
   'workspace.assist',
+  'workspace.suggest',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -228,6 +229,61 @@ export const WorkspaceAssistInputSchema = z.strictObject({
 })
 export type WorkspaceAssistInput = z.infer<typeof WorkspaceAssistInputSchema>
 
+/** The part of an artifact the user selected; the server reads its content. */
+export const WorkspaceSuggestionSelectionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('section'), sectionId: z.string().min(1).max(300) }),
+  z.strictObject({ kind: z.literal('criterion'), criterionId: z.string().min(1).max(300) }),
+  z.strictObject({
+    kind: z.literal('screen'),
+    screenId: z.string().min(1).max(300),
+    element: z.string().trim().min(1).max(200).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('tasks'),
+    taskIds: z.array(z.string().min(1).max(300)).min(1).max(20),
+  }),
+])
+export type WorkspaceSuggestionSelection = z.infer<typeof WorkspaceSuggestionSelectionSchema>
+
+export const WorkspaceSuggestInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  target: ProjectAssistantArtifactTargetSchema,
+  selection: WorkspaceSuggestionSelectionSchema.nullable().optional(),
+})
+export type WorkspaceSuggestInput = z.infer<typeof WorkspaceSuggestInputSchema>
+
+export const WORKSPACE_SUGGESTION_ICONS = [
+  'add',
+  'edit',
+  'flow',
+  'content',
+  'search',
+  'filter',
+  'notification',
+  'security',
+  'performance',
+  'media',
+  'people',
+  'payment',
+  'schedule',
+  'data',
+  'settings',
+] as const
+
+export const WorkspaceSuggestionSchema = z.object({
+  label: z.string().trim().min(1).max(200),
+  prompt: z.string().trim().min(1).max(2_000),
+  icon: z.enum(WORKSPACE_SUGGESTION_ICONS),
+})
+export type WorkspaceSuggestion = z.infer<typeof WorkspaceSuggestionSchema>
+
+export const WorkspaceSuggestResultSchema = z.object({
+  projectId: ProjectIdSchema,
+  target: ProjectAssistantArtifactTargetSchema,
+  suggestions: z.array(WorkspaceSuggestionSchema).min(1).max(10),
+})
+export type WorkspaceSuggestResultPayload = z.infer<typeof WorkspaceSuggestResultSchema>
+
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
   z.object({
     operationType: z.literal('tech-stack.generate-features'),
@@ -252,6 +308,10 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
   z.object({
     operationType: z.literal('workspace.assist'),
     result: WorkspaceAssistResultSchema,
+  }),
+  z.object({
+    operationType: z.literal('workspace.suggest'),
+    result: WorkspaceSuggestResultSchema,
   }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),

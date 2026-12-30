@@ -6,7 +6,12 @@ import { AI_OPERATION_TYPE_VALUES, type AiFailureReason, type AiOperationType } 
 import { resolveAccountEntitlements } from '@/server/billing/entitlements'
 import { resolveEffectiveAccountRestriction } from '@/server/restrictions'
 import { AiOperationError } from './errors'
-import { AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT, AI_OPERATION_LIMITS } from './operation-definitions'
+import {
+  AI_BACKGROUND_OPERATION_TYPES,
+  AI_MAX_ACTIVE_BACKGROUND_OPERATIONS_PER_ACCOUNT,
+  AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT,
+  AI_OPERATION_LIMITS,
+} from './operation-definitions'
 import { countActiveOperationsForAccount } from './operations-store'
 
 /**
@@ -123,8 +128,16 @@ export async function evaluateAiOperationAccess(
   }
 
   if (options.checkCapacity !== false) {
-    const limit = options.maxActiveOperations ?? AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT
-    const active = await countActiveOperationsForAccount(input.accountId)
+    const background = AI_BACKGROUND_OPERATION_TYPES.includes(input.operationType)
+    const limit =
+      options.maxActiveOperations ??
+      (background
+        ? AI_MAX_ACTIVE_BACKGROUND_OPERATIONS_PER_ACCOUNT
+        : AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT)
+    const active = await countActiveOperationsForAccount(
+      input.accountId,
+      background ? 'background' : 'requested',
+    )
     if (active >= limit) {
       return { allowed: false, reason: 'concurrency-limit' }
     }

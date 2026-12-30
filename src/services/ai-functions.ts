@@ -189,6 +189,16 @@ export const assistWorkspaceFn = createServerFn({ method: 'POST' })
     return assistWorkspaceOperation(data, getRequest())
   })
 
+export const suggestWorkspaceFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ suggestWorkspaceOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/workspace-suggestions'),
+      import('@tanstack/react-start/server'),
+    ])
+    return suggestWorkspaceOperation(data, getRequest())
+  })
+
 export const recoverBuildGenerationFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }) => {

@@ -125,6 +125,14 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 2,
     backoffBaseMs: 250,
   },
+  // Suggested next steps beside the composer. Nobody waits for them, so one
+  // repair is enough and a failure simply leaves the suggestions out.
+  'workspace.suggest': {
+    timeoutMs: 90_000,
+    maxOutputTokens: 8_000,
+    maxAttempts: 2,
+    backoffBaseMs: 250,
+  },
 }
 
 export function resolveExecutionLimits(
@@ -140,5 +148,11 @@ export const AI_WORKER_CONCURRENCY = 2
 export const AI_CANCELLATION_POLL_INTERVAL_MS = 500
 /** Interim per-account active operation safeguard (not a commercial quota). */
 export const AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT = 3
+/**
+ * Operations the user did not ask for. They have their own small limit, so they
+ * can never take a place from a request the user is waiting for.
+ */
+export const AI_BACKGROUND_OPERATION_TYPES: readonly AiOperationType[] = ['workspace.suggest']
+export const AI_MAX_ACTIVE_BACKGROUND_OPERATIONS_PER_ACCOUNT = 2
 /** Maximum serialized transient Discovery input bytes accepted per request. */
 export const AI_MAX_TRANSIENT_INPUT_BYTES = 256 * 1024

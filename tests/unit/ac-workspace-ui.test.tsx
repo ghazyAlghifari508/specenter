@@ -26,6 +26,7 @@ import { ProjectAssistantProvider } from '@/features/project-assistant/project-a
 import { ToastProvider } from '@/components/ui/toast'
 import { ThemeProvider } from '@/lib/theme'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
+import type { WorkspaceSuggestionService } from '@/services/workspace-suggestions'
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
@@ -73,6 +74,16 @@ const GENERATION: AcceptanceCriteriaGenerationResult = {
     },
   ],
   generatedAt: '2026-11-29T10:00:00.000Z',
+}
+
+const suggestionService: WorkspaceSuggestionService = {
+  suggest: async () => [
+    {
+      label: 'Handle zero amounts',
+      prompt: 'Define how an expense with an invalid amount of zero is rejected and explained.',
+      icon: 'edit',
+    },
+  ],
 }
 
 async function flushUi(rounds = 12) {
@@ -195,6 +206,7 @@ describe('F15 AC workspace UI', () => {
             projectId={projectId}
             projectService={projectService}
             services={{
+              suggestions: suggestionService,
               prd: mockPrdAssistantService,
               ac: createMockAcAssistantService(),
               design: mockDesignAssistantService,
@@ -599,7 +611,7 @@ describe('F15 AC workspace UI', () => {
     const shortcutStrip = container.querySelector('[data-testid="assistant-shortcut-strip"]')
     expect(shortcutStrip).not.toBeNull()
     const shortcuts = Array.from(shortcutStrip?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-    expect(shortcuts.length).toBeGreaterThan(0)
+    expect(shortcuts.map((button) => button.textContent)).toEqual(['Handle zero amounts'])
     expect(shortcutStrip?.className).not.toMatch(/\bborder\b/)
     expect(shortcutStrip?.className).not.toContain('shadow')
     await act(async () => shortcuts[0]?.click())

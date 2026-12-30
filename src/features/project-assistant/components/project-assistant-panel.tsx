@@ -1,21 +1,29 @@
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
+  CalendarDays,
   Check,
   ChevronDown,
+  CreditCard,
+  Database,
   FileText,
+  Gauge,
   House,
+  Image,
   ListChecks,
+  ListFilter,
   MessageSquare,
   PanelLeftClose,
   PanelsTopLeft,
   Pencil,
   Plus,
+  Search,
   Settings2,
-  Split,
+  ShieldCheck,
   Square,
-  Trash2,
   Type,
+  Users,
   Workflow,
   X,
   type LucideIcon,
@@ -47,10 +55,7 @@ import type {
   ProjectAssistantMessage,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
-import type {
-  ContextualShortcut,
-  ShortcutIconKey,
-} from '@/features/project-assistant/domain/contextual-shortcuts'
+import type { ContextualShortcut } from '@/features/project-assistant/domain/contextual-shortcuts'
 import {
   formatConversationLastActivity,
   resolveConversationTitle,
@@ -76,14 +81,21 @@ import {
   resolveComposerMaxHeight,
 } from './composer-autosize'
 
-const SHORTCUT_ICONS: Record<ShortcutIconKey, LucideIcon> = {
-  'file-text': FileText,
-  workflow: Workflow,
-  plus: Plus,
-  pencil: Pencil,
-  split: Split,
-  type: Type,
-  trash: Trash2,
+const SHORTCUT_ICONS: Record<ContextualShortcut['icon'], LucideIcon> = {
+  add: Plus,
+  edit: Pencil,
+  flow: Workflow,
+  content: FileText,
+  search: Search,
+  filter: ListFilter,
+  notification: Bell,
+  security: ShieldCheck,
+  performance: Gauge,
+  media: Image,
+  people: Users,
+  payment: CreditCard,
+  schedule: CalendarDays,
+  data: Database,
   settings: Settings2,
 }
 

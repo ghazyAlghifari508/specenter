@@ -22,7 +22,6 @@ import {
   DESIGN_SCREEN_SYSTEM_PROMPT,
 } from '@/server/ai/design-generation'
 import { assistWorkspaceForAccount } from '@/server/ai/workspace-assistant'
-import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { getProject } from '@/server/project-lifecycle'
 import {
   acceptAcGeneration,
@@ -349,12 +348,9 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
       if (!outcome.ok) throw new Error(outcome.reason)
       return outcome.result
     }
-    const suggestion = generateContextualShortcuts({
-      target: 'design',
-      project: accepted.project,
-    })[0]!
-    expect(suggestion.prompt).toContain('Garden dashboard')
-    const suggested = await ask(suggestion.prompt)
+    const suggested = await ask(
+      'On the Garden dashboard screen, show which plots need watering today.',
+    )
     expect(assistantPrompt).toContain('Two plots are ready for planting.')
     expect(assistantPrompt).toContain('The user records a planting with a positive quantity.')
     expect(suggested.proposal).toMatchObject({

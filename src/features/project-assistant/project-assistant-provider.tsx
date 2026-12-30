@@ -43,12 +43,17 @@ import {
   useSaveProjectAssistantStateMutation,
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectService } from '@/services/projects'
+import { getArtifactBaseRevision } from './domain/artifact-revision'
 import {
   serverAcAssistantService,
   serverDesignAssistantService,
   serverPrdAssistantService,
   serverTaskAssistantService,
 } from '@/services/assistant-client'
+import {
+  serverWorkspaceSuggestionService,
+  type WorkspaceSuggestionService,
+} from '@/services/workspace-suggestions'
 import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
@@ -141,6 +146,7 @@ export interface ProjectAssistantContextValue {
   assistantOpen: boolean
   /** Whether an assistant panel is on screen, which not every page has. */
   assistantVisible: boolean
+  suggestionService: WorkspaceSuggestionService
   pendingReview: { target: ProjectAssistantArtifactTarget; proposalId: string } | null
   setDraft: (value: string) => void
   setTarget: (target: ProjectAssistantArtifactTarget) => void
@@ -164,7 +170,12 @@ export interface ProjectAssistantContextValue {
 
 const ProjectAssistantContext = createContext<ProjectAssistantContextValue | null>(null)
 
-const DEFAULT_SERVICES: ProjectAssistantServices = {
+export interface ProjectAssistantProviderServices extends ProjectAssistantServices {
+  suggestions: WorkspaceSuggestionService
+}
+
+const DEFAULT_SERVICES: ProjectAssistantProviderServices = {
+  suggestions: serverWorkspaceSuggestionService,
   prd: serverPrdAssistantService,
   ac: serverAcAssistantService,
   design: serverDesignAssistantService,
@@ -174,7 +185,7 @@ const DEFAULT_SERVICES: ProjectAssistantServices = {
 export interface ProjectAssistantProviderProps {
   projectId: string
   projectService?: ProjectService
-  services?: Partial<ProjectAssistantServices>
+  services?: Partial<ProjectAssistantProviderServices>
   children: ReactNode
 }
 
@@ -900,6 +911,7 @@ export function ProjectAssistantProvider({
       selectedContext,
       assistantOpen,
       assistantVisible,
+      suggestionService: services.suggestions,
       pendingReview,
       setDraft,
       setTarget,
@@ -933,6 +945,7 @@ export function ProjectAssistantProvider({
       selectedContext,
       assistantOpen,
       assistantVisible,
+      services.suggestions,
       pendingReview,
       setDraft,
       setTarget,
@@ -965,7 +978,7 @@ export function ProjectAssistantBoundary({
 }: {
   projectId: string
   projectService?: ProjectService
-  services?: Partial<ProjectAssistantServices>
+  services?: Partial<ProjectAssistantProviderServices>
   children: ReactNode
 }) {
   const existing = useContext(ProjectAssistantContext)
@@ -1091,33 +1104,4 @@ function isSelectedContextStillValid(
     if (!description.ok) return false
   }
   return true
-}
-
-function getArtifactBaseRevision(
-  project: ProjectRecord,
-  target: ProjectAssistantArtifactTarget,
-): string {
-  if (target === 'prd') return project.prdWorkspaceState?.document.documentRevision ?? ''
-  if (target === 'ac') {
-    return (
-      project.acWorkspaceState?.revision ??
-      (project.acceptanceCriteriaGenerationResult
-        ? createAcWorkspaceFromGeneration(
-            project.id,
-            project.acceptanceCriteriaGenerationResult,
-            undefined,
-            project.featureCanvasState?.nodes ?? [],
-          ).revision
-        : '') ??
-      ''
-    )
-  }
-  if (target === 'design') return project.designGenerationResult?.versionId ?? ''
-  return (
-    project.taskWorkspaceState?.planRevision ??
-    (project.taskGenerationResult
-      ? initializeTaskWorkspace(project.id, project.taskGenerationResult).planRevision
-      : '') ??
-    ''
-  )
 }
