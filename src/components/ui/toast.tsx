@@ -46,13 +46,9 @@ function ToastList() {
             ) : null}
           </div>
           {toast.actionProps ? (
-            <BaseToast.Action
-              {...toast.actionProps}
-              className={cn(
-                'shrink-0 text-[13px] font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent',
-                toast.actionProps.className,
-              )}
-            />
+            // Applies `toast.actionProps` itself; passing them again would run
+            // the click handler twice.
+            <BaseToast.Action className="shrink-0 text-[13px] font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent" />
           ) : null}
           <BaseToast.Close
             aria-label="Dismiss notification"
