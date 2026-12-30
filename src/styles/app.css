@@ -988,11 +988,12 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .step-label-shimmer {
   background-image: linear-gradient(
     100deg,
-    var(--step-shimmer-base) 0%,
-    var(--step-shimmer-peak) 45%,
-    var(--step-shimmer-base) 90%
+    var(--step-shimmer-base) 35%,
+    var(--step-shimmer-peak) 50%,
+    var(--step-shimmer-base) 65%
   );
-  background-size: 220% 100%;
+  /* Three widths: every position covers the whole label, so no glyph drops out. */
+  background-size: 300% 100%;
   background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1007,10 +1008,10 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 
 @keyframes specenter-step-shimmer {
   from {
-    background-position: 130% 0;
+    background-position: 100% 0;
   }
   to {
-    background-position: -30% 0;
+    background-position: 0% 0;
   }
 }
 
