@@ -60,7 +60,7 @@ import type { ProjectAssistantFailure } from '@/features/project-assistant/proje
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
 import { retryGeneration } from '@/features/generation/generation-manager'
-import { useGenerationRetryLabel } from '@/features/generation/generation-workflow'
+import { useLiveGenerationAnswer } from '@/features/generation/generation-workflow'
 import { AiAnswer, type AiAnswerStatus } from './ai-answer'
 import { GeneratedArtifactCard } from './generated-artifact-card'
 import {
@@ -909,19 +909,25 @@ function GenerationAnswer({
   status: AiAnswerStatus
   projectId: string
 }) {
-  const target = message.generation?.target
-  const retryLabel = useGenerationRetryLabel(projectId, target, message.generation?.operationId)
+  const generation = message.generation
+  const target = generation?.target
+  const live = useLiveGenerationAnswer(projectId, target, message.id)
+  const steps = live?.steps ?? (generation?.kind === 'completion' ? generation.steps : undefined)
+  const answerStatus = live ? mapGenerationAnswerStatus(live.status) : status
+  // The stored text follows a phase change with a delay. Until then the text of
+  // the previous phase, such as an old failure, must not describe this one.
+  const interrupted = (value: AiAnswerStatus) => value === 'error' || value === 'stopped'
+  const text =
+    live?.error ?? (interrupted(status) && !interrupted(answerStatus) ? '' : message.content)
   return (
     <AiAnswer
-      text={message.content}
-      status={status}
-      {...(message.generation?.kind === 'completion' && message.generation.steps
-        ? { steps: message.generation.steps }
-        : {})}
-      {...(retryLabel && target
+      text={text}
+      status={answerStatus}
+      {...(steps ? { steps } : {})}
+      {...(live?.retryLabel && target
         ? {
             onRegenerate: () => void retryGeneration(projectId, target),
-            regenerateLabel: retryLabel,
+            regenerateLabel: live.retryLabel,
           }
         : {})}
     />

@@ -126,7 +126,7 @@ describe('AiAnswer', () => {
       steps: [
         { id: 'context', kind: 'context', label: 'Reading project scope', state: 'complete' },
         { id: 'write', kind: 'write', label: 'Generating designs · 1 of 4 ready', state: 'active' },
-        { id: 'save', kind: 'save', label: 'Saving design', state: 'pending' },
+        { id: 'save', kind: 'save', label: 'Saving designs', state: 'pending' },
       ],
     })
     const active = container.querySelector('[data-step-state="active"]')
@@ -143,6 +143,15 @@ describe('AiAnswer', () => {
     expect(pending?.querySelector('.step-label-shimmer')).toBeNull()
     // The label still carries the real provider counters.
     expect(active?.textContent).toContain('Generating designs · 1 of 4 ready')
+  })
+
+  it('marks a finished step with a check and keeps the icon of its kind while it waits', () => {
+    const step = { id: 'save', kind: 'save', label: 'Saving designs' } as const
+    const icon = () => container.querySelector('li svg')?.getAttribute('class') ?? ''
+    render({ text: '', status: 'streaming', steps: [{ ...step, state: 'pending' }] })
+    expect(icon()).toContain('lucide-save')
+    render({ text: '', status: 'streaming', steps: [{ ...step, state: 'complete' }] })
+    expect(icon()).toContain('lucide-check')
   })
 
   it('distinguishes a stopped step from a failed one in words, not only in color', () => {

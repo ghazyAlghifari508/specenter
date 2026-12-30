@@ -127,6 +127,8 @@ export type GenerationStatus =
   | 'failed'
   | 'cancelled'
 
+type ActiveGenerationStatus = Extract<GenerationStatus, 'preparing' | 'generating' | 'saving'>
+
 export type GenerationFailureKind =
   | 'generation'
   | 'save-failed'
@@ -155,13 +157,17 @@ function progressFromOperation(operation: AiOperationPublicRecord): GenerationPr
   return mapped.prd || mapped.ac || mapped.design || mapped.tasks ? mapped : null
 }
 
-const UNIT_STEPS_THROTTLE = new Map<string, { signature: string; at: number }>()
-
 export interface GenerationTargetOperation {
   projectId: string
   target: GenerationTarget
   operationId: string
   status: GenerationStatus
+  /** Last active status; tells which step an ended operation was in. */
+  phase?: ActiveGenerationStatus
+  /** What the server reported last; unset until it registered the operation. */
+  serverState?: 'queued' | 'running'
+  /** Provider attempts the server started for this operation. */
+  attempt?: number
   error?: string
   failureKind?: GenerationFailureKind
   canUpgrade?: boolean
@@ -252,6 +258,8 @@ interface InternalOperation {
   completedAssistant?: boolean
   /** Durable server operation id, set once the server owns the operation. */
   serverOperationId?: string
+  /** Last answer read for this operation and the snapshot it was read from. */
+  answer?: { snapshot: GenerationTargetOperation; value: LiveGenerationAnswer }
   /** Draft this attempt continues; still valid when the attempt never wrote one. */
   unitRetry?: DraftUnitRetry
 }
@@ -371,12 +379,29 @@ function updateOperation(
   const state = getState(projectId)
   const internal = state.internals[target]
   if (!internal) return null
-  internal.snapshot = { ...internal.snapshot, ...patch, updatedAt: nowIso() }
+  const { status } = patch
+  const active = status === 'preparing' || status === 'generating' || status === 'saving'
+  internal.snapshot = {
+    ...internal.snapshot,
+    ...patch,
+    ...(active ? { phase: status } : {}),
+    updatedAt: nowIso(),
+  }
   refreshSnapshots(state)
   persistActiveOperations(projectId, state)
   emit(projectId)
   return internal
 }
+
+/** Clears everything the previous attempt reported. */
+const NEW_ATTEMPT = {
+  status: 'preparing',
+  serverState: undefined,
+  attempt: undefined,
+  error: undefined,
+  failureKind: undefined,
+  canUpgrade: undefined,
+} as const satisfies Partial<GenerationTargetOperation>
 
 function setNewOperation(projectId: string, internal: InternalOperation): InternalOperation {
   const state = getState(projectId)
@@ -652,8 +677,8 @@ const GENERATION_CONTEXT_LABEL: Record<GenerationTarget, string> = {
 const GENERATION_WRITE_LABEL: Record<GenerationTarget, string> = {
   prd: 'Writing specification',
   ac: 'Writing acceptance criteria',
-  design: 'Designing screens',
-  tasks: 'Planning build tasks',
+  design: 'Generating designs',
+  tasks: 'Generating tasks',
 }
 
 const GENERATION_WRITE_KIND: Record<
@@ -669,8 +694,16 @@ const GENERATION_WRITE_KIND: Record<
 const GENERATION_SAVE_LABEL: Record<GenerationTarget, string> = {
   prd: 'Saving specification',
   ac: 'Saving acceptance criteria',
-  design: 'Saving design',
+  design: 'Saving designs',
   tasks: 'Saving build plan',
+}
+
+/** The last step once the artifact is stored. */
+const GENERATION_DONE_LABEL: Record<GenerationTarget, string> = {
+  prd: 'Specification generated',
+  ac: 'Acceptance criteria generated',
+  design: 'Designs generated',
+  tasks: 'Build plan generated',
 }
 
 type GenerationPhase = 'preparing' | 'generating' | 'saving' | 'complete'
@@ -711,64 +744,37 @@ function draftUnits(progress: GenerationProgress | null | undefined): DraftUnits
 
 const MAX_STEP_TITLE_LENGTH = 32
 
+interface BuildStepDetails {
+  ready: number
+  total: number
+  tasks: number
+  /** Titles of the features being planned right now. */
+  generating: string[]
+}
+
 /** Names the features being planned right now and counts only settled ones. */
 function buildStepLabel(
-  document: BuildProvisionalDocument,
-  titles: ReadonlyMap<string, string>,
+  { ready, total, tasks, generating }: BuildStepDetails,
   interrupted: boolean,
+  complete: boolean,
 ): string {
-  const { ready, total, tasks, generating } = summarizeBuildUnits(document)
   const taskCount = `${tasks} ${tasks === 1 ? 'task' : 'tasks'}`
-  const counted = `${ready} of ${total} ${total === 1 ? 'feature' : 'features'} ready`
+  const features = total === 1 ? 'feature' : 'features'
+  const counted = `${ready} of ${total} ${features} ready`
   if (interrupted) return `${counted} · ${taskCount}`
-  if (ready >= total) {
-    return `Generated ${taskCount} for ${total} ${total === 1 ? 'feature' : 'features'}`
-  }
-  const names = generating
-    .flatMap((id) => titles.get(id) ?? [])
-    .map((title) =>
-      title.length > MAX_STEP_TITLE_LENGTH
-        ? `${title.slice(0, MAX_STEP_TITLE_LENGTH - 1).trimEnd()}…`
-        : title,
-    )
+  if (complete) return `Generated ${taskCount} for ${total} ${features}`
+  const names = generating.map((title) =>
+    title.length > MAX_STEP_TITLE_LENGTH
+      ? `${title.slice(0, MAX_STEP_TITLE_LENGTH - 1).trimEnd()}…`
+      : title,
+  )
   return `Generating tasks${names.length > 0 ? ` for ${names.join(' and ')}` : ''} · ${counted}`
 }
 
-/**
- * Spec and AC counters come from the draft the worker persisted, so a label
- * only ever reports sections or criteria that actually exist.
- */
-function specStepLabel(
-  spec: SpecProvisionalDocument | undefined,
-  interrupted: boolean,
-  complete: boolean,
-): string {
-  const count = spec?.sections.length ?? 0
-  if (count === 0) return GENERATION_WRITE_LABEL.prd
-  const sections = `${count} ${count === 1 ? 'section' : 'sections'}`
-  if (interrupted) return `Specification · ${sections} written`
-  return complete ? `Generated specification · ${sections}` : `Writing specification · ${sections}`
-}
-
-function acStepLabel(
-  ac: AcceptanceCriteriaGenerationResult | undefined,
-  interrupted: boolean,
-  complete: boolean,
-): string {
-  const count = ac?.criteria.length ?? 0
-  if (count === 0) return GENERATION_WRITE_LABEL.ac
-  const criteria = `${count} ${count === 1 ? 'criterion' : 'criteria'}`
-  if (interrupted) return `Acceptance criteria · ${criteria} written`
-  return complete
-    ? `Generated acceptance criteria · ${criteria}`
-    : `Writing acceptance criteria · ${criteria}`
-}
-
-function frameStepLabel(design: DesignProvisionalDocument, interrupted: boolean): string {
-  const { ready, total } = summarizeDesignFrames(design)
-  if (interrupted) return `${ready} of ${total} frames ready`
-  if (ready >= total) return `Generated ${total} ${total === 1 ? 'frame' : 'frames'}`
-  return `Generating designs · ${ready} of ${total} ready`
+/** Unit of the content a Spec or criteria draft is counted in. */
+const WRITTEN_UNIT: Partial<Record<GenerationTarget, readonly [one: string, many: string]>> = {
+  prd: ['section', 'sections'],
+  ac: ['criterion', 'criteria'],
 }
 
 /** Explains a partial result by what the user has and what is missing. */
@@ -805,105 +811,138 @@ function settledProgress(internal: InternalOperation): Pick<GenerationTargetOper
   return { progress }
 }
 
+/** Measured parts of an operation, for its step labels. */
+interface GenerationStepDetails {
+  /** Sections of a Spec, or criteria, that exist so far. */
+  written?: number
+  /** Known once the Design screens were planned. */
+  frames?: { ready: number; total: number }
+  build?: BuildStepDetails
+}
+
 /**
- * Steps mirror real operation state. They are never simulated reasoning: each
- * step corresponds to a lifecycle phase the operation has actually reached, and
- * phases that have not started are not announced. Ids are stable for the whole
- * operation while labels may gain detail.
+ * Steps mirror real operation state. They are never simulated reasoning: the
+ * active step is the lifecycle phase the operation reported last, later phases
+ * wait as pending, and every number comes from content the worker persisted. An
+ * interrupted operation lists only what it reached. Ids are stable for the
+ * whole operation while labels may gain detail.
  */
 export function generationSteps(
   target: GenerationTarget,
   phase: GenerationPhase,
-  options: {
+  options: GenerationStepDetails & {
     interruption?: GenerationInterruption
-    /** Sections of the Spec written so far, from the operation's draft. */
-    spec?: SpecProvisionalDocument
-    /** Criteria written so far, from the operation's draft. */
-    ac?: AcceptanceCriteriaGenerationResult
-    /** Frame states, known once the Design screens were planned. */
-    design?: DesignProvisionalDocument
-    /** Feature states of a Build plan, with the confirmed feature titles. */
-    build?: { document: BuildProvisionalDocument; titles: ReadonlyMap<string, string> }
+    /** The server registered the operation but no worker has started it. */
+    queued?: boolean
+    /** Provider attempt of a target that is written in a single response. */
+    attempt?: number
   } = {},
 ): ProjectAssistantExecutionStep[] {
-  const { interruption, spec, ac, design, build } = options
-  const interrupted = interruption !== undefined && phase === 'generating'
-  // Until the plan exists, planning is the only work that is happening.
-  const planning = target === 'design' && !design && phase === 'generating'
-  const phases: GenerationPhase[] = ['preparing', 'generating', 'saving', 'complete']
-  const reached = phases.indexOf(phase)
-  const writeComplete = reached > phases.indexOf('generating')
-  const order: Array<Omit<ProjectAssistantExecutionStep, 'state'> & { phase: GenerationPhase }> = [
-    {
-      phase: 'preparing',
-      id: 'context',
-      kind: 'context',
-      label: GENERATION_CONTEXT_LABEL[target],
-    },
-    ...(design || planning
-      ? [
-          {
-            phase: planning ? 'generating' : 'preparing',
-            id: 'plan',
-            kind: 'plan',
-            label: 'Planning screens',
-          } as const,
-        ]
+  const { interruption, queued, attempt = 1, written = 0, frames, build } = options
+  const complete = phase === 'complete'
+  const unit = WRITTEN_UNIT[target]
+  const writeLabel = build
+    ? buildStepLabel(build, interruption !== undefined, complete)
+    : [
+        GENERATION_WRITE_LABEL[target],
+        ...(frames ? [`${frames.ready} of ${frames.total} ready`] : []),
+        ...(unit && written > 0 ? [`${written} ${unit[written === 1 ? 0 : 1]}`] : []),
+        ...(unit && attempt > 1 && phase === 'generating' && !interruption
+          ? [`attempt ${attempt}`]
+          : []),
+      ].join(' · ')
+  const order: Array<Omit<ProjectAssistantExecutionStep, 'state'> & { id: string }> = [
+    { id: 'context', kind: 'context', label: GENERATION_CONTEXT_LABEL[target] },
+    ...(target === 'design'
+      ? [{ id: 'plan', kind: 'plan', label: 'Planning screens' } as const]
       : []),
-    ...(planning
-      ? []
-      : [
-          {
-            phase: 'generating',
-            id: 'write',
-            kind: GENERATION_WRITE_KIND[target],
-            label: design
-              ? frameStepLabel(design, interrupted)
-              : build
-                ? buildStepLabel(build.document, build.titles, interrupted)
-                : target === 'prd'
-                  ? specStepLabel(spec, interrupted, writeComplete)
-                  : target === 'ac'
-                    ? acStepLabel(ac, interrupted, writeComplete)
-                    : GENERATION_WRITE_LABEL[target],
-          } as const,
-        ]),
-    { phase: 'saving', id: 'save', kind: 'save', label: GENERATION_SAVE_LABEL[target] },
+    { id: 'write', kind: GENERATION_WRITE_KIND[target], label: writeLabel },
+    {
+      id: 'save',
+      kind: 'save',
+      label: (complete ? GENERATION_DONE_LABEL : GENERATION_SAVE_LABEL)[target],
+    },
   ]
-  return order
-    .filter((step) => phases.indexOf(step.phase) <= reached)
-    .map(({ phase: stepPhase, ...step }) => ({
-      ...step,
-      state: stepPhase === phase ? (interruption ?? 'active') : 'complete',
-    }))
+  // Until the plan exists, planning is the only work that is happening.
+  const work = target === 'design' && !frames ? 'plan' : 'write'
+  const current = phase === 'saving' ? 'save' : phase === 'generating' || queued ? work : 'context'
+  const position = complete ? order.length : order.findIndex((step) => step.id === current)
+  return order.flatMap((step, index): ProjectAssistantExecutionStep[] => {
+    if (index < position || (step.id === 'plan' && frames)) return [{ ...step, state: 'complete' }]
+    if (index > position) return interruption ? [] : [{ ...step, state: 'pending' }]
+    return [
+      {
+        ...step,
+        ...(queued && phase === 'preparing' && !interruption ? { label: 'Waiting to start' } : {}),
+        state: interruption ?? 'active',
+      },
+    ]
+  })
 }
 
-/** Known parts of the operation's draft, for its assistant steps. */
-export function generationStepDetails(
+/**
+ * Counts of one operation. While it runs they come from its draft. The last
+ * draft can be older than the finished result, so afterwards they come from the
+ * committed artifact, and a finished set of frames or features is complete by
+ * definition: the server never finishes with a missing one.
+ */
+function generationStepDetails(
   project: ProjectRecord | null,
   progress: GenerationProgress | undefined,
-): Pick<NonNullable<Parameters<typeof generationSteps>[2]>, 'design' | 'build'> {
-  const document = progress?.tasks?.provisional
-  return {
-    ...(progress?.prd?.provisional ? { spec: progress.prd.provisional } : {}),
-    ...(progress?.ac?.result ? { ac: progress.ac.result } : {}),
-    ...(progress?.design ? { design: progress.design.provisional } : {}),
-    ...(document
-      ? {
-          build: {
-            document,
-            titles: new Map(
-              project?.featureCanvasState?.nodes.map((node) => [node.id, node.title] as const),
-            ),
-          },
-        }
-      : {}),
+  phase: GenerationPhase,
+): GenerationStepDetails {
+  const complete = phase === 'complete'
+  const finished = complete || phase === 'saving'
+  const written = complete
+    ? (project?.prdWorkspaceState?.document.sectionMappings.length ?? 0)
+    : (progress?.prd?.provisional?.sections.length ?? 0)
+  const criteria = complete
+    ? (project?.acWorkspaceState?.criteria.length ?? 0)
+    : (progress?.ac?.result.criteria.length ?? 0)
+  const details: GenerationStepDetails = {}
+  if (progress?.prd && phase !== 'saving') details.written = written
+  if (progress?.ac && phase !== 'saving') details.written = criteria
+  if (progress?.design) {
+    const { ready, total } = summarizeDesignFrames(progress.design.provisional)
+    details.frames = { ready: finished ? total : ready, total }
   }
+  if (progress?.tasks) {
+    const { ready, total, tasks, generating } = summarizeBuildUnits(progress.tasks.provisional)
+    const titles = new Map(
+      project?.featureCanvasState?.nodes.map((node) => [node.id, node.title] as const),
+    )
+    details.build = {
+      ready: finished ? total : ready,
+      total,
+      tasks: complete ? (project?.taskWorkspaceState?.tasks.length ?? tasks) : tasks,
+      generating: finished ? [] : generating.flatMap((id) => titles.get(id) ?? []),
+    }
+  }
+  return details
 }
 
-function currentStepDetails(internal: InternalOperation) {
-  const config = CONFIGS.get(internal.snapshot.projectId)
-  return generationStepDetails(config ? getCachedProject(config) : null, internal.snapshot.progress)
+/** Steps of an operation as it was last reported. */
+export function operationSteps(
+  { target, progress, serverState, attempt }: GenerationTargetOperation,
+  project: ProjectRecord | null,
+  phase: GenerationPhase,
+  interruption?: GenerationInterruption,
+): ProjectAssistantExecutionStep[] {
+  return generationSteps(target, phase, {
+    ...generationStepDetails(project, progress, phase),
+    queued: serverState === 'queued',
+    ...(attempt ? { attempt } : {}),
+    ...(interruption ? { interruption } : {}),
+  })
+}
+
+function currentSteps(
+  { snapshot }: InternalOperation,
+  phase: GenerationPhase,
+  interruption?: GenerationInterruption,
+): ProjectAssistantExecutionStep[] {
+  const config = CONFIGS.get(snapshot.projectId)
+  return operationSteps(snapshot, config ? getCachedProject(config) : null, phase, interruption)
 }
 
 /**
@@ -922,7 +961,6 @@ function lastAssistantText(projectId: string, operationId: string): string {
 
 function clearAssistantText(projectId: string, operationId: string): void {
   ASSISTANT_TEXT_THROTTLE.delete(`${projectId}:${operationId}`)
-  UNIT_STEPS_THROTTLE.delete(`${projectId}:${operationId}`)
 }
 
 function findEventConversationId(
@@ -1116,12 +1154,11 @@ function buildResponseEvent(
       target,
       projectId,
       status: args.status,
-      steps: generationSteps(target, args.phase, {
-        ...currentStepDetails(internal),
-        ...(args.status === 'error' || args.status === 'cancelled'
-          ? { interruption: args.status }
-          : {}),
-      }),
+      steps: currentSteps(
+        internal,
+        args.phase,
+        args.status === 'error' || args.status === 'cancelled' ? args.status : undefined,
+      ),
       ...(sourceRevision ? { sourceRevision } : {}),
     },
   }
@@ -1143,7 +1180,7 @@ function buildCompletionConversationEvent(
       projectId,
       status: 'complete',
       artifactRevision: args.artifactRevision,
-      steps: generationSteps(target, 'complete', currentStepDetails(internal)),
+      steps: currentSteps(internal, 'complete'),
       ...(sourceRevision ? { sourceRevision } : {}),
     },
   }
@@ -1174,9 +1211,59 @@ function errorCode(error: unknown): unknown {
   return undefined
 }
 
-function phaseOf(internal: InternalOperation): Exclude<GenerationPhase, 'complete'> {
-  const { status } = internal.snapshot
-  return status === 'saving' || status === 'preparing' ? status : 'generating'
+function phaseOf(internal: InternalOperation): ActiveGenerationStatus {
+  return internal.snapshot.phase ?? 'preparing'
+}
+
+/** Current state of the response that belongs to a live operation. */
+export interface LiveGenerationAnswer {
+  status: 'thinking' | 'streaming' | 'complete' | 'error' | 'cancelled'
+  steps: ProjectAssistantExecutionStep[]
+  error?: string
+  /** Present while the operation can be retried. */
+  retryLabel?: string
+}
+
+/**
+ * Reads the response of a live operation directly from its state. The stored
+ * message is written only when the phase changes, so counters neither wait for
+ * a save nor cause one.
+ */
+export function getLiveGenerationAnswer(
+  projectId: string,
+  target: GenerationTarget,
+  messageId: string,
+): LiveGenerationAnswer | null {
+  const internal = STATES.get(projectId)?.internals[target]
+  if (!internal || generationAssistantMessageId(internal.conversationId) !== messageId) return null
+  const { snapshot, answer: previous } = internal
+  if (previous?.snapshot === snapshot) return previous.value
+  const next = readGenerationAnswer(internal)
+  const value =
+    previous && JSON.stringify(previous.value) === JSON.stringify(next) ? previous.value : next
+  internal.answer = { snapshot, value }
+  return value
+}
+
+function readGenerationAnswer(internal: InternalOperation): LiveGenerationAnswer {
+  const { status, error, failureKind } = internal.snapshot
+  if (status === 'completed') {
+    return { status: 'complete', steps: currentSteps(internal, 'complete') }
+  }
+  const phase = phaseOf(internal)
+  if (status === 'failed' || status === 'cancelled') {
+    const interruption = status === 'failed' ? 'error' : 'cancelled'
+    return {
+      status: interruption,
+      steps: currentSteps(internal, phase, interruption),
+      ...(error ? { error } : {}),
+      retryLabel: failureKind === 'save-failed' ? 'Retry saving' : 'Retry',
+    }
+  }
+  return {
+    status: status === 'preparing' ? 'thinking' : 'streaming',
+    steps: currentSteps(internal, phase),
+  }
 }
 
 function publishActivePhase(
@@ -1225,30 +1312,6 @@ function applyProgress(
     }
   } else if (JSON.stringify(current.snapshot.progress) !== JSON.stringify(progress)) {
     updateOperation(projectId, target, { progress })
-  }
-  // Spec and AC labels advance with the sections/criteria already written, so
-  // their active step refreshes through the same throttled publish.
-  if (
-    current.snapshot.progress?.prd ||
-    current.snapshot.progress?.ac ||
-    current.snapshot.progress?.design ||
-    current.snapshot.progress?.tasks
-  ) {
-    const key = `${projectId}:${operationId}`
-    const signature =
-      generationSteps(target, 'generating', currentStepDetails(current)).at(-1)?.label ?? ''
-    const previous = UNIT_STEPS_THROTTLE.get(key)
-    const now = Date.now()
-    if (previous?.signature !== signature && (!previous || now - previous.at >= 1200)) {
-      UNIT_STEPS_THROTTLE.set(key, { signature, at: now })
-      void appendAssistantEvents(config, [
-        buildResponseEvent(current, {
-          content: lastAssistantText(projectId, operationId),
-          status: 'streaming',
-          phase: 'generating',
-        }),
-      ])
-    }
   }
   const summary = progress.prd?.provisional?.summary?.trim() ?? ''
   if (!summary) return
@@ -1317,20 +1380,34 @@ async function executeOperation(
     internal.execution === execution
 
   /** Moves between the queued and executing phases, publishing real changes. */
-  const setPhase = (status: 'preparing' | 'generating') => {
-    if (!isCurrent() || internal.snapshot.status === status) return
-    updateOperation(projectId, target, { status })
-    publishActivePhase(config, internal)
+  const setPhase = (
+    status: 'preparing' | 'generating',
+    server: Pick<GenerationTargetOperation, 'serverState' | 'attempt'> = {},
+  ) => {
+    if (!isCurrent()) return
+    const { snapshot } = internal
+    const changed = snapshot.status !== status
+    const next = { ...snapshot, ...server }
+    if (!changed && next.serverState === snapshot.serverState && next.attempt === snapshot.attempt)
+      return
+    updateOperation(projectId, target, { status, ...server })
+    if (changed) publishActivePhase(config, internal)
   }
 
-  const onServerOperation: ServerOperationListener = ({ id, waiting }) => {
+  const onServerOperation: ServerOperationListener = ({ id, waiting, attempt }) => {
     execution.serverOperationId = id
     if (execution.cancelRequested) {
       // Stopped while the server was still registering the operation.
       requestServerCancellation(execution)
     }
     if (internal.execution === execution) internal.serverOperationId = id
-    setPhase(waiting ? 'preparing' : 'generating')
+    // A started operation never returns to the queue; polling only repeats that
+    // it is registered before it has read the first status.
+    if (waiting && internal.snapshot.serverState === 'running') return
+    setPhase(waiting ? 'preparing' : 'generating', {
+      serverState: waiting ? 'queued' : 'running',
+      ...(attempt ? { attempt } : {}),
+    })
   }
 
   const reportProgress = (progress: GenerationProgress) => {
@@ -1352,12 +1429,10 @@ async function executeOperation(
   }
 
   try {
-    updateOperation(projectId, target, {
-      status: 'preparing',
-      error: undefined,
-      failureKind: undefined,
-      canUpgrade: undefined,
-    })
+    // A recovered operation that is already executing continues where it is.
+    if (internal.snapshot.serverState !== 'running') {
+      updateOperation(projectId, target, NEW_ATTEMPT)
+    }
 
     let result: unknown
     if (internal.pendingResult !== undefined) {
@@ -1626,12 +1701,7 @@ export async function retryGeneration(
   }
 
   const resume = (): StartGenerationResult => {
-    updateOperation(projectId, target, {
-      status: 'preparing',
-      error: undefined,
-      failureKind: undefined,
-      canUpgrade: undefined,
-    })
+    updateOperation(projectId, target, NEW_ATTEMPT)
     void executeOperation(projectId, target, internal.snapshot.operationId)
     return { ok: true }
   }
@@ -1652,10 +1722,7 @@ export async function retryGeneration(
     }
     const draft = draftUnits(snapshot.progress)
     updateOperation(projectId, target, {
-      status: 'preparing',
-      error: undefined,
-      failureKind: undefined,
-      canUpgrade: undefined,
+      ...NEW_ATTEMPT,
       ...(draft ? { progress: draft.queue(unitIds ?? draft.unfinished) } : {}),
     })
     const operation = internal.serverOperationId
@@ -2254,12 +2321,16 @@ function adoptRecoveredOperation(
             : ''
           : (project.acWorkspaceState?.revision ?? '')
   const timestamp = nowIso()
+  const started = operation.startedAt !== null
+  const running = operation.status === 'running'
   const recoveredProgress = progressFromOperation(operation) ?? queuedProgress(project, target)
   const snapshot: GenerationTargetOperation = {
     projectId: project.id,
     target,
     operationId: operation.id,
-    status: 'preparing',
+    status: running ? 'generating' : 'preparing',
+    phase: started ? 'generating' : 'preparing',
+    ...(running ? { serverState: 'running', attempt: operation.attemptCount } : {}),
     sourceRevision,
     ...(recoveredProgress ? { progress: recoveredProgress } : {}),
     startedAt: operation.createdAt,
@@ -2312,7 +2383,7 @@ function adoptRecoveredOperation(
         buildResponseEvent(internal, {
           content: snapshot.error,
           status: snapshot.status === 'cancelled' ? 'cancelled' : 'error',
-          phase: recoveredProgress ? 'generating' : 'preparing',
+          phase: phaseOf(internal),
         }),
       ])
     }
@@ -2322,6 +2393,37 @@ function adoptRecoveredOperation(
   refreshSnapshots(state)
   emit(project.id)
   void executeOperation(project.id, target, operation.id)
+}
+
+/**
+ * Ends a response whose operation the server does not know, for example when
+ * the page closed before it was registered. Nothing will ever continue it.
+ */
+function settleAbandonedResponse(
+  config: ResolvedGenerationProjectConfig,
+  project: ProjectRecord,
+  target: GenerationTarget,
+): void {
+  const conversationId = findUnfinishedConversationId(project, target)
+  if (!conversationId) return
+  const id = generationAssistantMessageId(conversationId)
+  const generation = project.projectAssistantState?.conversations
+    .flatMap((conversation) => conversation.messages)
+    .find((message) => message.id === id)?.generation
+  if (generation?.kind !== 'completion') return
+  if (generation.status !== 'thinking' && generation.status !== 'streaming') return
+  void appendAssistantEvents(config, [
+    {
+      id,
+      role: 'assistant',
+      content: 'Generation was interrupted before it completed. Generate again to continue.',
+      generation: {
+        ...generation,
+        status: 'error',
+        steps: generationSteps(target, 'preparing', { interruption: 'error' }),
+      },
+    },
+  ])
 }
 
 async function recoverTarget(
@@ -2345,8 +2447,12 @@ async function recoverTarget(
           ? await recoverDesignGenerationFn({ data: { projectId: project.id } }).catch(() => null)
           : await recoverBuildGenerationFn({ data: { projectId: project.id } }).catch(() => null)
   if (!recovered || !recovered.ok) return
+  if (state.internals[target]) return
   const operationId = recovered.operationId ?? recovered.partialOperationId
-  if (!operationId) return
+  if (!operationId) {
+    settleAbandonedResponse(config, project, target)
+    return
+  }
   const status = await getAiOperationStatusFn({ data: { operationId } }).catch(() => null)
   if (!status || !status.ok) return
   adoptRecoveredOperation(project, target, status.operation)

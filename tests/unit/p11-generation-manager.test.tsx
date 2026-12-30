@@ -204,7 +204,9 @@ describe('P11 generation manager recovery truthfulness', () => {
     expect(during?.status).not.toBe('failed')
 
     // Bounded backoff applies before the next request, which succeeds.
-    await vi.advanceTimersByTimeAsync(3_000)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(status).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(500)
     expect(status).toHaveBeenCalledTimes(3)
     expect(getGenerationOperations(PROJECT_ID).tasks?.failureKind).not.toBe('interrupted')
   })

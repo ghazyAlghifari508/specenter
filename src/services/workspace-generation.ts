@@ -11,7 +11,7 @@ import type { ServerOperationListener } from './prd-generation'
  * SessionStorage.
  */
 
-export const DURABLE_GENERATION_POLL_INTERVAL_MS = 1_500
+export const DURABLE_GENERATION_POLL_INTERVAL_MS = 1_000
 /**
  * Spec and Acceptance Criteria stream readable text, so their previews are read
  * close to the worker's write cadence. Snapshots of the other targets change in
@@ -98,7 +98,11 @@ export async function waitForDurableOperation(
       if (operation.status === 'failed' || operation.status === 'cancelled') {
         return { kind: 'failed', operation }
       }
-      options.onServerOperation?.({ id: operation.id, waiting: operation.status === 'queued' })
+      options.onServerOperation?.({
+        id: operation.id,
+        waiting: operation.status === 'queued',
+        attempt: operation.attemptCount,
+      })
       options.onPending?.(operation)
     }
     // Bounded exponential backoff after transient status failures; a single

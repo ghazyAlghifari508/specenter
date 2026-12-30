@@ -34,6 +34,8 @@ export type ServerOperationListener = (operation: {
   id: string
   /** Registered or queued: no worker is executing it yet. */
   waiting: boolean
+  /** Provider attempts started so far; unknown until the first status read. */
+  attempt?: number
 }) => void
 
 export interface GenerateInitialPrdRequest {

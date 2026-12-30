@@ -334,7 +334,7 @@ describe('durable generation clients forward validated progress', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(onServerOperation.mock.calls).toEqual([
       [{ id: OP_ID, waiting: true }],
-      [{ id: OP_ID, waiting: false }],
+      [{ id: OP_ID, waiting: false, attempt: 1 }],
     ])
     expect(onProgress).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1_000)

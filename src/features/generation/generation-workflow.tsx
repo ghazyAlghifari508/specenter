@@ -17,6 +17,7 @@ import {
   getDesignDraftChanges,
   getGenerationOperations,
   getGenerationPhases,
+  getLiveGenerationAnswer,
   isGenerationActive,
   startAcGeneration,
   startDesignGeneration,
@@ -28,6 +29,7 @@ import {
   type GenerationProjectConfig,
   type GenerationTarget,
   type GenerationTargetOperation,
+  type LiveGenerationAnswer,
   type StartAcGenerationArgs,
   type StartDesignGenerationArgs,
   type StartGenerationResult,
@@ -222,18 +224,17 @@ export function useStoppableGenerationTarget(
   )
 }
 
-/** Retry label for one operation, or null while that operation cannot be retried. */
-export function useGenerationRetryLabel(
+/**
+ * Live state of the response that belongs to an operation, or null when no
+ * operation of this session owns the message. The answer keeps its identity until
+ * something it shows changes, so streamed content alone never renders it again.
+ */
+export function useLiveGenerationAnswer(
   projectId: string,
   target: GenerationTarget | undefined,
-  operationId: string | undefined,
-): string | null {
-  const read = () => {
-    const operation = target ? getGenerationOperations(projectId)[target] : undefined
-    if (!operation || operation.operationId !== operationId) return null
-    if (operation.status !== 'failed' && operation.status !== 'cancelled') return null
-    return operation.failureKind === 'save-failed' ? 'Retry saving' : 'Retry'
-  }
+  messageId: string,
+): LiveGenerationAnswer | null {
+  const read = () => (target ? getLiveGenerationAnswer(projectId, target, messageId) : null)
   return useSyncExternalStore(
     (listener) => subscribeGenerationProject(projectId, listener),
     read,

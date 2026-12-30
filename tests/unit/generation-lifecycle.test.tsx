@@ -33,6 +33,7 @@ import {
   cancelGeneration,
   configureGenerationProject,
   getGenerationOperations,
+  getLiveGenerationAnswer,
   recoverGenerationOperations,
   resetAllGenerationState,
   retryGeneration,
@@ -208,18 +209,81 @@ describe('workspace generation lifecycle', () => {
     expect(operation()?.status).toBe('cancelled')
   })
 
-  it('reports only the steps that were reached, with stable identities', async () => {
+  it('shows the steps ahead as pending and an interruption without them', async () => {
     await startRunning()
     await vi.waitFor(() => expect(response()?.status).toBe('streaming'))
     const running = response()?.steps ?? []
-    expect(running.map((step) => step.state)).toEqual(['complete', 'active'])
+    expect(running.map((step) => step.state)).toEqual(['complete', 'active', 'pending'])
     expect(new Set(running.map((step) => step.id)).size).toBe(running.length)
 
     records.set(OP_A, record(OP_A, 'failed', draft('Overview', 'Budgets', 'Roles')))
     await vi.waitFor(() => expect(response()?.status).toBe('error'), { timeout: 3_000 })
     const failed = response()?.steps ?? []
-    expect(failed.map((step) => step.id)).toEqual(running.map((step) => step.id))
+    expect(failed.map((step) => step.id)).toEqual(running.slice(0, 2).map((step) => step.id))
     expect(failed.map((step) => step.state)).toEqual(['complete', 'error'])
+  })
+
+  const live = () => {
+    const id = messages()
+      .filter((message) => message.role === 'assistant')
+      .at(-1)?.id
+    return id ? getLiveGenerationAnswer(PROJECT_ID, 'prd', id) : null
+  }
+  const activeLabel = () => live()?.steps.find((step) => step.state === 'active')?.label
+
+  it('distinguishes waiting, running and repeated attempts as the server reports them', async () => {
+    records.set(OP_A, record(OP_A, 'queued'))
+    vi.mocked(startSpecGenerationFn).mockResolvedValueOnce({ ok: true, operationId: OP_A })
+    startSpecGeneration(PROJECT_ID, { project, canvasState })
+    await vi.waitFor(() => expect(activeLabel()).toBe('Waiting to start'))
+    expect(live()?.steps.map((step) => step.state)).toEqual(['complete', 'active', 'pending'])
+
+    records.set(OP_A, record(OP_A, 'running'))
+    await vi.waitFor(() => expect(activeLabel()).toBe('Writing specification'), { timeout: 3_000 })
+
+    records.set(OP_A, { ...record(OP_A, 'running', draft('Overview')), attemptCount: 2 })
+    await vi.waitFor(
+      () => expect(activeLabel()).toBe('Writing specification · 1 section · attempt 2'),
+      { timeout: 3_000 },
+    )
+  })
+
+  it('advances counters without storing the conversation for each of them', async () => {
+    await startRunning()
+    await vi.waitFor(() => expect(response()?.status).toBe('streaming'))
+    const unchanged = live()
+    expect(live()).toBe(unchanged)
+    const stored = JSON.stringify(response()?.steps)
+
+    records.set(OP_A, record(OP_A, 'running', { ...draft('One', 'Two', 'Three'), summary: '' }))
+    await vi.waitFor(
+      () => expect(activeLabel()).toBe('Writing specification · 3 sections'),
+      { timeout: 3_000 },
+    )
+    expect(JSON.stringify(response()?.steps)).toBe(stored)
+  })
+
+  it('ends a response whose operation the server never registered', async () => {
+    await startRunning()
+    await vi.waitFor(() => expect(response()?.status).toBe('streaming'))
+    const abandoned = project
+    resetAllGenerationState()
+    const projectService = createMockProjectService()
+    vi.spyOn(projectService, 'getProject').mockImplementation(async () => project)
+    vi.spyOn(projectService, 'saveProjectAssistantState').mockImplementation(async (request) => {
+      project = { ...project, projectAssistantState: request.projectAssistantState }
+      return project
+    })
+    configureGenerationProject(PROJECT_ID, {
+      ownerId: OWNER_ID,
+      projectId: PROJECT_ID,
+      queryClient: new QueryClient(),
+      projectService,
+    })
+    vi.mocked(recoverSpecGenerationFn).mockResolvedValue({ ok: true, operationId: null })
+    await recoverGenerationOperations(abandoned)
+    await vi.waitFor(() => expect(response()?.status).toBe('error'))
+    expect(response()?.steps?.some((step) => step.state === 'active')).toBe(false)
   })
 
   it('keeps the newest draft after a failure and retries inside the same response', async () => {

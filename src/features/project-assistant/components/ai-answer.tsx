@@ -51,7 +51,7 @@ const STEP_KIND_ICONS: Record<NonNullable<AiAnswerStep['kind']>, LucideIcon> = {
 
 const STEP_TONES: Record<AiAnswerStep['state'], string> = {
   pending: 'text-foreground-muted',
-  active: 'font-medium text-foreground',
+  active: 'text-foreground',
   complete: 'text-foreground-secondary',
   error: 'text-danger-text',
   cancelled: 'text-foreground-muted',
@@ -66,8 +66,9 @@ const STEP_OUTCOMES: Partial<Record<AiAnswerStep['state'], string>> = {
 function stepIcon({ kind, state }: AiAnswerStep): LucideIcon {
   if (state === 'error') return CircleAlert
   if (state === 'cancelled') return CircleSlash
-  if (kind) return STEP_KIND_ICONS[kind]
-  return state === 'complete' ? Check : FileSearch
+  if (state === 'complete') return Check
+  if (state === 'active') return Loader2
+  return kind ? STEP_KIND_ICONS[kind] : FileSearch
 }
 
 /**
@@ -76,9 +77,9 @@ function stepIcon({ kind, state }: AiAnswerStep): LucideIcon {
  * choice by the user always wins.
  *
  * Only the active step moves: a spinner beside its label and a slow shimmer
- * across the text that is still being produced. Pending and finished steps
- * stay static, and nothing here invents progress the label does not already
- * report.
+ * across the text that is still being produced. A step keeps its row, weight and
+ * icon box in every state, so a transition only fades color and the new icon.
+ * Nothing here invents progress the label does not already report.
  */
 function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -101,24 +102,23 @@ function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
       <ol className="mt-1 space-y-1">
         {steps.map((step) => {
           const active = step.state === 'active'
-          // The active row shows motion instead of a second icon: the step
-          // kind icon yields to a spinner so the label keeps its place.
-          const Icon = active ? Loader2 : stepIcon(step)
+          const Icon = stepIcon(step)
           const outcome = STEP_OUTCOMES[step.state]
           return (
             <li
               key={step.id ?? step.label}
-              className={`flex items-center gap-2 text-[12px] leading-[18px] ${STEP_TONES[step.state]}`}
+              className={`flex items-start gap-2 text-[12px] leading-[18px] transition-colors duration-200 motion-reduce:transition-none ${STEP_TONES[step.state]}`}
               data-step-state={step.state}
               aria-current={active ? 'step' : undefined}
             >
-              <Icon
-                className={
-                  active ? 'size-3.5 shrink-0 motion-safe:animate-spin' : 'size-3.5 shrink-0'
-                }
+              <span
+                key={step.state}
+                className="step-icon-enter flex h-[18px] shrink-0 items-center"
                 aria-hidden="true"
-              />
-              <span className={active ? 'step-label-shimmer min-w-0' : 'min-w-0'}>
+              >
+                <Icon className={active ? 'size-3.5 motion-safe:animate-spin' : 'size-3.5'} />
+              </span>
+              <span className={`min-w-0 tabular-nums ${active ? 'step-label-shimmer' : ''}`}>
                 {step.label}
               </span>
               {outcome ? <span className="shrink-0">{outcome}</span> : null}

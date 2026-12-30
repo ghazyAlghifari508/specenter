@@ -1014,7 +1014,23 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   }
 }
 
+/* The icon of a step that just changed state fades in over the same box. */
+.step-icon-enter {
+  animation: specenter-step-icon-enter 180ms ease-out;
+}
+
+@keyframes specenter-step-icon-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .step-icon-enter {
+    animation: none;
+  }
+
   .step-label-shimmer {
     background-image: none;
     -webkit-text-fill-color: currentColor;

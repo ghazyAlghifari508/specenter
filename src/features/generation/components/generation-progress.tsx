@@ -33,8 +33,7 @@ import { AcCriterionBody } from '@/features/ac/components/ac-criterion-body'
 import type { PrdJsonNode } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
 import {
-  generationStepDetails,
-  generationSteps,
+  operationSteps,
   retryGeneration,
   type GenerationTargetOperation,
 } from '../generation-manager'
@@ -63,10 +62,10 @@ export function GenerationAnnouncement({
   operation: GenerationTargetOperation
   project?: ProjectRecord | null
 }) {
-  const { status, target, progress } = operation
+  const { status } = operation
   const step =
     status === 'preparing' || status === 'generating' || status === 'saving'
-      ? generationSteps(target, status, generationStepDetails(project, progress)).at(-1)
+      ? operationSteps(operation, project, status).find(({ state }) => state === 'active')
       : undefined
   return (
     <p role="status" className="sr-only">

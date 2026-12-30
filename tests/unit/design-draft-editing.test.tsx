@@ -22,6 +22,7 @@ import {
   configureGenerationProject,
   getDesignDraftChanges,
   getGenerationOperations,
+  getLiveGenerationAnswer,
   recoverGenerationOperations,
   resetAllGenerationState,
   retryGeneration,
@@ -416,18 +417,21 @@ describe('Design that is still being generated', () => {
       ((await saved()).projectAssistantState?.conversations ?? [])
         .flatMap((conversation) => conversation.messages)
         .filter((message) => message.role === 'assistant')
-    const labels = (message: Awaited<ReturnType<typeof responses>>[number] | undefined) =>
-      message?.generation?.kind === 'completion'
-        ? message.generation.steps?.map((step) => step.label)
+    const labels = async () => {
+      const [message] = await responses()
+      return message
+        ? getLiveGenerationAnswer(PROJECT_ID, 'design', message.id)?.steps.map((step) => step.label)
         : undefined
+    }
 
     await startWith(draft('generating', 'generating', 'queued'))
     serverReports('running', draft('ready', 'ready', 'generating'))
     await until(async () =>
-      expect(labels((await responses())[0])).toEqual([
+      expect(await labels()).toEqual([
         'Reading specification and criteria',
         'Planning screens',
         'Generating designs · 2 of 3 ready',
+        'Saving designs',
       ]),
     )
 
@@ -436,7 +440,12 @@ describe('Design that is still being generated', () => {
     const [response, ...others] = await responses()
     expect(others).toEqual([])
     expect(response?.content).toBe('2 of 3 frames are ready. One frame needs a retry.')
-    expect(labels(response)?.at(-1)).toBe('2 of 3 frames ready')
+    const stored = response?.generation?.kind === 'completion' ? response.generation.steps : []
+    expect(stored?.at(-1)).toMatchObject({
+      label: 'Generating designs · 2 of 3 ready',
+      state: 'error',
+    })
+    expect(await labels()).toEqual(stored?.map((step) => step.label))
   })
 
   describe('on the canvas', () => {
