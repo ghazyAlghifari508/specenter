@@ -338,7 +338,8 @@ describe('durable generation clients forward validated progress', () => {
     ])
     expect(onProgress).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(await outcome).toBeInstanceOf(Error)
+    // A failing provider is retried; it is not the user's connection that broke.
+    expect(await outcome).toMatchObject({ code: 'failed' })
     expect(onProgress).toHaveBeenCalledWith(acProvisional)
   })
 })

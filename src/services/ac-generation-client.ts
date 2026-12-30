@@ -17,13 +17,7 @@ function acGenerationError(operation: AiOperationPublicRecord): AcGenerationErro
   if (code === 'cancelled') {
     return new AcGenerationError('cancelled', 'AC generation cancelled.')
   }
-  if (code === 'network' || code === 'timeout' || code === 'provider' || code === 'rate-limited') {
-    return new AcGenerationError(
-      'offline',
-      operation.errorMessage ??
-        'Connection interrupted while generating acceptance criteria. Your Spec and history remain preserved.',
-    )
-  }
+  // Whatever failed between the server and the provider is not the user's connection.
   return new AcGenerationError(
     'failed',
     operation.errorMessage ?? "Couldn't generate acceptance criteria. Please try again.",

@@ -21,13 +21,7 @@ function specGenerationError(operation: AiOperationPublicRecord): PrdGenerationE
   if (code === 'stale' || code === 'conflict') {
     return new PrdGenerationError('source-changed', specDriftMessage(operation.errorDetail))
   }
-  if (code === 'network' || code === 'timeout' || code === 'provider' || code === 'rate-limited') {
-    return new PrdGenerationError(
-      'network-interrupted',
-      operation.errorMessage ??
-        'Connection interrupted while generating your Spec. Your saved planning context remains intact.',
-    )
-  }
+  // Whatever failed between the server and the provider is not the user's connection.
   return new PrdGenerationError(
     'failed',
     operation.errorMessage ?? "Couldn't generate your Spec. Please try again.",
