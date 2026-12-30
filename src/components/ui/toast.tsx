@@ -37,7 +37,7 @@ function ToastList() {
         <BaseToast.Content className="flex min-w-0 flex-1 items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             {toast.title ? (
-              <BaseToast.Title className="truncate">{toast.title}</BaseToast.Title>
+              <BaseToast.Title className="line-clamp-2">{toast.title}</BaseToast.Title>
             ) : null}
             {toast.description ? (
               <BaseToast.Description className="mt-0.5 text-[12px] font-normal opacity-80">
