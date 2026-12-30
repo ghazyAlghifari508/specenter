@@ -94,6 +94,12 @@ export async function createP09DesignProject(
             },
           ],
         },
+        ...extraFeatures.map(({ id, title }) => ({
+          heading: `${title} requirements`,
+          level: 2,
+          featureRefs: [id],
+          blocks: [{ kind: 'paragraph', text: `${title} shows the saved records.` }],
+        })),
       ],
     })
   }

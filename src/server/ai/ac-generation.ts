@@ -32,6 +32,7 @@ import {
 } from '@/features/ac/domain/generation/provisional-criteria'
 import { AiOperationError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
+import { BRIEF_REASONING_INSTRUCTION } from './prompt-material'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 
 const MAX_PROMPT_REQUIREMENTS = 200
@@ -48,11 +49,13 @@ export const AC_GENERATION_SYSTEM_PROMPT = [
   'Do not force every criterion into Given/When/Then, and do not mechanically generate every scenario type for every feature.',
   'Use scenarioType only when it genuinely applies: happy-path, validation, error-handling or access-control.',
   'Reference only featureRef ids listed in features and requirementRefs ids listed in requirements. A subfeature id resolves to its owning feature; module or project ids do not resolve. Every feature listed with kind "feature" must be covered by at least one criterion (using its feature id or an id of one of its subfeatures); use featureRef null only for additional legitimate project-wide criteria, and never fabricate references to inflate coverage.',
+  'State every behavior once: never return two criteria of one feature that check the same outcome, and give each criterion of a feature a distinct title.',
   'Criteria must be observable and verifiable. Avoid vague statements such as "works properly", "is user-friendly", "loads quickly" or "is secure" unless the Spec gives a concrete condition.',
   'Populate optional document sections (scope, glossary, calculationReference, confirmedDecisions, nonFunctional, definitionOfDone) only when relevant, and do not repeat the whole Spec.',
   'Rich details (lists, tables, code, mermaid) are allowed only when they improve the criterion. Never generate decorative diagrams.',
   'Return only one JSON object with key "criteria": an array of criterion objects using these EXACT keys: "title" (short non-empty string), "criterionKind" ("scenario" or "rule"), "statement" (non-empty string for rule; null for scenario), "givenText" (non-empty for scenario; may be "" for rule), "whenText" (non-empty for scenario; may be "" for rule), "thenText" (non-empty for scenario; may be "" for rule), "additionalConditions" (array of {"phase":"given"|"when"|"then","text":string}, may be omitted), "scenarioType" (null or "happy-path"|"validation"|"error-handling"|"access-control"), "featureRef" (feature or subfeature id from features, or null), "requirementRefs" (array of requirement ids from requirements), and "details" (array of blocks, may be omitted). Never use keys like "given", "when", "then", "id", or "description".',
   'A scenario criterion requires title, criterionKind="scenario", givenText, whenText and thenText. A rule criterion requires title, criterionKind="rule" and statement. Omit optional document sections unless relevant; when present, "document" may contain arrays "scope", "nonFunctional", "definitionOfDone" and single blocks or null for "glossary", "calculationReference", "confirmedDecisions". Each block must use one of these shapes with an exact "kind" value: {"kind":"paragraph","text":"..."}, {"kind":"list","ordered":false,"items":[{"text":"...","children":[]}]}, {"kind":"table","caption":null,"headers":["..."],"rows":[["..."]]}, {"kind":"code","language":null,"code":"..."}, {"kind":"mermaid","source":"..."}.',
+  BRIEF_REASONING_INSTRUCTION,
 ].join(' ')
 
 export interface CanonicalSpecSource {
@@ -249,8 +252,48 @@ export interface CanonicalAcBuildContext {
   validFeatureIds: ReadonlySet<string>
 }
 
+function normalizedText(value: string | null | undefined): string {
+  return (value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.;]+$/, '')
+    .toLocaleLowerCase()
+}
+
+/** Everything that makes two criteria of one feature the same check. */
+function criterionBehavior(seed: AcceptanceCriterionSeed): string {
+  return JSON.stringify([
+    seed.featureId,
+    seed.criterionKind,
+    ...(seed.criterionKind === 'rule'
+      ? [normalizedText(seed.statement)]
+      : [seed.givenText, seed.whenText, seed.thenText].map(normalizedText)),
+    seed.additionalConditions.map(({ phase, text }) => [phase, normalizedText(text)]),
+  ])
+}
+
+/**
+ * Criteria of one feature that share a title but check different behavior. They
+ * are either one criterion written twice or two criteria a reader cannot tell
+ * apart, which only the author of the text can decide.
+ */
+export function ambiguousCriterionTitles(
+  criteria: readonly Pick<AcceptanceCriterionSeed, 'title' | 'featureId'>[],
+): string[] {
+  const seen = new Set<string>()
+  const ambiguous = new Set<string>()
+  for (const { title, featureId } of criteria) {
+    const key = JSON.stringify([featureId, normalizedText(title)])
+    if (seen.has(key)) ambiguous.add(title)
+    seen.add(key)
+  }
+  return [...ambiguous]
+}
+
 /**
  * Validates the model criteria and constructs the canonical generation result.
+ * A criterion that repeats an earlier check of the same feature is merged into
+ * it, so its requirement links survive and the reader sees the check once.
  * Identity, display numbering, ordering and source revisions are server-owned.
  */
 export function buildCanonicalAcResult(
@@ -267,6 +310,7 @@ export function buildCanonicalAcResult(
     if (headingTextToId.has(key)) duplicateHeadingTexts.add(key)
     headingTextToId.set(key, heading.sectionId)
   }
+  const byBehavior = new Map<string, AcceptanceCriterionSeed>()
   let displayNumber = 1
   for (const [index, criterion] of model.criteria.entries()) {
     const label = `criterion ${index + 1}`
@@ -295,8 +339,7 @@ export function buildCanonicalAcResult(
     const blockErrors = validateAcBlockBounds(criterion.details)
     if (blockErrors.length > 0) errors.push(`${label}: ${blockErrors.join(' ')}`)
     const displayId = `AC-${String(displayNumber).padStart(3, '0')}`
-    displayNumber += 1
-    seeds.push({
+    const seed: AcceptanceCriterionSeed = {
       id: displayId,
       displayId,
       featureId: feature.ok ? feature.featureId : null,
@@ -318,8 +361,20 @@ export function buildCanonicalAcResult(
         text: condition.text,
       })),
       scenarioType: criterion.scenarioType,
-      order: index,
-    })
+      order: seeds.length,
+    }
+    const behavior = criterionBehavior(seed)
+    const earlier = byBehavior.get(behavior)
+    if (earlier) {
+      earlier.sourceRequirementIds = [
+        ...new Set([...earlier.sourceRequirementIds, ...seed.sourceRequirementIds]),
+      ]
+      if (!earlier.details?.length && seed.details?.length) earlier.details = seed.details
+      continue
+    }
+    byBehavior.set(behavior, seed)
+    seeds.push(seed)
+    displayNumber += 1
   }
   let document: AcGeneratedDocument | null = null
   if (model.document) {
@@ -494,6 +549,7 @@ export async function executeAcceptanceCriteriaGeneration(
   const canStream = Boolean(
     input.onProvisional && (input.overrides?.structuredStreamGenerator || input.runtime.model),
   )
+  let titlesQuestioned = false
   const execution = await executeStructured({
     operationId: input.operationId,
     operationType: 'ac.generate-criteria',
@@ -510,6 +566,18 @@ export async function executeAcceptanceCriteriaGeneration(
         input.source.canvas.nodes,
       )
       if (!coverage.ok) return coverage
+      // Asked once: a repeated title is worth one repair, not a failed operation.
+      const ambiguous = ambiguousCriterionTitles(canonical.value.criteria)
+      if (ambiguous.length > 0 && !titlesQuestioned) {
+        titlesQuestioned = true
+        return {
+          ok: false,
+          errors: ambiguous.map(
+            (title) =>
+              `Several criteria of one feature are titled "${title}". Merge them when they check the same behavior, or give each a title that names its own behavior.`,
+          ),
+        }
+      }
       return canonical
     },
     generate: input.overrides?.structuredGenerator,

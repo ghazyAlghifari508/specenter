@@ -90,9 +90,11 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
   // Real provider runs can need bounded repair for an unknown reference or a
   // missed confirmed feature; five attempts fit inside the shared deadline and
   // the queue expiration (480s) still exceeds it.
+  // The output budget includes reasoning: at 14,000 tokens real runs ended before
+  // the JSON object was complete.
   'ac.generate-criteria': {
     timeoutMs: 300_000,
-    maxOutputTokens: 14_000,
+    maxOutputTokens: 32_000,
     maxAttempts: 5,
     backoffBaseMs: 250,
   },

@@ -7,6 +7,14 @@ import type { PrdDocumentRow } from '@/server/projects/workspace-records'
 
 export const MAX_PROMPT_SPEC_CHARS = 9_000
 
+/**
+ * Reasoning shares the output budget and the attempt deadline with the answer.
+ * Without this instruction the configured route drafts whole documents while
+ * reasoning and can end a response before any answer text exists.
+ */
+export const BRIEF_REASONING_INSTRUCTION =
+  'Decide quickly and write the final JSON directly: keep any private reasoning to a few short sentences and never draft the document before the final answer.'
+
 function plainText(node: PrdJsonNode): string {
   if (typeof node.text === 'string') return node.text
   return (node.content ?? []).map(plainText).join(node.type === 'paragraph' ? '' : '\n')

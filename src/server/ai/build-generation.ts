@@ -56,6 +56,7 @@ import {
 } from '@/features/tasks/domain/generation/provisional-plan'
 import { AI_OPERATION_LIMITS } from './operation-definitions'
 import {
+  BRIEF_REASONING_INSTRUCTION,
   MAX_PROMPT_SPEC_CHARS,
   criterionRequirement,
   specSections,
@@ -97,7 +98,8 @@ const BUILD_ATTEMPT_TIMEOUT_MS = 120_000
 const BUILD_TRANSPORT_BACKOFF_MS = 1_500
 /** Consecutive features that fail on the provider before the rest is not tried. */
 const BUILD_PROVIDER_FAILURE_LIMIT = 2
-const BUILD_FEATURE_MAX_OUTPUT_TOKENS = 12_000
+/** Includes reasoning tokens, which share the budget with the plan. */
+const BUILD_FEATURE_MAX_OUTPUT_TOKENS = 24_000
 
 export const BUILD_GENERATION_SYSTEM_PROMPT = [
   'You are a senior software engineer planning the implementation tasks of ONE feature of a real greenfield software project.',
@@ -116,6 +118,7 @@ export const BUILD_GENERATION_SYSTEM_PROMPT = [
   'Reference only ids that appear in the data: requirement ids, acceptance criterion ids and Design screen ids. Use [] when none applies.',
   '"dependsOn" lists keys of tasks in this response or ids from existingTasks or plannedTasks, only where the order is required. Never create a cycle or a self-dependency.',
   'Return exactly one JSON object: {"tasks": [{"key": string, "parentId": string, "title": string, "objective": string, "implementationScope": [string], "verificationRequirements": [string], "priority": "high"|"medium"|"low", "requirementIds": [string], "criterionIds": [string], "designScreenIds": [string], "dependsOn": [string]}]}. "key" is a short unique kebab-case name of the task. implementationScope and verificationRequirements need at least one entry each. Use no other field names.',
+  BRIEF_REASONING_INSTRUCTION,
 ].join(' ')
 
 export interface BuildGenerationSource {
