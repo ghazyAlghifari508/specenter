@@ -118,6 +118,7 @@ function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
                 }
                 aria-hidden="true"
               />
+              <span className={active ? 'step-label-shimmer min-w-0' : 'min-w-0'}>
                 {step.label}
               </span>
               {outcome ? <span className="shrink-0">{outcome}</span> : null}
