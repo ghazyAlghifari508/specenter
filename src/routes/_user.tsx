@@ -24,7 +24,9 @@ function UserProtectedLayoutRoute() {
   const status = useSessionStore((state) => state.status)
   const user = useSessionStore((state) => state.user)
   const onboardingStatus = useSessionStore((state) => state.onboardingStatus)
-  const safeRedirect = sanitizeInternalRedirect(locationHref) ?? '/app'
+  // Null once the URL has already moved to an auth page: this layout is still
+  // mounted then, and must not replace the destination it just recorded.
+  const destination = sanitizeInternalRedirect(locationHref)
 
   const signedIn = status === 'authenticated'
 
@@ -41,13 +43,13 @@ function UserProtectedLayoutRoute() {
   const projectQuery = useProjectQuery(projectOwnerId, projectId ?? '')
 
   useEffect(() => {
-    if (status === 'initializing') {
+    if (status === 'initializing' || destination === null) {
       return
     }
     if (status === 'unauthenticated') {
       void navigate({
         to: '/login',
-        search: { redirect: safeRedirect },
+        search: { redirect: destination },
         replace: true,
       })
       return
@@ -55,11 +57,11 @@ function UserProtectedLayoutRoute() {
     if (onboardingStatus !== 'completed' && onboardingStatus !== 'skipped') {
       void navigate({
         to: '/onboarding',
-        search: { redirect: safeRedirect },
+        search: { redirect: destination },
         replace: true,
       })
     }
-  }, [navigate, onboardingStatus, safeRedirect, status])
+  }, [destination, navigate, onboardingStatus, status])
 
   // One boot state for application initialization, the account-access check and
   // project hydration. Because every phase reports into this single condition,
