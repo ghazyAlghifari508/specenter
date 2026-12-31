@@ -217,7 +217,9 @@ export const defaultStructuredGenerator: StructuredGenerator = async (request) =
     return { output, usage, text, finishReason }
   } catch (caught) {
     const error = streamErrors[0] ?? caught
-    if (error instanceof NoObjectGeneratedError && error.text) {
+    // An answer cut at the output limit is never repaired: closing its brackets
+    // would pass off an incomplete list as the whole one.
+    if (error instanceof NoObjectGeneratedError && error.text && error.finishReason !== 'length') {
       const repaired = await repairStructuredJsonText({ text: error.text, error })
       if (repaired !== null) {
         try {

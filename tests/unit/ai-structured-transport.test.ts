@@ -60,6 +60,27 @@ describe('structured response transport', () => {
     expect(result.value).toEqual({ html: '<p>Cart</p>' })
   })
 
+  // Closing the brackets of a cut answer yields valid JSON that silently lacks
+  // the items the model never wrote; a revision would read them as removals.
+  it('does not accept a response cut at the output limit as a complete answer', async () => {
+    const provider = createNineRouterProvider(
+      { baseUrl: 'http://gateway.test/v1', apiKey: 'test-key', modelId: 'm' },
+      { fetchImpl: gateway(['{"items":["first"', ',"second"]'], 'length') },
+    )
+    await expect(
+      executeStructured({
+        operationId: 'op',
+        operationType: 'workspace.assist',
+        model: provider('m'),
+        modelId: 'm',
+        system: 'system',
+        prompt: 'prompt',
+        outputSchema: z.object({ items: z.array(z.string()) }),
+        limits: { maxAttempts: 1, timeoutMs: 5_000, backoffBaseMs: 0, transportBackoffMs: 0 },
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid-output', detail: 'output-truncated' })
+  })
+
   it('reports the provider failure itself and not only a missing output', async () => {
     const unauthorized = vi.fn<typeof fetch>(
       async () => new Response('{"error":{"message":"invalid key"}}', { status: 401 }),
