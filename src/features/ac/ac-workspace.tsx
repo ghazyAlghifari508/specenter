@@ -21,8 +21,8 @@ import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { useToast } from '@/components/ui/toast'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
+import { sectionPreviewText } from '@/features/ac/domain/requirement-preview'
 import {
-  extractPlainText,
   extractTocHeadings,
   type ExtractedTocHeading,
 } from '@/features/prd/domain/document-identity'
@@ -282,23 +282,18 @@ function requirementPreview(
   const start = content.findIndex(
     (node) => node.type === 'heading' && node.attrs?.blockId === sectionId,
   )
-  const paragraphs: string[] = []
+  let body: typeof content = []
   if (start >= 0) {
     const startLevel = Number(content[start]?.attrs?.level ?? 2)
-    for (let index = start + 1; index < content.length; index += 1) {
-      const node = content[index]!
-      if (node.type === 'heading' && Number(node.attrs?.level ?? 2) <= startLevel) {
-        break
-      }
-      const text = extractPlainText(node).trim()
-      if (text) {
-        paragraphs.push(text)
-      }
-    }
+    const end = content.findIndex(
+      (node, index) =>
+        index > start && node.type === 'heading' && Number(node.attrs?.level ?? 2) <= startLevel,
+    )
+    body = content.slice(start + 1, end < 0 ? content.length : end)
   }
   return {
     heading: heading.text,
-    summary: paragraphs.join('\n') || 'No paragraph text is available for this section.',
+    summary: sectionPreviewText(body) || 'No paragraph text is available for this section.',
     state: 'current',
   }
 }
@@ -1346,14 +1341,16 @@ function AcWorkspaceSession({
                               sourceIds.map((sourceId) => {
                                 const preview = requirementPreview(document, sourceId)
                                 return (
-                                  <p
+                                  <div
                                     key={sourceId}
                                     className="text-[14px] leading-[22px] text-foreground-secondary"
                                   >
-                                    <span className="font-medium text-foreground">
-                                      {preview.heading}:
-                                    </span>{' '}
-                                    {preview.summary}{' '}
+                                    <p className="line-clamp-3 whitespace-pre-line">
+                                      <span className="font-medium text-foreground">
+                                        {preview.heading}:
+                                      </span>{' '}
+                                      {preview.summary}
+                                    </p>
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -1364,7 +1361,7 @@ function AcWorkspaceSession({
                                     >
                                       Source
                                     </button>
-                                  </p>
+                                  </div>
                                 )
                               })
                             )}

@@ -41,7 +41,9 @@ export function SourceRequirementDialog({
         </DialogHeader>
         <div className="rounded-[9px] border border-border bg-surface-muted p-3">
           <p className="text-[13px] font-medium text-foreground">{heading}</p>
-          <p className="mt-1.5 text-[12px] leading-[19px] text-foreground-secondary">{summary}</p>
+          <p className="mt-1.5 max-h-[50vh] overflow-y-auto text-[12px] leading-[19px] whitespace-pre-line text-foreground-secondary">
+            {summary}
+          </p>
           <p className="mt-2 text-[11px] text-foreground-muted">{stateLabel}</p>
         </div>
         <DialogFooter>
