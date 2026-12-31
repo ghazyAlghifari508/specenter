@@ -28,6 +28,7 @@ import { MAX_CAPABILITY_BEHAVIOR_PREVIEW } from '../domain/hierarchy-schema'
 import { buildFeatureMapSkeletonSpec } from '../domain/feature-skeleton'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
 import { FloatingTools } from './floating-tools'
+import { keepMeasuredSize } from './keep-measured-size'
 import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-background'
 import { useFeatureCanvasStore } from '../store/feature-canvas-store'
 import { FeatureCanvasNode } from './nodes/feature-node'
@@ -169,12 +170,12 @@ function FeatureFlowCanvasInner({
     let prevNodes = new Map<string, Node>()
     let prevEdges = new Map<string, Edge>()
     return {
-      reconcileNodes(result: Node[]): Node[] {
+      reconcileNodes(result: Node[], replace: (node: Node) => Node): Node[] {
         const nextMap = new Map<string, Node>()
         const reconciled = result.map((candidate) => {
           const previous = prevNodes.get(candidate.id)
           const chosen =
-            previous && areFlowNodesEquivalent(previous, candidate) ? previous : candidate
+            previous && areFlowNodesEquivalent(previous, candidate) ? previous : replace(candidate)
           nextMap.set(chosen.id, chosen)
           return chosen
         })
@@ -333,7 +334,7 @@ function FeatureFlowCanvasInner({
       })
     }
 
-    return projectionCache.reconcileNodes(result)
+    return projectionCache.reconcileNodes(result, (node) => keepMeasuredSize(node, reactFlow))
   }, [
     projectionCache,
     visibleProjection.visibleNodes,
@@ -352,6 +353,7 @@ function FeatureFlowCanvasInner({
     onToggleCollapse,
     handleSelectBehavior,
     handleViewAllBehaviors,
+    reactFlow,
   ])
 
   const flowEdges: Edge[] = useMemo(() => {

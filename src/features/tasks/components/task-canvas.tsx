@@ -15,6 +15,7 @@ import {
   MIN_CANVAS_ZOOM,
 } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { keepMeasuredSize } from '@/features/feature-canvas/components/keep-measured-size'
 import { ReactFlowAdaptiveGridBackground } from '@/features/feature-canvas/components/react-flow-adaptive-grid-background'
 import { FeatureCanvasNode } from '@/features/feature-canvas/components/nodes/feature-node'
 import { ModuleCanvasNode } from '@/features/feature-canvas/components/nodes/module-node'
@@ -398,7 +399,11 @@ function TaskCanvasInner({ hierarchyNodes = NO_HIERARCHY, onRetryFeature }: Task
       }
     })
 
-    return reconcileNodes([...hierarchyFlowNodes, ...derivedFlowNodes, ...containerFlowNodes])
+    return reconcileNodes(
+      [...hierarchyFlowNodes, ...derivedFlowNodes, ...containerFlowNodes].map((node) =>
+        keepMeasuredSize(node, reactFlow),
+      ),
+    )
   }, [
     hierarchyNodes,
     projection,
@@ -409,6 +414,7 @@ function TaskCanvasInner({ hierarchyNodes = NO_HIERARCHY, onRetryFeature }: Task
     draftActive,
     onRetryFeature,
     reconcileNodes,
+    reactFlow,
     activePhaseId,
     collapsedIds,
     selectedNodeIds,
