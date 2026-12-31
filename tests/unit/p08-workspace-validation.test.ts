@@ -327,6 +327,17 @@ describe('P08 Spec model document mapping', () => {
     ).toBe(true)
   })
 
+  it('keeps a complete document when the model writes a long summary', () => {
+    // The summary is only narration beside the document, so a wordy one must
+    // not discard every section that was written.
+    expect(SpecModelDocumentSchema.safeParse({ ...model, summary: 'x'.repeat(900) }).success).toBe(
+      true,
+    )
+    expect(
+      SpecModelDocumentSchema.safeParse({ ...model, summary: 'x'.repeat(2_001) }).success,
+    ).toBe(false)
+  })
+
   it('enforces bounded model output', () => {
     expect(
       SpecModelDocumentSchema.safeParse({ ...model, sections: model.sections.slice(0, 1) }).success,

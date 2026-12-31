@@ -60,6 +60,7 @@ export const SPEC_GENERATION_SYSTEM_PROMPT = [
   'Use featureRefs only with ids listed in capabilities whose kind is exactly "feature". Never use module, subfeature or project ids. Use an empty featureRefs array for cross-cutting or project-wide sections. Never invent feature ids.',
   'Return exactly one JSON object with keys "title" (string), "summary" (string) and "sections" (array). Every section is an object with "heading" (string), "level" (integer 2-4), "featureRefs" (array of feature ids, may be empty) and "blocks" (array). Every block must use one of these exact shapes: {"kind":"paragraph","text":"..."}, {"kind":"list","ordered":false,"items":["..."]}, {"kind":"table","headers":["..."],"rows":[["..."]]}, or {"kind":"code","language":null,"code":"..."}. Do not use other field names, do not nest blocks inside another field and do not wrap the JSON in markdown fences.',
   'Keep the document focused: aim for 4-12 sections; only exceed that when the project genuinely requires it.',
+  'Keep "summary" to two or three sentences; the detail belongs in the sections.',
   'Identify genuine open decisions as open questions instead of inventing answers.',
   'Avoid generic filler, duplicated requirements, placeholders such as TODO or lorem ipsum, and implementation tasks disguised as product requirements.',
   'Every section must contain real content. Prefer concise, specific requirements over length.',

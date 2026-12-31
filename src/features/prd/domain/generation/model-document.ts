@@ -98,7 +98,9 @@ export type SpecModelSection = z.infer<typeof SpecModelSectionSchema>
 
 export const SpecModelDocumentSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  summary: z.string().trim().min(1).max(600),
+  // Narration shown beside the document, never part of it. Same bound as the
+  // generation result, so a wordy summary cannot discard the document.
+  summary: z.string().trim().min(1).max(2_000),
   sections: z
     .array(SpecModelSectionSchema)
     .min(SPEC_MODEL_LIMITS.minSections)
