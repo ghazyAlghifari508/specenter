@@ -45,6 +45,7 @@ export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSi
           <Search className="size-4 shrink-0 text-foreground-muted" aria-hidden="true" />
           <input
             type="search"
+            name="project-search"
             aria-label="Search projects"
             placeholder="Search projects"
             value={searchQuery}

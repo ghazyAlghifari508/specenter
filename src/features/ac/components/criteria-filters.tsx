@@ -39,6 +39,7 @@ export function CriteriaFilters({ filters, modules, onChange, onClear }: Criteri
         />
         <input
           type="search"
+          name="criteria-search"
           aria-label="Search criteria"
           placeholder="Search criteria..."
           value={filters.query ?? ''}
@@ -68,6 +69,7 @@ export function CriteriaFilters({ filters, modules, onChange, onClear }: Criteri
           >
             <input
               type="checkbox"
+              name="criteria-type"
               checked={activeTypes.includes(option.value)}
               onChange={() => toggleType(option.value)}
             />
@@ -78,6 +80,7 @@ export function CriteriaFilters({ filters, modules, onChange, onClear }: Criteri
       <label className="flex h-8 items-center gap-1.5 text-[11px] text-foreground-secondary">
         <input
           type="checkbox"
+          name="criteria-unlinked"
           checked={Boolean(filters.unlinkedOnly)}
           onChange={(event) => onChange({ ...filters, unlinkedOnly: event.target.checked })}
         />
