@@ -823,7 +823,11 @@ export async function executeBuildPlanGeneration(
             planned: board.tasks(),
             maxTasks,
             generatedAt: new Date().toISOString(),
-            requiredCriterionIds: featureContext.projectCriteria.map((criterion) => criterion.id),
+            // The feature's own criteria are asked for once, project-wide ones every time.
+            requiredCriterionIds: [
+              ...(attempts <= 1 ? featureContext.criteria : []),
+              ...featureContext.projectCriteria,
+            ].map((criterion) => criterion.id),
           })
           best = betterPlan(best, plan)
           if (plan.rejected.length > 0 || plan.droppedReferences > 0) {

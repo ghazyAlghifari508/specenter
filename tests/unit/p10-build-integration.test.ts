@@ -64,7 +64,7 @@ const PromptDataSchema = z.object({
   feature: z.object({
     feature: z.object({ id: z.string() }),
     spec: z.string(),
-    criteria: z.array(z.object({ title: z.string() })),
+    criteria: z.array(z.object({ id: z.string(), title: z.string() })),
     designScreens: z.array(
       z.object({ id: z.string(), name: z.string(), purpose: z.string().optional() }),
     ),
@@ -674,6 +674,46 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     ])
   }, 300_000)
 
+  it('asks once more when a feature leaves its acceptance criteria without a task', async () => {
+    const fixture = await createP10BuildProject(actor, 'criterion-links', EXTRA_FEATURES)
+    const { projectId } = fixture
+    const calls = new Map<string, number>()
+    let harvestCriterionIds: string[] = []
+    const overrides = {
+      structuredGenerator: async (request: Parameters<StructuredGenerator>[0]) => {
+        const { feature, criteria } = promptData(request.prompt).feature
+        const call = (calls.get(feature.id) ?? 0) + 1
+        calls.set(feature.id, call)
+        if (feature.id === fixture.featureId) return response(p10FeatureTasks(fixture))
+        const plan = singleTask(feature.id)
+        // Harvest links its criterion when asked again; the report never does.
+        if (feature.id !== 'feat_harvest' || call === 1) return response(plan)
+        harvestCriterionIds = criteria.map((criterion) => criterion.id)
+        return response({
+          tasks: plan.tasks.map((task) => ({ ...task, criterionIds: harvestCriterionIds })),
+        })
+      },
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const request = buildRequest(fixture.project)
+    const { operationId } = request
+    await startBuildGenerationForAccount(actor.accountId, request, overrides, fakeEnqueue)
+    await runJob(operationId, overrides)
+    const accepted = await acceptBuildGeneration({ projectId, operationId }, actor.request)
+    if (!accepted.ok) throw new Error(accepted.reason)
+
+    const linksOf = (featureId: string) =>
+      (accepted.project.taskWorkspaceState?.tasks ?? [])
+        .filter((task) => task.featureIds.includes(featureId))
+        .flatMap((task) => task.sourceCriterionIds)
+    expect(harvestCriterionIds).toHaveLength(1)
+    expect(linksOf('feat_harvest')).toEqual(harvestCriterionIds)
+    // A plan that still links nothing is kept, after one repeated request only.
+    expect(linksOf('feat_report')).toEqual([])
+    expect(calls.get('feat_report')).toBe(2)
+    expect(calls.get(fixture.featureId)).toBe(1)
+  }, 300_000)
+
   it('keeps finished features when one fails and retries only that feature', async () => {
     const fixture = await createP10BuildProject(actor, 'feature-retry', EXTRA_FEATURES)
     const { projectId } = fixture
@@ -749,7 +789,8 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
       operationId: retryId,
     })
     await runJob(retryId, overrides)
-    expect(requested).toEqual(['feat_harvest'])
+    // Only the failed feature is planned: once, and once more for the criterion it left unlinked.
+    expect(requested).toEqual(['feat_harvest', 'feat_harvest'])
 
     const accepted = await acceptBuildGeneration({ projectId, operationId: retryId }, actor.request)
     if (!accepted.ok) throw new Error(accepted.reason)
