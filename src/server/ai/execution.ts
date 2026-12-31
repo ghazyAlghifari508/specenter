@@ -1,6 +1,12 @@
 import '@tanstack/react-start/server-only'
-import { NoObjectGeneratedError, Output, streamText, type LanguageModel } from 'ai'
-import type { z } from 'zod'
+import {
+  NoObjectGeneratedError,
+  Output,
+  streamText,
+  TypeValidationError,
+  type LanguageModel,
+} from 'ai'
+import { z } from 'zod'
 import type { AiAttemptStatus } from '@/db/schema/ai'
 import type { AiOperationType } from '@/schemas/ai'
 import { createServerLogger } from '@/server/logger'
@@ -388,6 +394,23 @@ function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+const RejectedIssuesSchema = z.object({
+  issues: z.array(
+    z.object({ path: z.array(z.union([z.string(), z.number()])), message: z.string() }),
+  ),
+})
+
+/**
+ * Schema issues of an object the SDK rejected while reading a response: paths
+ * and messages only, never the generated content.
+ */
+function rejectedSchemaIssues(error: unknown): string[] | null {
+  if (!NoObjectGeneratedError.isInstance(error)) return null
+  if (!TypeValidationError.isInstance(error.cause)) return null
+  const parsed = RejectedIssuesSchema.safeParse(error.cause.cause)
+  return parsed.success ? toValidationErrors(parsed.data.issues) : null
+}
+
 function toValidationErrors(
   issues: readonly { path: readonly PropertyKey[]; message: string }[],
 ): string[] {
@@ -703,10 +726,22 @@ export async function executeStructured<T, V>(
         if (classified.retryable && attemptNumber < limits.maxAttempts) {
           const invalidOutput = classified.reason === 'invalid-output'
           if (invalidOutput) {
+            const issues = rejectedSchemaIssues(error)
+            if (issues) {
+              log.debug(
+                {
+                  operationId: options.operationId,
+                  operationType: options.operationType,
+                  issues,
+                },
+                'Structured output failed schema validation',
+              )
+            }
             repairFeedback =
               classified.detail === AI_OUTPUT_TRUNCATED
                 ? 'The previous response ended before the JSON object was complete. Return a more compact object that still satisfies every requirement.'
-                : 'The previous response was not valid JSON matching the required schema.'
+                : (issues?.join('\n') ??
+                  'The previous response was not valid JSON matching the required schema.')
           } else {
             transportFailures += 1
           }
