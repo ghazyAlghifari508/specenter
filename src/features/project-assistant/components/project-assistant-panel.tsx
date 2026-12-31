@@ -678,6 +678,7 @@ export function ProjectAssistantPanel({
           ) : null}
           <textarea
             ref={textareaRef}
+            name="assistant-message"
             aria-label="Ask anything about your project"
             value={draft}
             onChange={(event) => onDraftChange(event.target.value)}
