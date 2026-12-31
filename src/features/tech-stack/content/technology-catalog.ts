@@ -2544,7 +2544,7 @@ export function isTechnologyContextualMatch(
       return false
     }
     if (
-      categoryId === 'orm' &&
+      (categoryId === 'orm' || categoryId === 'authentication') &&
       techDef.compatibleEcosystems &&
       techDef.compatibleEcosystems.length > 0 &&
       !techDef.compatibleEcosystems.some((eco) => context.activeEcosystems!.has(eco))

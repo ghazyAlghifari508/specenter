@@ -444,8 +444,12 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
       backendEcosystems.size > 0 &&
       uiEcosystems.size > 0
     ) {
-      const combined = new Set<StackEcosystem>([...backendEcosystems, ...uiEcosystems])
-      if (!hasAnyEcosystemOverlap(authentication.compatibleEcosystems, combined)) {
+      // A dedicated backend runs the server side of auth, so the UI's language
+      // does not make a TypeScript auth library usable in a PHP or Python API.
+      const serverEcosystems = backendFramework
+        ? backendEcosystems
+        : new Set<StackEcosystem>([...backendEcosystems, ...uiEcosystems])
+      if (!hasAnyEcosystemOverlap(authentication.compatibleEcosystems, serverEcosystems)) {
         hardIssues.push({
           id: `issue_auth_eco_${authentication.id}`,
           title: 'Incompatible authentication option',

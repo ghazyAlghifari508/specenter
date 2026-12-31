@@ -1141,6 +1141,13 @@ function TechStackWorkspaceSession({
             )
             .map((sel) => sel.technologyId!),
         )
+        // A dedicated backend runs the server side of auth, so the UI language
+        // must not widen the authentication choices.
+        const authFollowsUi =
+          activeSelectorCategoryId === 'authentication' &&
+          !draft.selections.some(
+            (sel) => sel.categoryId === 'backend-framework' && sel.technologyId !== null,
+          )
         return {
           platform:
             effectiveArchitectureMode === 'backend-only'
@@ -1154,7 +1161,7 @@ function TechStackWorkspaceSession({
               activeSelectorCategoryId === 'ui-library' ||
               activeSelectorCategoryId === 'styling' ||
               activeSelectorCategoryId === 'package-manager' ||
-              activeSelectorCategoryId === 'authentication',
+              authFollowsUi,
             includeBackend:
               activeSelectorCategoryId === 'orm' ||
               activeSelectorCategoryId === 'package-manager' ||
