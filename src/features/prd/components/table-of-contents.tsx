@@ -29,8 +29,8 @@ export function PrdTableOfContents({
 }: PrdTableOfContentsProps) {
   const sections = useMemo(() => extractTopLevelSectionHeadings(headings), [headings])
   const activeId = useMemo(
-    () => resolveTopLevelSectionId(headings, activeSectionId),
-    [activeSectionId, headings],
+    () => resolveTopLevelSectionId(headings, activeSectionId) ?? sections[0]?.sectionId,
+    [activeSectionId, headings, sections],
   )
 
   if (sections.length === 0) {
@@ -94,8 +94,8 @@ export function PrdOutlinePicker({
   const [open, setOpen] = useState(false)
   const sections = useMemo(() => extractTopLevelSectionHeadings(headings), [headings])
   const activeId = useMemo(
-    () => resolveTopLevelSectionId(headings, activeSectionId),
-    [activeSectionId, headings],
+    () => resolveTopLevelSectionId(headings, activeSectionId) ?? sections[0]?.sectionId,
+    [activeSectionId, headings, sections],
   )
 
   if (sections.length === 0) {

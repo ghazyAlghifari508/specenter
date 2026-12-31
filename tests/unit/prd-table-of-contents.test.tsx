@@ -55,6 +55,15 @@ describe('shared document outline', () => {
     expect(nav?.querySelector('span.w-px')).not.toBeNull()
   })
 
+  it('marks the first section while the reader is above every section', async () => {
+    // Before any section scrolls into view, and when the document title is on top.
+    await renderOutline(null)
+
+    const current = container.querySelectorAll('[aria-current="location"]')
+    expect(current).toHaveLength(1)
+    expect(current[0]!.textContent).toContain('Overview')
+  })
+
   it('keeps the active item transparent with a neutral vertical indicator', async () => {
     await renderOutline('sec-overview')
 
