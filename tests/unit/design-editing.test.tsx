@@ -854,6 +854,22 @@ describe('DesignCanvas direct editing UI', () => {
     expect(top + 42).toBeLessThanOrEqual(800 - 8)
   })
 
+  it('moves keyboard focus into the frame when text editing starts from the menu', () => {
+    const onCommitContent = vi.fn(async () => ({ ok: true as const, versionId: 'v2' }))
+    render({ onCommitContent })
+    click(container.querySelector('[data-testid="design-edit-tool"]'))
+    selectHeading()
+    const editText = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    ).find((button) => button.textContent?.trim() === 'Edit text')!
+    editText.focus()
+
+    click(editText)
+
+    // The frame cannot take focus by itself, so typing would reach the app instead.
+    expect(document.activeElement).toBe(editIframe())
+  })
+
   it('omits Edit text for image-only elements and distinguishes identical labels by identity', () => {
     const onCommitContent = vi.fn(async () => ({ ok: true as const, versionId: 'v2' }))
     render({ onCommitContent })

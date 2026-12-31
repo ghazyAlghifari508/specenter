@@ -478,6 +478,9 @@ export function DesignCanvas({
       const iframe = iframeRefsRef.current.get(screenId)
       const target = iframe?.contentWindow
       if (!target) return
+      // A sandboxed frame cannot take focus by itself, so typing would stay in
+      // the app: hand it over while the click still counts as a user gesture.
+      if (command === 'begin-text') iframe.focus()
       try {
         target.postMessage(
           {
