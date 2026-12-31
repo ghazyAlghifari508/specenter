@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { TaskCanvas } from '@/features/tasks/components/task-canvas'
+import { TaskInspector } from '@/features/tasks/components/task-inspector'
 import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ThemeProvider } from '@/lib/theme'
@@ -171,6 +172,33 @@ describe('Build Map hierarchy UI', () => {
     container.remove()
     useTaskWorkspaceStore.getState().resetTaskStore()
     vi.restoreAllMocks()
+  })
+
+  it('names where a task comes from instead of showing internal ids', () => {
+    const workspace = makeWorkspace()
+    useTaskWorkspaceStore.getState().resetTaskStore()
+    useTaskWorkspaceStore.getState().initializeProjectTasks('proj_build_map', {
+      ...workspace,
+      tasks: workspace.tasks.map((task) => ({ ...task, sourceRequirementIds: ['sec_entry'] })),
+    })
+    useTaskWorkspaceStore.getState().selectTask('task_amount')
+
+    act(() => {
+      root.render(
+        <TaskInspector
+          hierarchyNodes={HIERARCHY}
+          requirementTitles={new Map([['sec_entry', 'Recording transactions']])}
+          onNavigateRequirement={() => undefined}
+          onClose={() => undefined}
+        />,
+      )
+    })
+
+    const references = [...container.querySelectorAll('button')].map((button) => button.textContent)
+    expect(references).toContain('Requirement: Recording transactions')
+    expect(references).toContain('Capability: Add transaction')
+    expect(container.textContent).not.toContain('sec_entry')
+    expect(container.textContent).not.toContain('cap_add')
   })
 
   it('embeds behaviors in capabilities and attaches implementation tasks directly', () => {

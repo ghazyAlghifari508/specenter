@@ -821,6 +821,14 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           {workspace.selectedTaskId ? (
             <TaskInspector
               hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
+              requirementTitles={
+                new Map(
+                  project?.prdWorkspaceState?.document.sectionMappings.map((section) => [
+                    section.sectionId,
+                    section.headingText,
+                  ]),
+                )
+              }
               onEditWithAI={draft ? undefined : openEditWithAI}
               onNavigateRequirement={navigateRequirement}
               acceptanceCriteria={committedCriteria}

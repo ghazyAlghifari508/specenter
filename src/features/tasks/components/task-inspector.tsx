@@ -29,6 +29,8 @@ export interface TaskInspectorProps {
   onNavigateRequirement: (reference: RequirementReference) => void
   onClose: () => void
   hierarchyNodes?: readonly FeatureHierarchyNode[]
+  /** Spec section headings by requirement id, so a source is named for people. */
+  requirementTitles?: ReadonlyMap<string, string>
   designScreens?: ReadonlyMap<string, string>
   onNavigateDesignScreen?: (screenId: string) => void
   /**
@@ -63,6 +65,7 @@ export function TaskInspector({
   onNavigateRequirement,
   onClose,
   hierarchyNodes = [],
+  requirementTitles,
   designScreens,
   onNavigateDesignScreen,
   acceptanceCriteria,
@@ -101,9 +104,17 @@ export function TaskInspector({
   const dependents = workspace.tasks.filter((item) => item.prerequisiteTaskIds.includes(task.id))
   // Acceptance criterion references live in the Criteria tab as resolved
   // content; Details keeps Spec requirement and capability references.
-  const references: RequirementReference[] = [
-    ...task.sourceRequirementIds.map((id) => ({ id, type: 'Requirement' as const })),
-    ...task.featureIds.map((id) => ({ id, type: 'Capability' as const })),
+  const references: Array<RequirementReference & { label: string }> = [
+    ...task.sourceRequirementIds.map((id) => ({
+      id,
+      type: 'Requirement' as const,
+      label: requirementTitles?.get(id) ?? id,
+    })),
+    ...task.featureIds.map((id) => ({
+      id,
+      type: 'Capability' as const,
+      label: hierarchyNodes.find((node) => node.id === id)?.title ?? id,
+    })),
   ]
   const owner = resolveTaskOwner(task, hierarchyNodes)
   const ownerPath = [owner.featureTitle ?? owner.ownerTitle, owner.subfeatureTitle]
@@ -285,7 +296,8 @@ export function TaskInspector({
                     <li key={dependent.id} className="text-[13px]">
                       <button
                         type="button"
-                        className="min-w-0 truncate text-left text-foreground-secondary hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                        className="block w-full min-w-0 truncate text-left text-foreground-secondary hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                        title={dependent.title}
                         onClick={() => selectTask(dependent.id)}
                       >
                         <span className="font-mono text-[11px] text-foreground-muted">
@@ -316,12 +328,12 @@ export function TaskInspector({
                     <li key={`${reference.type}-${reference.id}`}>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-[13px] text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        className="max-w-full text-left text-[13px] text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                         onClick={() => onNavigateRequirement(reference)}
                       >
                         <span className="text-foreground-muted">{reference.type}:</span>{' '}
-                        {reference.id}
-                        <ExternalLink className="size-3" aria-hidden="true" />
+                        {reference.label}
+                        <ExternalLink className="ml-1 inline size-3" aria-hidden="true" />
                       </button>
                     </li>
                   ))}
