@@ -82,3 +82,32 @@ describe('discovery options for ideas outside the prepared domains', () => {
     expect(validation).toMatchObject({ ok: true })
   })
 })
+
+describe('discovery options for an idea written as a list of actions', () => {
+  const PLANT_IDEA =
+    'A mobile app for one person to keep their indoor plants watered. Add plants with how often each needs water, see which ones are due today, mark a plant as watered and look back at its watering history. Everything stays on the phone: it works fully offline, with no accounts.'
+
+  it('offers the listed actions as capabilities', () => {
+    expect(labels(PLANT_IDEA, 'BL04').slice(0, 4)).toEqual([
+      'Add plants with how often each needs water',
+      'See which ones are due today',
+      'Mark a plant as watered',
+      'Look back at its watering history',
+    ])
+  })
+
+  it('names the audience without the goal that follows it', () => {
+    expect(labels(PLANT_IDEA, 'BL01')).toContain('One person looking for a clearer workflow')
+  })
+
+  it('never builds a label around a goal or an instruction to build the app', () => {
+    const goal = 'A tool for busy parents to organise school runs.'
+    const request = 'Create a mobile app for tracking my reading.'
+
+    expect(labels(goal, 'BL01')).toContain('Busy parents looking for a clearer workflow')
+    expect(labels(goal, 'BL04')).toContain('Create and update the main workflow')
+    expect([...labels(goal, 'BL04'), ...labels(request, 'BL04')].join(' | ')).not.toMatch(
+      /parents to|mobile app|tracking my/i,
+    )
+  })
+})

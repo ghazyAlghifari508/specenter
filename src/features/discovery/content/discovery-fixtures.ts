@@ -7,7 +7,7 @@ import {
   resolveAnswerLabels,
 } from '@/schemas/discovery'
 import type { ProjectPlatform } from '@/schemas/project'
-import { outlineIdea } from './idea-outline'
+import { isNounPhrase, listedActions, outlineIdea } from './idea-outline'
 
 export interface IdeaSuggestionPill {
   id: DiscoveryCategoryKey
@@ -1838,8 +1838,12 @@ function uniqueById<T extends { id: string }>(options: T[]): T[] {
 }
 
 function buildWorkflowUserOptions(ideaText: string) {
-  const target = ideaText.match(/\b(?:for|helping|used by)\s+([^,.]+)/i)?.[1]?.trim()
-  const subject = target || 'people organizing their work'
+  // "for one person to keep …" names the audience first and then its goal.
+  const target = ideaText
+    .match(/\b(?:for|helping|used by)\s+([^,.]+)/i)?.[1]
+    ?.split(/\s+(?:to|who|that)\s+/i)[0]
+    ?.trim()
+  const subject = target && isNounPhrase(target) ? target : 'people organizing their work'
   return [
     { id: 'generic-primary-users', label: `${capitalize(subject)} looking for a clearer workflow` },
     { id: 'generic-replace-manual', label: 'People replacing a time-consuming manual process' },
@@ -1936,9 +1940,10 @@ function buildCategoryCapabilityOptions(
   }
 
   const listed = uniqueById(
-    outlineIdea(ideaText)
-      .flatMap((entry) => entry.capabilities)
-      .map((label) => ({ id: `idea-capability-${optionSlug(label)}`, label })),
+    [
+      ...outlineIdea(ideaText).flatMap((entry) => entry.capabilities),
+      ...listedActions(ideaText),
+    ].map((label) => ({ id: `idea-capability-${optionSlug(label)}`, label })),
   )
   return listed.length >= 2 ? listed.slice(0, 10) : buildWorkflowCapabilityOptions(ideaText)
 }
@@ -1947,7 +1952,8 @@ function buildWorkflowCapabilityOptions(ideaText: string) {
   const subject = ideaText.match(
     /\b(?:app|application|tool|platform)\s+(?:for|to)\s+([^,.]+)/i,
   )?.[1]
-  const target = subject?.trim() || 'the main workflow'
+  const named = subject?.trim()
+  const target = named && isNounPhrase(named) ? named : 'the main workflow'
   return [
     { id: 'generic-create-records', label: `Create and update ${target}` },
     { id: 'generic-organize-records', label: `Organize ${target} with clear categories` },

@@ -9,7 +9,7 @@ export interface IdeaActorOutline {
 }
 
 const CAPABILITY_VERBS =
-  'add|approve|archive|assign|book|browse|cancel|check|choose|compare|complete|configure|create|delete|discover|download|edit|export|filter|find|generate|import|inspect|invite|log|manage|monitor|order|organize|pay|plan|publish|receive|record|request|reserve|review|save|schedule|search|see|send|set|share|submit|track|update|upload|view'
+  'add|approve|archive|assign|book|browse|cancel|check|choose|compare|complete|configure|create|delete|discover|download|edit|export|filter|find|generate|import|inspect|invite|log|look|manage|mark|monitor|order|organize|pay|plan|publish|receive|record|request|reserve|review|save|schedule|search|see|send|set|share|submit|track|update|upload|view'
 const STARTS_WITH_VERB = new RegExp(`^(${CAPABILITY_VERBS})\\b`, 'i')
 // "and" separates two capabilities only when another action follows it, so
 // "destination and travel dates" stays one capability.
@@ -49,6 +49,28 @@ function capabilityPhrases(list: string): string[] {
     if (phrase.split(/\s+/).length <= 10) phrases.push(capitalize(phrase))
   }
   return phrases
+}
+
+// "Create a mobile app for …" asks for the product; it is not one of its actions.
+const PRODUCT_REQUEST =
+  /^(?:create|generate)\s+(?:a|an|the|me|us)\s+(?:[\w-]+\s+){0,4}(?:app|application|website|site|system|platform|tool|portal|dashboard|store|marketplace)\b/i
+
+/** Actions written as instructions, such as "Add plants, see which are due". */
+export function listedActions(ideaText: string): string[] {
+  return ideaText.split(/[.!?;:]+/).flatMap((sentence) => {
+    const text = sentence.trim()
+    if (!STARTS_WITH_VERB.test(text) || PRODUCT_REQUEST.test(text)) return []
+    return capabilityPhrases(text)
+  })
+}
+
+/** Whether words taken from the idea name a thing, not a goal or an action. */
+export function isNounPhrase(phrase: string): boolean {
+  return (
+    !/\s(?:to|who|that)\s/i.test(phrase) &&
+    !STARTS_WITH_VERB.test(phrase) &&
+    !/^\w+ing\s+(?:my|your|their|our|a|an|the)\b/i.test(phrase)
+  )
 }
 
 export function outlineIdea(ideaText: string): IdeaActorOutline[] {
