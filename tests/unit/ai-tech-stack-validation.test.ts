@@ -123,3 +123,61 @@ describe('Tech Stack recommendation output validation', () => {
     expect(validate(duplicateCategory).ok).toBe(false)
   })
 })
+
+describe('architecture of a mobile recommendation', () => {
+  const plants: ConfirmedDiscoveryContext = {
+    projectId: 'proj_tech_stack_offline',
+    projectName: 'Plant Watering Tracker',
+    ideaText: 'A mobile app to keep plants watered. It works offline with no accounts and no sync.',
+    categoryKey: 'generic',
+    analysisSummary: 'An offline plant watering tracker.',
+    items: [],
+    confirmedAt: '2026-01-01T00:00:00.000Z',
+  }
+
+  function recommend(backendService: string | null, architectureMode?: 'mobile-baas') {
+    const chosen: Record<string, string | null> = {
+      'mobile-framework': 'flutter',
+      'programming-language': 'dart',
+      'backend-service': backendService,
+      'local-storage': 'sqlite',
+    }
+    const result = validateTechStackRecommendationOutput({
+      output: {
+        selections: Object.entries(chosen).map(([categoryId, technologyId]) => ({
+          categoryId,
+          technologyId,
+          rationale: `Decision for ${categoryId}.`,
+        })),
+        summary: 'On-device stack.',
+      },
+      confirmedDiscovery: plants,
+      projectName: plants.projectName,
+      platform: 'mobile',
+      ...(architectureMode ? { architectureMode } : {}),
+    })
+    if (!result.ok) throw new Error(result.errors.join(' '))
+    return result.value
+  }
+
+  it('is client-only when no backend service is recommended', () => {
+    const baseline = recommend(null)
+
+    expect(baseline.architectureMode).toBe('mobile-client-only')
+    expect(baseline.categories.map((category) => category.id)).toEqual([
+      'mobile-framework',
+      'programming-language',
+      'local-storage',
+    ])
+    expect(baseline.items.map((item) => item.categoryId)).not.toContain('backend-service')
+    expect(baseline.mode).toBe('complete')
+  })
+
+  it('keeps the backend service architecture when one is recommended', () => {
+    expect(recommend('supabase').architectureMode).toBe('mobile-baas')
+  })
+
+  it('keeps the architecture the person chose', () => {
+    expect(recommend(null, 'mobile-baas').architectureMode).toBe('mobile-baas')
+  })
+})

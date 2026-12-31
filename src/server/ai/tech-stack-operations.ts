@@ -281,9 +281,18 @@ export function validateTechStackRecommendationOutput(
     input.platform,
     resolvedArchitecture,
   )
-  const allowedOptionalIds = new Set(getOptionalCategoryIdsForArchitecture(architectureMode))
-  const finalCategories = categories.map((cat) => ({ ...cat }))
-  const items = categories.map((category) => {
+  // A defaulted "Mobile + BaaS" without any backend service is a client-only app.
+  const clientOnly =
+    !input.architectureMode &&
+    architectureMode === 'mobile-baas' &&
+    selectedByCategory.get('backend-service')?.technologyId === null
+  const recommendedMode: ArchitectureMode = clientOnly ? 'mobile-client-only' : architectureMode
+  const coreCategories = clientOnly
+    ? categories.filter((category) => category.id !== 'backend-service')
+    : categories
+  const allowedOptionalIds = new Set(getOptionalCategoryIdsForArchitecture(recommendedMode))
+  const finalCategories = coreCategories.map((cat) => ({ ...cat }))
+  const items = coreCategories.map((category) => {
     const selected = selectedByCategory.get(category.id)
     if (!selected) {
       throw new Error(`Validated stack selection missing for category "${category.id}".`)
@@ -299,7 +308,7 @@ export function validateTechStackRecommendationOutput(
     }
     if (!allowedOptionalIds.has(extra.categoryId)) {
       errors.push(
-        `Optional category "${extra.categoryId}" is not applicable to architecture "${architectureMode}".`,
+        `Optional category "${extra.categoryId}" is not applicable to architecture "${recommendedMode}".`,
       )
       continue
     }
@@ -337,7 +346,7 @@ export function validateTechStackRecommendationOutput(
     projectId: input.confirmedDiscovery.projectId,
     discoveryRevision: computeDiscoveryRevision(input.confirmedDiscovery),
     stackRevision,
-    architectureMode,
+    architectureMode: recommendedMode,
     categories: finalCategories,
     baseline: null,
     selections: items,
@@ -355,7 +364,7 @@ export function validateTechStackRecommendationOutput(
       discoveryRevision: computeDiscoveryRevision(input.confirmedDiscovery),
       mode: items.every((item) => item.technologyId !== null) ? 'complete' : 'partial',
       templateKey,
-      architectureMode,
+      architectureMode: recommendedMode,
       subtitle: `Recommended stack for ${input.projectName}.`,
       summary: input.output.summary,
       reasoningGroups: [
