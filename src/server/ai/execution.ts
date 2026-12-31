@@ -12,6 +12,7 @@ import type { AiOperationType } from '@/schemas/ai'
 import { createServerLogger } from '@/server/logger'
 import { AI_OUTPUT_TRUNCATED, AiOperationError, classifyProviderError } from './errors'
 import { resolveExecutionLimits, type AiExecutionLimits } from './operation-definitions'
+import { AI_PROVIDER_NAME } from './provider'
 import { extractUsageFromError, normalizeProviderUsage, type NormalizedUsage } from './usage'
 
 const log = createServerLogger({ name: 'ai-execution' })
@@ -45,8 +46,8 @@ export interface ExecutionHooks {
   onProgress?(operationId: string, progress: unknown): Promise<void>
 }
 
-/** Bounds the private reasoning a route spends before it writes the answer. */
-export type ReasoningEffort = 'low'
+/** `off` answers directly, for long outputs that have to finish in time. */
+export type ReasoningMode = 'off'
 
 export interface StructuredGenerationRequest {
   model: LanguageModel | null
@@ -54,12 +55,18 @@ export interface StructuredGenerationRequest {
   prompt: string
   outputSchema: z.ZodType<unknown>
   maxOutputTokens: number
-  reasoningEffort?: ReasoningEffort
+  reasoning?: ReasoningMode
   abortSignal: AbortSignal
 }
 
-function providerOptionsFor(reasoningEffort: ReasoningEffort | undefined) {
-  return reasoningEffort ? { providerOptions: { openaiCompatible: { reasoningEffort } } } : {}
+/**
+ * The configured route honours `thinking`, while `reasoning_effort` changed
+ * nothing there: the same screen request spent 3,000 to 24,000 reasoning tokens.
+ */
+function providerOptionsFor(reasoning: ReasoningMode | undefined) {
+  return reasoning === 'off'
+    ? { providerOptions: { [AI_PROVIDER_NAME]: { thinking: { type: 'disabled' } } } }
+    : {}
 }
 
 export interface StructuredGenerationResponse {
@@ -194,7 +201,7 @@ export const defaultStructuredGenerator: StructuredGenerator = async (request) =
       prompt: request.prompt,
       output: Output.object({ schema: request.outputSchema }),
       maxOutputTokens: request.maxOutputTokens,
-      ...providerOptionsFor(request.reasoningEffort),
+      ...providerOptionsFor(request.reasoning),
       maxRetries: 0,
       abortSignal: request.abortSignal,
       onError: ({ error }) => {
@@ -236,7 +243,7 @@ export interface StreamingGenerationRequest {
   prompt: string
   outputSchema: z.ZodType<unknown>
   maxOutputTokens: number
-  reasoningEffort?: ReasoningEffort
+  reasoning?: ReasoningMode
   abortSignal: AbortSignal
 }
 
@@ -264,7 +271,7 @@ export const defaultStructuredStreamGenerator: StructuredStreamGenerator = (requ
     prompt: request.prompt,
     output: Output.object({ schema: request.outputSchema }),
     maxOutputTokens: request.maxOutputTokens,
-    ...providerOptionsFor(request.reasoningEffort),
+    ...providerOptionsFor(request.reasoning),
     maxRetries: 0,
     abortSignal: request.abortSignal,
     onError: ({ error }) => {
@@ -545,7 +552,7 @@ export interface ExecuteStructuredOptions<T, V = T> {
   signal?: AbortSignal
   hooks?: ExecutionHooks
   generate?: StructuredGenerator
-  reasoningEffort?: ReasoningEffort
+  reasoning?: ReasoningMode
   /**
    * Opt-in incremental provider streaming. The same bounded attempt loop,
    * deadline, usage and validation rules apply; partials are observations only
@@ -653,7 +660,7 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
-              reasoningEffort: options.reasoningEffort,
+              reasoning: options.reasoning,
               abortSignal: attemptSignal,
             }),
           )
@@ -693,7 +700,7 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
-              reasoningEffort: options.reasoningEffort,
+              reasoning: options.reasoning,
               abortSignal: attemptSignal,
             }),
             attemptSignal,

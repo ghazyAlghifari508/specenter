@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { APICallError, NoOutputGeneratedError, simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
+import { createNineRouterProvider } from '@/server/ai/provider'
 import { z } from 'zod'
 import { executeStructured, repairStructuredJsonText } from '@/server/ai/execution'
 
@@ -141,26 +142,44 @@ describe('bounded structured execution attempts', () => {
     expect(retryPrompt).not.toContain('far too long')
   })
 
-  it('asks the provider for the requested reasoning effort', async () => {
-    const model = new MockLanguageModelV4({
-      doStream: async () => streamedAnswer('{"summary":"short"}'),
-    })
+  it('asks the gateway to answer without thinking when the caller needs speed', async () => {
+    const bodies: unknown[] = []
+    const chunk = (delta: object, finishReason: string | null) =>
+      `data: ${JSON.stringify({
+        id: 'answer',
+        object: 'chat.completion.chunk',
+        created: 0,
+        model: 'test-model',
+        choices: [{ index: 0, delta, finish_reason: finishReason }],
+      })}\n\n`
+    const provider = createNineRouterProvider(
+      { baseUrl: 'http://gateway.test/v1', apiKey: 'test-key', modelId: 'test-model' },
+      {
+        fetchImpl: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)))
+          return new Response(
+            chunk({ content: '{"summary":"short"}' }, null) +
+              chunk({}, 'stop') +
+              'data: [DONE]\n\n',
+            { headers: { 'content-type': 'text/event-stream' } },
+          )
+        },
+      },
+    )
 
     await executeStructured({
       operationId: '10000000-0000-4000-8000-000000000206',
       operationType: 'spec.generate-document',
-      model,
+      model: provider('test-model'),
       modelId: 'test-model',
       system: 'test',
       prompt: 'test',
       outputSchema: z.object({ summary: z.string() }),
-      reasoningEffort: 'low',
+      reasoning: 'off',
       limits,
     })
 
-    expect(model.doStreamCalls[0]?.providerOptions).toEqual({
-      openaiCompatible: { reasoningEffort: 'low' },
-    })
+    expect(bodies).toEqual([expect.objectContaining({ thinking: { type: 'disabled' } })])
   })
 
   it('gives a new attempt its own time when an earlier attempt stalls', async () => {
