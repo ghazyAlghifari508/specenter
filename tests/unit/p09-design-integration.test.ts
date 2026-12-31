@@ -574,7 +574,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
         baseVersionId: currentArtifact.versionId,
         screenId,
         html: designHtml('Garden dashboard', '<p>AI-assisted revision.</p>'),
-        title: 'AI-assisted revision',
         expectedWriteRevision: 4,
       },
       actor.request,

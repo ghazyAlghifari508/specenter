@@ -35,6 +35,7 @@ import {
   ProjectAssistantProvider,
   useProjectAssistant,
 } from '@/features/project-assistant/project-assistant-provider'
+import { migrateProjectAssistantConversations } from '@/features/project-assistant/domain/project-assistant'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import { ThemeProvider } from '@/lib/theme'
 import type { AiOperationPublicRecord } from '@/schemas/ai'
@@ -54,6 +55,7 @@ import {
   createMockProjectService,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
+import { ApplyDesignProposalInputSchema } from '@/schemas/workspace'
 import { useSessionStore } from '@/stores/session'
 
 vi.mock('@/services/ai-functions', () => ({
@@ -671,5 +673,89 @@ describe('Design that is still being generated', () => {
         expect(storedHtml(await act(() => saved()), 'screen_home')).toContain('Edited early')
       })
     })
+  })
+})
+
+describe('applying an assistant design proposal', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    clearMockProjectLibrary()
+  })
+
+  afterEach(() => {
+    resetAllGenerationState()
+    vi.restoreAllMocks()
+  })
+
+  it('sends a request the server accepts, however long the reply was', async () => {
+    const base = createProject()
+    const project: ProjectRecord = {
+      ...base,
+      designWriteRevision: 1,
+      projectAssistantState: migrateProjectAssistantConversations(
+        PROJECT_ID,
+        { prd: [], ac: [], tasks: [], activeConversationIds: {} },
+        'design',
+      ),
+      designGenerationResult: {
+        ...buildDraftDesignArtifact(base, draft('ready', 'ready', 'ready')),
+        id: 'design_accepted',
+        versionId: 'designver_1',
+        proposals: [
+          {
+            id: 'proposal_long_reply',
+            projectId: PROJECT_ID,
+            target: 'design',
+            baseVersionId: 'designver_1',
+            screenId: 'screen_home',
+            scope: 'frame',
+            instruction: 'Show the remaining budget.',
+            assistantSummary: 'I added a budget line under the amount field. '.repeat(20),
+            proposedScreens: [{ id: 'screen_home', html: html('Budget line') }],
+            status: 'ready',
+            createdAt: NOW,
+          },
+        ],
+      },
+    }
+    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
+    open(project)
+    useSessionStore.getState().signInForTests(
+      {
+        id: OWNER_ID,
+        displayName: 'Draft Owner',
+        email: 'draft-owner@example.com',
+        provider: 'google',
+      },
+      { onboardingStatus: 'completed' },
+    )
+    const apply = vi.spyOn(projectService, 'applyDesignProposal')
+    let assistant: ReturnType<typeof useProjectAssistant> | undefined
+    function Probe() {
+      assistant = useProjectAssistant()
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ProjectAssistantProvider projectId={PROJECT_ID} projectService={projectService}>
+            <Probe />
+          </ProjectAssistantProvider>
+        </QueryClientProvider>,
+      )
+    })
+
+    await act(async () => {
+      await assistant?.applyProposal('proposal_long_reply')
+    })
+
+    const [request] = apply.mock.calls[0] ?? []
+    if (!request) throw new Error('Expected the proposal to be sent.')
+    const { ownerId: _ownerId, ...payload } = request
+    expect(ApplyDesignProposalInputSchema.safeParse(payload).error?.issues).toBeUndefined()
+    const stored = await projectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
+    expect(storedHtml(stored!, 'screen_home')).toContain('Budget line')
+    act(() => root.unmount())
   })
 })

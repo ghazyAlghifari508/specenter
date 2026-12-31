@@ -824,7 +824,6 @@ export const serverProjectService: ProjectService = {
         baseVersionId: request.baseVersionId,
         screenId: request.screenId,
         html: request.html,
-        title: request.title,
         expectedWriteRevision: request.expectedWriteRevision,
       },
     })

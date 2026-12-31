@@ -835,7 +835,6 @@ export function ProjectAssistantProvider({
           baseVersionId: proposal.baseVersionId,
           screenId: proposal.screenId,
           html,
-          title: proposal.assistantSummary,
           expectedWriteRevision: latestProject.designWriteRevision,
         })
         queryClient.setQueryData(projectQueryKeys.detail(ownerId, projectId), updated)

@@ -322,7 +322,6 @@ export interface ApplyDesignProposalRequest {
   baseVersionId: string
   screenId: string
   html: string
-  title: string
   expectedWriteRevision: number
 }
 

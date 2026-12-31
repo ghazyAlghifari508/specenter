@@ -199,7 +199,6 @@ export const ApplyDesignProposalInputSchema = z.strictObject({
   baseVersionId: z.string().trim().min(1).max(200),
   screenId: z.string().trim().min(1).max(200),
   html: z.string().max(DESIGN_MAX_HTML_BYTES_PER_SCREEN),
-  title: z.string().trim().min(1).max(200).optional(),
   expectedWriteRevision: z.number().int().min(0),
 })
 export type ApplyDesignProposalInput = z.infer<typeof ApplyDesignProposalInputSchema>
