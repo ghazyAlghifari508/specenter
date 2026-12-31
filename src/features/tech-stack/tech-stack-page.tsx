@@ -129,9 +129,12 @@ function TechStackWorkspaceSession({
     [confirmedDiscovery],
   )
 
-  const [draft, setDraft] = useState<ProjectTechStackDraft | null>(
-    () => project.techStackDraft ?? null,
-  )
+  const [draft, setDraft] = useState<ProjectTechStackDraft | null>(() => {
+    const stored = project.techStackDraft
+    if (!stored || isReference) return stored ?? null
+    // The saved result can predate the current compatibility rules.
+    return { ...stored, compatibility: evaluateStackCompatibility(stored) }
+  })
   const [phase, setPhase] = useState<TechStackPhase>(() =>
     project.techStackDraft || isReference ? 'workspace' : 'preparing',
   )

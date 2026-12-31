@@ -19,6 +19,7 @@ import {
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
 import { createEmptyAnswer } from '@/schemas/discovery'
+import { computeStackRevision } from '@/schemas/tech-stack'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
@@ -108,6 +109,7 @@ describe('Phase 02 Tech Stack interactive UI contracts', () => {
     platform: 'web' | 'mobile'
     categoryKey?: 'finance-fintrack' | 'generic'
     techStackService?: TechStackService
+    storedMobileFramework?: string
   }) {
     const projectService = createMockProjectService()
     const recommendSpy = vi.fn(createMockTechStackService({ defaultDelayMs: 0 }).recommendStack)
@@ -165,10 +167,27 @@ describe('Phase 02 Tech Stack interactive UI contracts', () => {
       projectId: created.id,
       baseline,
     })
+    // A draft saved with a selection change but the compatibility result of the old selection.
+    const selections = initialDraft.selections.map((selection) =>
+      selection.categoryId === 'mobile-framework' && options.storedMobileFramework
+        ? { ...selection, technologyId: options.storedMobileFramework }
+        : selection,
+    )
+    const stackRevision = computeStackRevision({
+      architectureMode: initialDraft.architectureMode,
+      categories: initialDraft.categories,
+      selections,
+      customTechnologies: initialDraft.customTechnologies,
+    })
     await projectService.saveTechStackDraft({
       ownerId: TEST_USER.id,
       projectId: created.id,
-      techStackDraft: initialDraft,
+      techStackDraft: {
+        ...initialDraft,
+        selections,
+        stackRevision,
+        compatibility: { ...initialDraft.compatibility, stackRevision },
+      },
     })
 
     const rootRoute = createRootRoute({
@@ -300,6 +319,34 @@ describe('Phase 02 Tech Stack interactive UI contracts', () => {
     await clickButton(document.body, 'Cancel')
     await flushUi()
   }, 15_000)
+
+  it('re-checks a saved stack on load and persists the offered language switch', async () => {
+    const { container, projectService } = await mountSeeded({
+      projectId: 'proj_p2_stale_compat',
+      projectName: 'Pocket App',
+      ideaText: 'Mobile expense tracker application.',
+      platform: 'mobile',
+      storedMobileFramework: 'expo',
+    })
+    expect(container.textContent).toContain('Dart is not used by Expo.')
+
+    await clickButton(container, 'Review choices')
+    await flushUi(2)
+    await clickButton(document.body, 'Switch language to TypeScript')
+    await clickButton(document.body, 'Apply')
+    await flushUi()
+    expect(container.textContent).not.toContain('Dart is not used by Expo.')
+
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_p2_stale_compat',
+    })
+    expect(
+      saved?.techStackDraft?.selections.find(
+        (selection) => selection.categoryId === 'programming-language',
+      )?.technologyId,
+    ).toBe('typescript')
+  })
 
   it('offers native styling for Flutter, surfaces companion Frontend for Capacitor, and keeps valid draft on refresh failure', async () => {
     const failingRefreshService: TechStackService = {
