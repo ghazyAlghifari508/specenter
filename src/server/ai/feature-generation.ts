@@ -23,6 +23,7 @@ import {
 } from './context'
 import { AiOperationError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
+import { BRIEF_REASONING_INSTRUCTION } from './prompt-material'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 
 export { FeatureGenerationModelSchema }
@@ -206,6 +207,7 @@ export async function executeFeatureGeneration(input: {
       'Let technology choices inform feasibility and constraints only; do not invent unrequested features simply because a technology supports them (for example database admin panels, extra auth methods, push notifications, or location tracking).',
       'Omit speculative dashboards, billing, analytics, roles and integrations. Avoid duplicate capabilities and button-level nodes.',
       'Do not add implementation tasks, project metadata, or presentation coordinates.',
+      BRIEF_REASONING_INSTRUCTION,
     ].join(' '),
     prompt: JSON.stringify(promptData),
     outputSchema: FeatureGenerationModelSchema,

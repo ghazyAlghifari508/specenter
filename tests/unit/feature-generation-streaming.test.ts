@@ -16,6 +16,7 @@ import type {
   StructuredStreamGenerator,
 } from '@/server/ai/execution'
 import { executeFeatureGeneration } from '@/server/ai/feature-generation'
+import { BRIEF_REASONING_INSTRUCTION } from '@/server/ai/prompt-material'
 import { toPublicOperationRecord } from '@/server/ai/operation-runner'
 import type { AiOperationRow } from '@/server/ai/operations-store'
 
@@ -187,6 +188,9 @@ describe('executeFeatureGeneration progressive streaming', () => {
     const captured = capturedRequest as StreamingGenerationRequest | null
     expect(captured?.prompt).toContain('"platform":"mobile"')
     expect(captured?.system).toContain('do not invent unrequested features')
+    // Open-ended reasoning kept the canvas empty for over a minute and could
+    // exceed the output budget before the answer was written.
+    expect(captured?.system).toContain(BRIEF_REASONING_INSTRUCTION)
 
     // Progressive snapshots arrived before validating, with strictly monotonic sequence numbers.
     expect(snapshots.length).toBeGreaterThanOrEqual(3)
