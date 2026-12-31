@@ -1,7 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { evaluateStackCompatibility } from '@/features/tech-stack/compatibility-rules'
+import {
+  buildResolutionOptions,
+  evaluateStackCompatibility,
+} from '@/features/tech-stack/compatibility-rules'
 import {
   applyResetToRecommended,
   buildRecommendedBaseline,
@@ -221,6 +224,75 @@ describe('Phase 02 canonical catalog, architecture, compatibility & downstream c
         expect.objectContaining({ severity: 'context', resolutionKind: 'baas-overlap' }),
       ]),
     })
+  })
+
+  it('flags a programming language that no selected framework uses and offers the matching one', () => {
+    const discovery = makeDiscovery({ ideaText: 'Mobile finance app.' })
+
+    const contradictory = makeDraft(discovery, 'mobile-baas', [
+      ['mobile-framework', 'expo'],
+      ['programming-language', 'dart'],
+      ['backend-service', 'supabase'],
+    ])
+    expect(contradictory.compatibility.status).toBe('conflict')
+    expect(contradictory.compatibility.issues[0]).toMatchObject({
+      severity: 'hard',
+      affectedCategoryIds: ['programming-language'],
+      message: 'Dart is not used by Expo. Choose TypeScript or change the framework.',
+    })
+    const { choices } = buildResolutionOptions({
+      selections: contradictory.selections,
+      issues: contradictory.compatibility.issues,
+    })
+    expect(choices.find((choice) => choice.id === 'switch-language')?.applyChanges).toEqual([
+      { categoryId: 'programming-language', technologyId: 'typescript' },
+    ])
+
+    // The language only has to match one selected framework, so cross-language stacks stay valid.
+    const compatibleStacks: Array<[ArchitectureMode, Array<[string, string]>]> = [
+      [
+        'mobile-with-backend',
+        [
+          ['mobile-framework', 'expo'],
+          ['backend-framework', 'gin'],
+          ['programming-language', 'go'],
+        ],
+      ],
+      [
+        'mobile-baas',
+        [
+          ['mobile-framework', 'flutter'],
+          ['programming-language', 'dart'],
+        ],
+      ],
+      [
+        'full-stack-framework',
+        [
+          ['framework', 'nextjs'],
+          ['programming-language', 'typescript'],
+        ],
+      ],
+      [
+        'separate-frontend-backend',
+        [
+          ['frontend', 'svelte'],
+          ['backend-framework', 'laravel'],
+          ['programming-language', 'php'],
+        ],
+      ],
+      [
+        'separate-frontend-backend',
+        [
+          ['backend-framework', 'spring-boot'],
+          ['programming-language', 'kotlin'],
+        ],
+      ],
+    ]
+    for (const [mode, entries] of compatibleStacks) {
+      expect(makeDraft(discovery, mode, entries).compatibility.status, entries.join(' ')).toBe(
+        'compatible',
+      )
+    }
   })
 
   it('deduplicates multi-role technologies and resolves safe legacy aliases without duplicating IDs', () => {

@@ -11,7 +11,13 @@ import { INTEGRATED_VIEW_FULLSTACK_IDS, resolveTechnology } from './content/tech
 import { isRuntimeCompatibleWithFramework } from './domain/architecture'
 
 export interface ConflictResolutionOption {
-  id: 'keep-frontend' | 'keep-framework' | 'choose-framework' | 'clear-secondary' | 'switch-runtime'
+  id:
+    | 'keep-frontend'
+    | 'keep-framework'
+    | 'choose-framework'
+    | 'clear-secondary'
+    | 'switch-runtime'
+    | 'switch-language'
   title: string
   description: string
   applyChanges?: { categoryId: string; technologyId: string | null }[]
@@ -105,6 +111,57 @@ export function collectActiveEcosystems(
   }
 
   return ecosystems
+}
+
+/** Categories whose selection dictates which language the application code is written in. */
+const APPLICATION_FRAMEWORK_CATEGORY_IDS = [
+  'mobile-framework',
+  'backend-framework',
+  'framework',
+  'frontend',
+] as const
+
+function languageFamily(language: string): string {
+  if (language === 'javascript' || language === 'typescript') return 'javascript'
+  if (language === 'java' || language === 'kotlin') return 'jvm'
+  return language
+}
+
+/**
+ * Returns the conflict between the selected programming language and the selected
+ * frameworks, or null when the language is used by at least one of them or the
+ * choice cannot be judged (custom or unclassified technology).
+ */
+function findLanguageMismatch(
+  resolveSelection: (categoryId: string) => TechnologyDefinition | null,
+) {
+  const language = resolveSelection('programming-language')
+  if (!language || language.isCustom) return null
+
+  const frameworks = APPLICATION_FRAMEWORK_CATEGORY_IDS.flatMap((categoryId) => {
+    const technology = resolveSelection(categoryId)
+    if (!technology) return []
+    const usedLanguage = technology.isCustom
+      ? null
+      : (technology.impliedLanguage ??
+        (JS_TS_ECOSYSTEM_SET.has(technology.ecosystem) ? 'typescript' : null))
+    return [{ name: technology.name, usedLanguage }]
+  })
+
+  const usedFamilies: string[] = []
+  for (const { usedLanguage } of frameworks) {
+    if (!usedLanguage) return null
+    usedFamilies.push(languageFamily(usedLanguage))
+  }
+  const primaryLanguage = frameworks[0]?.usedLanguage
+  if (!primaryLanguage || usedFamilies.includes(languageFamily(language.id))) return null
+
+  return {
+    language,
+    frameworks,
+    // Some frameworks use a language the catalog does not offer (for example C#).
+    expected: resolveTechnology(primaryLanguage),
+  }
 }
 
 function hasAnyEcosystemOverlap(
@@ -215,6 +272,23 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
         'backend-runtime',
         backendFramework ? 'backend-framework' : 'framework',
       ],
+      severity: 'hard',
+      resolutionKind: 'ecosystem-mismatch',
+    })
+  }
+
+  // Programming language <-> application framework (hard conflict)
+  const languageMismatch = findLanguageMismatch(resolveSel)
+  if (languageMismatch) {
+    const { language, frameworks, expected } = languageMismatch
+    const frameworkNames = frameworks.map((entry) => entry.name).join(' or ')
+    const remedy = expected ? `Choose ${expected.name}` : 'Clear the language'
+    hardIssues.push({
+      id: `issue_language_${language.id}`,
+      title: 'Incompatible programming language',
+      message: `${language.name} is not used by ${frameworkNames}. ${remedy} or change the framework.`,
+      // Only the language is marked: the framework is the choice the language has to follow.
+      affectedCategoryIds: ['programming-language'],
       severity: 'hard',
       resolutionKind: 'ecosystem-mismatch',
     })
@@ -500,6 +574,20 @@ export function buildResolutionOptions(options: {
             applyChanges: [{ categoryId: 'backend-runtime', technologyId: impliedTech.id }],
           })
         }
+      }
+    }
+
+    if (firstAffected === 'programming-language') {
+      const expected = findLanguageMismatch((categoryId) =>
+        resolveTechnology(selMap.get(categoryId)?.technologyId ?? null, customMap),
+      )?.expected
+      if (expected) {
+        choices.push({
+          id: 'switch-language',
+          title: `Switch language to ${expected.name}`,
+          description: 'Match the language of your selected framework.',
+          applyChanges: [{ categoryId: 'programming-language', technologyId: expected.id }],
+        })
       }
     }
 
