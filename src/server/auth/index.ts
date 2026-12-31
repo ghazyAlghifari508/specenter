@@ -50,7 +50,6 @@ function createAuthInstance() {
       },
     }),
     plugins: [
-      tanstackStartCookies(),
       /**
        * CLI authentication: `Authorization: Bearer <session-token>` is resolved
        * to the same validated session as the cookie, so the Agent API never
@@ -67,6 +66,8 @@ function createAuthInstance() {
         interval: '2s',
         validateClient: (clientId) => clientId === 'specenter-cli',
       }),
+      // Last, so cookies set by the plugins above reach the response.
+      tanstackStartCookies(),
     ],
     trustedOrigins,
     secret: env.BETTER_AUTH_SECRET,
