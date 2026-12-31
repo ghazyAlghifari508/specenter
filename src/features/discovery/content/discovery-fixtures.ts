@@ -7,6 +7,7 @@ import {
   resolveAnswerLabels,
 } from '@/schemas/discovery'
 import type { ProjectPlatform } from '@/schemas/project'
+import { outlineIdea } from './idea-outline'
 
 export interface IdeaSuggestionPill {
   id: DiscoveryCategoryKey
@@ -1802,6 +1803,41 @@ function buildTargetUserOptions(ideaText: string, category: DiscoveryCategoryKey
     ]
   }
 
+  const workflow = buildWorkflowUserOptions(ideaText)
+  const named = outlineIdea(ideaText).flatMap(({ actor, capabilities: [first] }) =>
+    first
+      ? [
+          {
+            id: `idea-actor-${optionSlug(actor)}`,
+            label: `${actor} who need to ${first.charAt(0).toLowerCase()}${first.slice(1)}`,
+          },
+        ]
+      : [],
+  )
+  if (named.length === 0) return workflow
+  const namesAudience = /\b(?:for|helping|used by)\s+[^,.]+/i.test(ideaText)
+  return [
+    ...uniqueById(named).slice(0, 4),
+    ...workflow.filter(
+      (option) =>
+        option.id === 'generic-replace-manual' ||
+        (namesAudience && option.id === 'generic-primary-users'),
+    ),
+  ]
+}
+
+function optionSlug(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+function uniqueById<T extends { id: string }>(options: T[]): T[] {
+  return [...new Map(options.map((option) => [option.id, option])).values()]
+}
+
+function buildWorkflowUserOptions(ideaText: string) {
   const target = ideaText.match(/\b(?:for|helping|used by)\s+([^,.]+)/i)?.[1]?.trim()
   const subject = target || 'people organizing their work'
   return [
@@ -1899,6 +1935,15 @@ function buildCategoryCapabilityOptions(
     ]
   }
 
+  const listed = uniqueById(
+    outlineIdea(ideaText)
+      .flatMap((entry) => entry.capabilities)
+      .map((label) => ({ id: `idea-capability-${optionSlug(label)}`, label })),
+  )
+  return listed.length >= 2 ? listed.slice(0, 10) : buildWorkflowCapabilityOptions(ideaText)
+}
+
+function buildWorkflowCapabilityOptions(ideaText: string) {
   const subject = ideaText.match(
     /\b(?:app|application|tool|platform)\s+(?:for|to)\s+([^,.]+)/i,
   )?.[1]
@@ -2038,6 +2083,29 @@ function buildConstraintOptions(ideaText: string, context: string, category: Dis
   return [...options, { id: 'no-additional-requirements', label: 'No additional requirements' }]
 }
 
+const SERVICE_APPOINTMENT =
+  /\b(?:appointments?|salons?|barber(?:shop)?s?|clinics?|therapists?|stylists?|consultations?|scheduling)\b/i
+
+// A booking word alone does not make an idea a service-appointment product: a
+// hotel or table reservation states its own people and capabilities.
+function resolveOptionBank(ideaText: string, category: DiscoveryCategoryKey): DiscoveryCategoryKey {
+  if (category !== 'appointments' || SERVICE_APPOINTMENT.test(ideaText)) return category
+  return outlineIdea(ideaText).length > 0 ? 'generic' : category
+}
+
+// Drafts saved before the options followed the idea hold the earlier ids; keep
+// offering the ones a draft already selected so it stays valid.
+function keepSelected(
+  offered: Array<{ id: string; label: string }>,
+  earlier: Array<{ id: string; label: string }>,
+  answer: DiscoveryAnswer | undefined,
+) {
+  return uniqueById([
+    ...offered,
+    ...earlier.filter((option) => answer?.selectedIds.includes(option.id)),
+  ])
+}
+
 /**
  * Deterministic project-specific choices for the three baseline questions that
  * use selectable bubbles. Their IDs and ordering remain stable while navigating.
@@ -2064,21 +2132,49 @@ export function buildContextualDefaultQuestions(options: {
     ),
   )
 
+  const bank = resolveOptionBank(options.ideaText, analysis.categoryKey)
+  const reclassified = bank !== analysis.categoryKey
+
   return DEFAULT_DISCOVERY_QUESTIONS.map((question) => {
     if (question.id === 'BL01') {
+      const earlier =
+        bank === 'generic'
+          ? [
+              ...buildWorkflowUserOptions(options.ideaText),
+              ...(reclassified
+                ? buildTargetUserOptions(options.ideaText, analysis.categoryKey)
+                : []),
+            ]
+          : []
       return {
         ...question,
-        options: buildTargetUserOptions(options.ideaText, analysis.categoryKey),
+        options: keepSelected(
+          buildTargetUserOptions(options.ideaText, bank),
+          earlier,
+          options.answers.BL01,
+        ),
       }
     }
     if (question.id === 'BL04') {
+      const earlier =
+        bank === 'generic'
+          ? [
+              ...buildWorkflowCapabilityOptions(options.ideaText),
+              ...(reclassified
+                ? buildCategoryCapabilityOptions(
+                    options.ideaText,
+                    capabilityContext,
+                    analysis.categoryKey,
+                  )
+                : []),
+            ]
+          : []
       return {
         ...question,
-        options: buildCapabilityOptions(
-          options.ideaText,
-          capabilityContext,
-          analysis.categoryKey,
-          options.platform,
+        options: keepSelected(
+          buildCapabilityOptions(options.ideaText, capabilityContext, bank, options.platform),
+          earlier,
+          options.answers.BL04,
         ),
       }
     }
@@ -2087,10 +2183,17 @@ export function buildContextualDefaultQuestions(options: {
     }
     if (question.id === 'BL06') {
       const placeholder = buildConstraintPlaceholder(options.platform)
+      const earlier = reclassified
+        ? buildConstraintOptions(options.ideaText, constraintContext, analysis.categoryKey)
+        : []
       return {
         ...question,
         ...(placeholder ? { placeholder } : {}),
-        options: buildConstraintOptions(options.ideaText, constraintContext, analysis.categoryKey),
+        options: keepSelected(
+          buildConstraintOptions(options.ideaText, constraintContext, bank),
+          earlier,
+          options.answers.BL06,
+        ),
       }
     }
     return { ...question, options: question.options.map((option) => ({ ...option })) }
