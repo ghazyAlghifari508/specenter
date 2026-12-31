@@ -132,7 +132,7 @@ export function resolveDesignDirection(project: DesignDirectionSource): ProjectD
       preset: commercePreset,
     },
     {
-      pattern: /\b(book|booking|appointment|salon|clinic|reservation|schedule)\b/,
+      pattern: /\b(book|booking|appointment|salon|clinic|reservation)\b/,
       preset: bookingPreset,
     },
     {

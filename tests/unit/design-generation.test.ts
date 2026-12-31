@@ -11,6 +11,7 @@ import type { AcWorkspaceState } from '@/schemas/ac'
 import type { PrdDocument } from '@/schemas/prd'
 import type { AcceptanceCriteriaGenerationResult, AcceptanceCriterionSeed } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import { resolveDesignDirection } from '@/features/design/domain/design-generation'
 import { DesignGenerationError } from '@/services/design-generation'
 import { createMockDesignGenerationService } from '@/services/mock/design-generation'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
@@ -644,6 +645,24 @@ describe('R38.36.1 generated output (mock service)', () => {
       ...overrides,
     }
   }
+
+  it('does not treat a product with a schedule as a booking service', () => {
+    const current = commerceProject()
+    const canvas = current.featureCanvasState!
+    const presetFor = (title: string) =>
+      resolveDesignDirection({
+        ...current,
+        platform: 'mobile',
+        designDirection: undefined,
+        featureCanvasState: {
+          ...canvas,
+          nodes: [node({ id: 'root', kind: 'project', parentId: null, title, order: 0 })],
+        },
+      }).designSystemPreset
+
+    expect(presetFor('Plant watering schedule')).toBe('mobile-app-default')
+    expect(presetFor('Salon appointment booking')).toBe('booking-calm')
+  })
 
   it('clusters journeys and renders distinct intent compositions for a commerce+booking project', async () => {
     const currentProject = commerceProject()
