@@ -31,6 +31,7 @@ import {
   findProjectAssistantProposalRecord,
   getActiveProjectAssistantConversation,
 } from '@/features/project-assistant/domain/proposals'
+import { saveAppliedProposal } from '@/features/project-assistant/save-applied-proposal'
 import {
   dispatchProjectAssistantRequest,
   rebaseProjectAssistantProposalUpdate,
@@ -881,7 +882,25 @@ export function ProjectAssistantProvider({
       }
 
       const result = applyProjectAssistantProposal(latestProject, proposalId)
-      if (!result) return
+      if (!result || !record) return
+      // A design proposal for a missing artifact has already returned above.
+      if (result.result === 'applied') {
+        try {
+          const saved = await saveAppliedProposal(
+            projectService,
+            latestProject,
+            record,
+            result.update,
+          )
+          queryClient.setQueryData(projectQueryKeys.detail(ownerId, projectId), saved)
+        } catch {
+          setError({
+            message: "Couldn't apply changes. The artifact was not modified.",
+            canTopUp: false,
+          })
+          return
+        }
+      }
       await persistState(currentState, result.update)
     },
     [ownerId, persistState, project, projectId, projectService, queryClient],
