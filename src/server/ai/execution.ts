@@ -45,13 +45,21 @@ export interface ExecutionHooks {
   onProgress?(operationId: string, progress: unknown): Promise<void>
 }
 
+/** Bounds the private reasoning a route spends before it writes the answer. */
+export type ReasoningEffort = 'low'
+
 export interface StructuredGenerationRequest {
   model: LanguageModel | null
   system: string
   prompt: string
   outputSchema: z.ZodType<unknown>
   maxOutputTokens: number
+  reasoningEffort?: ReasoningEffort
   abortSignal: AbortSignal
+}
+
+function providerOptionsFor(reasoningEffort: ReasoningEffort | undefined) {
+  return reasoningEffort ? { providerOptions: { openaiCompatible: { reasoningEffort } } } : {}
 }
 
 export interface StructuredGenerationResponse {
@@ -186,6 +194,7 @@ export const defaultStructuredGenerator: StructuredGenerator = async (request) =
       prompt: request.prompt,
       output: Output.object({ schema: request.outputSchema }),
       maxOutputTokens: request.maxOutputTokens,
+      ...providerOptionsFor(request.reasoningEffort),
       maxRetries: 0,
       abortSignal: request.abortSignal,
       onError: ({ error }) => {
@@ -227,6 +236,7 @@ export interface StreamingGenerationRequest {
   prompt: string
   outputSchema: z.ZodType<unknown>
   maxOutputTokens: number
+  reasoningEffort?: ReasoningEffort
   abortSignal: AbortSignal
 }
 
@@ -254,6 +264,7 @@ export const defaultStructuredStreamGenerator: StructuredStreamGenerator = (requ
     prompt: request.prompt,
     output: Output.object({ schema: request.outputSchema }),
     maxOutputTokens: request.maxOutputTokens,
+    ...providerOptionsFor(request.reasoningEffort),
     maxRetries: 0,
     abortSignal: request.abortSignal,
     onError: ({ error }) => {
@@ -534,6 +545,7 @@ export interface ExecuteStructuredOptions<T, V = T> {
   signal?: AbortSignal
   hooks?: ExecutionHooks
   generate?: StructuredGenerator
+  reasoningEffort?: ReasoningEffort
   /**
    * Opt-in incremental provider streaming. The same bounded attempt loop,
    * deadline, usage and validation rules apply; partials are observations only
@@ -641,6 +653,7 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
+              reasoningEffort: options.reasoningEffort,
               abortSignal: attemptSignal,
             }),
           )
@@ -680,6 +693,7 @@ export async function executeStructured<T, V>(
               prompt,
               outputSchema: options.outputSchema,
               maxOutputTokens: limits.maxOutputTokens,
+              reasoningEffort: options.reasoningEffort,
               abortSignal: attemptSignal,
             }),
             attemptSignal,

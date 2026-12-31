@@ -7,6 +7,32 @@ import { executeStructured, repairStructuredJsonText } from '@/server/ai/executi
 const outputSchema = z.object({ value: z.string() })
 const limits = { timeoutMs: 1_000, maxAttempts: 3, backoffBaseMs: 0, maxOutputTokens: 100 }
 
+/** One complete provider answer, delivered as a stream. */
+function streamedAnswer(json: string) {
+  return {
+    stream: simulateReadableStream({
+      chunks: [
+        { type: 'text-start' as const, id: 'answer' },
+        { type: 'text-delta' as const, id: 'answer', delta: json },
+        { type: 'text-end' as const, id: 'answer' },
+        {
+          type: 'finish' as const,
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: {
+            inputTokens: {
+              total: 1,
+              noCache: 1,
+              cacheRead: undefined,
+              cacheWrite: undefined,
+            },
+            outputTokens: { total: 1, text: 1, reasoning: undefined },
+          },
+        },
+      ],
+    }),
+  }
+}
+
 describe('bounded structured execution attempts', () => {
   it('stops after the configured retry bound', async () => {
     const generate = vi.fn(async () => {
@@ -87,33 +113,11 @@ describe('bounded structured execution attempts', () => {
   })
 
   it('tells a streamed retry which field broke the schema', async () => {
-    const answer = (json: string) => ({
-      stream: simulateReadableStream({
-        chunks: [
-          { type: 'text-start' as const, id: 'answer' },
-          { type: 'text-delta' as const, id: 'answer', delta: json },
-          { type: 'text-end' as const, id: 'answer' },
-          {
-            type: 'finish' as const,
-            finishReason: { unified: 'stop' as const, raw: undefined },
-            usage: {
-              inputTokens: {
-                total: 1,
-                noCache: 1,
-                cacheRead: undefined,
-                cacheWrite: undefined,
-              },
-              outputTokens: { total: 1, text: 1, reasoning: undefined },
-            },
-          },
-        ],
-      }),
-    })
     let calls = 0
     const model = new MockLanguageModelV4({
       doStream: async () => {
         calls += 1
-        return answer(calls === 1 ? '{"summary":"far too long"}' : '{"summary":"short"}')
+        return streamedAnswer(calls === 1 ? '{"summary":"far too long"}' : '{"summary":"short"}')
       },
     })
 
@@ -135,6 +139,28 @@ describe('bounded structured execution attempts', () => {
     expect(retryPrompt).toContain('<=5 characters')
     // The rejected answer itself is never echoed back.
     expect(retryPrompt).not.toContain('far too long')
+  })
+
+  it('asks the provider for the requested reasoning effort', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => streamedAnswer('{"summary":"short"}'),
+    })
+
+    await executeStructured({
+      operationId: '10000000-0000-4000-8000-000000000206',
+      operationType: 'spec.generate-document',
+      model,
+      modelId: 'test-model',
+      system: 'test',
+      prompt: 'test',
+      outputSchema: z.object({ summary: z.string() }),
+      reasoningEffort: 'low',
+      limits,
+    })
+
+    expect(model.doStreamCalls[0]?.providerOptions).toEqual({
+      openaiCompatible: { reasoningEffort: 'low' },
+    })
   })
 
   it('gives a new attempt its own time when an earlier attempt stalls', async () => {

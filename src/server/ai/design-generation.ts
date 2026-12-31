@@ -932,6 +932,9 @@ async function generateScreenHtml(input: {
       group,
     ),
     outputSchema: z.unknown(),
+    // A screen is one long document. Unbounded reasoning took longer than the
+    // attempt allows, so frames timed out although nothing was wrong with them.
+    reasoningEffort: 'low',
     validate: (raw) => {
       input.onValidating()
       const extracted = extractDesignScreenHtml(raw)
