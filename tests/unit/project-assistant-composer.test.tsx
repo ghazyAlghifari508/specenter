@@ -105,6 +105,47 @@ describe('assistant composer auto-growth', () => {
     )!
   }
 
+  it('shows one pending reply while an answer is awaited, and none once it arrived', async () => {
+    const question = {
+      id: 'msg_question',
+      role: 'user' as const,
+      content: 'Which roles can change stock?',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      target: 'prd' as const,
+    }
+    const conversation = {
+      id: 'conv_pending',
+      projectId: 'proj_pending',
+      title: 'Stock roles',
+      messages: [question],
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }
+    const pending = () => container.querySelectorAll('[data-ai-answer-status="thinking"]')
+
+    await act(async () => {
+      root.render(
+        <ProjectAssistantPanel {...baseProps(handlers)} conversation={conversation} isGenerating />,
+      )
+    })
+    expect(pending()).toHaveLength(1)
+    expect(pending()[0]!.getAttribute('aria-busy')).toBe('true')
+
+    const answered = {
+      ...conversation,
+      messages: [
+        question,
+        { ...question, id: 'msg_answer', role: 'assistant' as const, content: 'Administrators.' },
+      ],
+    }
+    await act(async () => {
+      root.render(
+        <ProjectAssistantPanel {...baseProps(handlers)} conversation={answered} isGenerating />,
+      )
+    })
+    expect(pending()).toHaveLength(0)
+  })
+
   it('derives the effective maximum from the panel height and the normal cap', () => {
     expect(resolveComposerMaxHeight(800)).toBe(240)
     expect(resolveComposerMaxHeight(2000)).toBe(COMPOSER_TEXTAREA_MAX_HEIGHT)

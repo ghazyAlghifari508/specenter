@@ -514,6 +514,12 @@ export function ProjectAssistantPanel({
               onReviewProposal={onReviewProposal}
             />
           ))}
+          {isGenerating && conversation?.messages.at(-1)?.role === 'user' ? (
+            <div className="space-y-2">
+              <AssistantByline />
+              <AiAnswer text="" status="thinking" />
+            </div>
+          ) : null}
           {error ? (
             <div
               role="alert"
@@ -813,10 +819,7 @@ function AssistantMessage({
       data-generation-status={generationStatus ?? undefined}
       aria-busy={isActiveGeneration || undefined}
     >
-      <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
-        <BrandMark size={20} />
-        <span>Specenter</span>
-      </div>
+      <AssistantByline />
       {isGenerationResponse && projectId ? (
         <GenerationAnswer message={message} status={answerStatus} projectId={projectId} />
       ) : (
@@ -911,6 +914,15 @@ function mapGenerationAnswerStatus(
   if (status === 'complete' || status === null) return 'done'
   if (status === 'cancelled') return 'stopped'
   return status
+}
+
+function AssistantByline() {
+  return (
+    <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
+      <BrandMark size={20} />
+      <span>Specenter</span>
+    </div>
+  )
 }
 
 /**
