@@ -125,7 +125,8 @@ export const DESIGN_SCREEN_SYSTEM_PROMPT = [
   'Follow the provided Design Direction for typography, palette, radius and spacing. Never load remote fonts.',
   'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is composed by the server from the provided shell CSS around your document body. Your <body> must contain ONLY this screen-specific content region: do not include the shell, brand block, sidebar, top bar, <nav>, <aside>, navigation links, or any element whose class starts with sp-shell. The shell CSS in project_data is shared styling context, not markup to copy.',
   'Represent in-screen tabs, filters, side panels and detail columns with <div>, <section> or <header>, never with <nav>, <aside> or sp-shell classes; the server supplies the single application navigation shell around your content.',
-  'Use the contract brand name, navigation labels and sample identity verbatim wherever they appear in your content (for example the signed-in user name and reporting period). A screen may not introduce a different brand name, mark, user identity or reporting period, and must never invent a second navigation inside the content.',
+  'Use the contract brand name and navigation labels verbatim wherever they appear in your content. Use the contract sample identity and reporting period only where the screen genuinely shows a person or a period: never add a user name, account, profile or signed-in state that the requirements do not describe. A screen may not introduce a different brand name, mark, user identity or reporting period, and must never invent a second navigation inside the content.',
+  'Never pin content to the bottom of the viewport with position fixed or sticky: on mobile the server keeps the tab bar there.',
   'Navigation must use fragment links only (href="#") and must never navigate away from the preview.',
   'Do not claim that a static preview implements a real backend: no real authentication, payment or data submission.',
   'Return exactly ONE JSON object with a single field "html" whose value is the complete document string. Never return an array, never return multiple screens, and never add other fields.',
@@ -1116,12 +1117,11 @@ export async function executeDesignScreensGeneration(
       projectName: input.context.row.name,
       direction: input.source.direction,
       canvas: input.source.canvas,
-      criteria: input.source.acCriteria,
       platform,
       screens: manifest.screens.map((screen) => ({
         key: screen.key,
         name: screen.name,
-        featureIds: screen.featureIds,
+        screenType: screen.screenType,
       })),
     })
 

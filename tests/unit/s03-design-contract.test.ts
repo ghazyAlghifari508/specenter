@@ -17,7 +17,6 @@ import {
   resolveDesignContract,
   type DesignContract,
 } from '@/features/design/domain/design-contract'
-import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectDesignDirection } from '@/schemas/design'
 import {
@@ -58,22 +57,11 @@ function canvas(): ProjectFeatureCanvasState {
   } as ProjectFeatureCanvasState
 }
 
-function criterion(overrides: Partial<AcceptanceCriterion>): AcceptanceCriterion {
-  return {
-    id: 'ac_1',
-    displayId: 'AC-1',
-    title: 'Sign in with a verified account',
-    featureId: 'feat_1',
-    order: 1,
-    ...overrides,
-  } as AcceptanceCriterion
-}
-
 const studentPocketScreens = [
-  { key: 'sign-in', name: 'Sign In', featureIds: ['feat_1'] },
-  { key: 'financial-summary', name: 'Financial Summary', featureIds: ['feat_2'] },
-  { key: 'transaction-history', name: 'Transaction History', featureIds: ['feat_2'] },
-  { key: 'spending-report', name: 'Spending Report & Export', featureIds: ['feat_2'] },
+  { key: 'sign-in', name: 'Sign In', screenType: 'form' },
+  { key: 'financial-summary', name: 'Financial Summary', screenType: 'dashboard' },
+  { key: 'transaction-history', name: 'Transaction History', screenType: 'list' },
+  { key: 'spending-report', name: 'Spending Report & Export', screenType: 'report' },
 ]
 
 function contractFor(): DesignContract {
@@ -82,9 +70,6 @@ function contractFor(): DesignContract {
     projectName: 'StudentPocket',
     direction,
     canvas: canvas(),
-    criteria: [
-      criterion({ id: 'ac_signin', title: 'Sign in with a verified account', featureId: 'feat_1' }),
-    ],
     platform: 'desktop',
     screens: studentPocketScreens,
   })
@@ -193,13 +178,6 @@ describe('shared design contract', () => {
         colorPalette: { ...direction.colorPalette, primary: '#1d4ed8' },
       },
       canvas: canvas(),
-      criteria: [
-        criterion({
-          id: 'ac_signin',
-          title: 'Sign in with a verified account',
-          featureId: 'feat_1',
-        }),
-      ],
       platform: 'desktop',
       screens: studentPocketScreens,
     })
@@ -211,13 +189,6 @@ describe('shared design contract', () => {
       projectName: 'StudentPocket',
       direction,
       canvas: canvas(),
-      criteria: [
-        criterion({
-          id: 'ac_signin',
-          title: 'Sign in with a verified account',
-          featureId: 'feat_1',
-        }),
-      ],
       platform: 'mobile',
       screens: studentPocketScreens,
     })
@@ -230,11 +201,10 @@ describe('shared design contract', () => {
       projectName: 'Habit Loop',
       direction,
       canvas: canvas(),
-      criteria: [],
       platform: 'mobile',
       screens: [
-        { key: 'today', name: 'Today', featureIds: [] },
-        { key: 'settings', name: 'Settings', featureIds: [] },
+        { key: 'today', name: 'Today', screenType: 'list' },
+        { key: 'settings', name: 'Settings', screenType: 'settings' },
       ],
     })
     const group = contract.layoutGroups[0]!
@@ -242,6 +212,46 @@ describe('shared design contract', () => {
     expect(group.hasSidebar).toBe(false)
     expect(layoutShellMarkup({ contract, group, activeScreenKey: 'today' }).after).toContain(
       'sp-shell-tabbar',
+    )
+  })
+})
+
+describe('mobile navigation', () => {
+  const contract = resolveDesignContract({
+    projectId: 'proj_ledger',
+    projectName: 'Pocket Ledger',
+    direction,
+    canvas: canvas(),
+    platform: 'mobile',
+    screens: [
+      { key: 'transactions', name: 'Transactions', screenType: 'list' },
+      { key: 'record', name: 'Record Transaction', screenType: 'form' },
+      { key: 'detail', name: 'Transaction Details', screenType: 'detail' },
+      { key: 'budgets', name: 'Budgets', screenType: 'dashboard' },
+      { key: 'summary', name: 'Monthly Summary', screenType: 'report' },
+      { key: 'settings', name: 'Settings & Backup', screenType: 'settings' },
+      { key: 'categories', name: 'Contact Details and Public Categories', screenType: 'list' },
+      { key: 'rules', name: 'Rules', screenType: 'list' },
+    ],
+  })
+
+  it('keeps every application screen in the app shell', () => {
+    expect(contract.layoutGroups.map((group) => group.kind)).toEqual(['mobile-app'])
+  })
+
+  it('offers at most five top-level destinations', () => {
+    expect(contract.layoutGroups[0]!.navigation.map((item) => item.label)).toEqual([
+      'Transactions',
+      'Budgets',
+      'Monthly Summary',
+      'Settings & Backup',
+      'Contact Details and Public Categories',
+    ])
+  })
+
+  it('keeps the tab bar on screen while the content scrolls', () => {
+    expect(layoutShellCss(contract, contract.layoutGroups[0]!)).toMatch(
+      /\.sp-shell-tabbar\{[^}]*position:sticky;bottom:0/,
     )
   })
 })

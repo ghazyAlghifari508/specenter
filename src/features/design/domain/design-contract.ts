@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectDesignDirection } from '@/schemas/design'
 
@@ -94,21 +93,30 @@ export const DesignContractSchema = z.object({
 })
 export type DesignContract = z.infer<typeof DesignContractSchema>
 
-/** AC-driven screens exist for auth flows; detected from the canonical criteria. */
-const AUTH_PATTERN =
-  /\b(?:sign[\s-]?in|log[\s-]?in|sign[\s-]?up|register|registration|authenticat\w*|password|credential\w*)\b/i
-const PUBLIC_PATTERN =
-  /\b(?:landing|marketing|pricing|about|public|blog|contact|faq|home\s*page)\b/i
+/**
+ * A screen gets the sign-in or public shell only when the screen itself is one.
+ * Criteria are not evidence: "works without sign-up" or "warn about duplicates"
+ * would strip the navigation from ordinary application screens.
+ */
+const AUTH_SCREEN_PATTERN =
+  /\b(?:sign[\s-]?(?:in|up)|log[\s-]?in|registration|(?:forgot|reset) password|create (?:an )?account|verify (?:your )?(?:email|account))\b|^register$/i
+const AUTH_SCREEN_TYPE_PATTERN = /\b(?:auth|authentication|login|sign[\s-]?(?:in|up))\b/i
+const PUBLIC_SCREEN_PATTERN =
+  /\b(?:landing|marketing)\b|^(?:home\s*page|pricing|about(?: us)?|contact(?: us)?|faq|blog)$/i
+
+/** Screens reached from another screen, so they are not tab bar destinations. */
+const NESTED_SCREEN_TYPE_PATTERN = /\b(?:form|detail|editor|wizard|modal|dialog)\b/i
+/** A phone tab bar stays readable up to five destinations. */
+const MAX_TAB_DESTINATIONS = 5
 
 export interface ResolveDesignContractInput {
   projectId: string
   projectName: string
   direction: ProjectDesignDirection
   canvas: ProjectFeatureCanvasState
-  criteria: readonly AcceptanceCriterion[]
   platform: 'desktop' | 'tablet' | 'mobile'
-  /** Screen keys in manifest order, with the feature ids each screen serves. */
-  screens: readonly { key: string; name: string; featureIds: readonly string[] }[]
+  /** Planned screens in manifest order. */
+  screens: readonly { key: string; name: string; screenType: string }[]
 }
 
 function brandMark(name: string): string {
@@ -127,13 +135,14 @@ function sampleIdentity(direction: ProjectDesignDirection) {
   }
 }
 
-function screenKind(input: {
+function screenKind(screen: {
   name: string
-  criterionTitles: readonly string[]
+  screenType: string
 }): 'auth' | 'public' | 'application' {
-  const haystack = [input.name, ...input.criterionTitles].join(' ')
-  if (AUTH_PATTERN.test(haystack)) return 'auth'
-  if (PUBLIC_PATTERN.test(haystack)) return 'public'
+  if (AUTH_SCREEN_PATTERN.test(screen.name) || AUTH_SCREEN_TYPE_PATTERN.test(screen.screenType)) {
+    return 'auth'
+  }
+  if (PUBLIC_SCREEN_PATTERN.test(screen.name)) return 'public'
   return 'application'
 }
 
@@ -145,15 +154,7 @@ function screenKind(input: {
  * byte-identical shared context.
  */
 export function resolveDesignContract(input: ResolveDesignContractInput): DesignContract {
-  const screenMeta = input.screens.map((screen) => {
-    const criterionTitles = input.criteria
-      .filter(
-        (criterion) =>
-          criterion.featureId !== null && screen.featureIds.includes(criterion.featureId),
-      )
-      .map((criterion) => criterion.title)
-    return { ...screen, kind: screenKind({ name: screen.name, criterionTitles }) }
-  })
+  const screenMeta = input.screens.map((screen) => ({ ...screen, kind: screenKind(screen) }))
 
   const hasAuth = screenMeta.some((screen) => screen.kind === 'auth')
   const applicationScreens = screenMeta.filter((screen) => screen.kind === 'application')
@@ -180,7 +181,13 @@ export function resolveDesignContract(input: ResolveDesignContractInput): Design
     const id = mobile ? 'layout-mobile-app' : 'layout-application'
     // One navigation list for the whole group: identical labels, ordering and
     // destinations on every screen. Previously each screen invented its own.
-    const navigation: DesignNavigationItem[] = applicationScreens.map((screen) => ({
+    const topLevel = applicationScreens.filter(
+      (screen) => !NESTED_SCREEN_TYPE_PATTERN.test(screen.screenType),
+    )
+    const destinations = mobile
+      ? (topLevel.length > 0 ? topLevel : applicationScreens).slice(0, MAX_TAB_DESTINATIONS)
+      : applicationScreens
+    const navigation: DesignNavigationItem[] = destinations.map((screen) => ({
       key: screen.key,
       label: screen.name,
       screenKey: screen.key,
@@ -404,7 +411,7 @@ export function layoutShellCss(contract: DesignContract, group: DesignLayoutGrou
       .sp-shell-mobile{min-height:100vh;display:flex;flex-direction:column}
       .sp-shell-mobile-header{display:flex;align-items:center;height:3.5rem;padding:0 1rem;border-bottom:1px solid rgba(0,0,0,.08)}
       .sp-shell-content{flex:1;padding:1rem}
-      .sp-shell-tabbar{display:grid;grid-auto-flow:column;border-top:1px solid rgba(0,0,0,.08)}
+      .sp-shell-tabbar{position:sticky;bottom:0;z-index:10;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--sp-surface);border-top:1px solid rgba(0,0,0,.08)}
       .sp-shell-tabbar a{padding:.75rem .5rem;text-align:center;font-size:.75rem;color:inherit;text-decoration:none}
       .sp-shell-tabbar a[aria-current="page"]{color:var(--sp-primary);font-weight:600}
     `
