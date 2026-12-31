@@ -3,9 +3,15 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-logo-map'
+import {
+  MOBILE_ARCHITECTURE_OPTIONS,
+  WEB_ARCHITECTURE_OPTIONS,
+} from '@/features/tech-stack/domain/architecture'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { RecommendationReasoning } from './recommendation-reasoning'
 import { TechnologyLogo } from './technology-logo'
+
+const ARCHITECTURE_OPTIONS = [...WEB_ARCHITECTURE_OPTIONS, ...MOBILE_ARCHITECTURE_OPTIONS]
 
 export interface RecommendationOverviewProps {
   draft: ProjectTechStackDraft
@@ -39,7 +45,14 @@ export function RecommendationOverview({
     .map((item) => resolveTechnology(item.technologyId, draft.customTechnologies)?.name)
     .filter((name): name is string => Boolean(name))
 
-  const isModified = modifiedCount > 0
+  // The baseline summary describes the architecture it was recommended for; after
+  // a switch it must not read as a description of the current stack.
+  const recommendedFor =
+    baseline.architectureMode && baseline.architectureMode !== draft.architectureMode
+      ? (ARCHITECTURE_OPTIONS.find((option) => option.mode === baseline.architectureMode)?.label ??
+        'another architecture')
+      : null
+  const isModified = modifiedCount > 0 || recommendedFor !== null
 
   return (
     <section
@@ -48,7 +61,11 @@ export function RecommendationOverview({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] font-medium text-foreground-secondary">
-          {isModified ? `Selected stack (${modifiedCount} modified)` : 'AI recommended stack'}
+          {modifiedCount > 0
+            ? `Selected stack (${modifiedCount} modified)`
+            : isModified
+              ? 'Selected stack'
+              : 'AI recommended stack'}
         </span>
 
         {isModified ? (
@@ -75,9 +92,11 @@ export function RecommendationOverview({
       ) : null}
 
       <p className="mt-3 text-[14px] leading-[1.5] text-foreground">
-        {isModified && originalNames.length > 0
-          ? `Original AI recommendation: ${originalNames.join(', ')}.`
-          : baseline.summary}
+        {recommendedFor
+          ? `The AI recommendation was made for ${recommendedFor}: ${originalNames.join(', ')}.`
+          : isModified && originalNames.length > 0
+            ? `Original AI recommendation: ${originalNames.join(', ')}.`
+            : baseline.summary}
       </p>
 
       {baseline.reasoningGroups.length > 0 ? (
