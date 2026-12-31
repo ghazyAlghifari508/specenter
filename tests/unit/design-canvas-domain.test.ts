@@ -29,7 +29,7 @@ import {
   type FrameBounds,
 } from '@/features/design/domain/canvas-layout'
 import { classifyWheelGesture, normalizeWheelDelta } from '@/features/design/domain/canvas-gesture'
-import type { DesignScreen } from '@/schemas/design'
+import { DESIGN_MAX_SCREENS, type DesignScreen } from '@/schemas/design'
 
 const NOW = '2026-12-12T10:00:00.000Z'
 
@@ -436,14 +436,14 @@ describe('fit, focus, and zoom math', () => {
 
     // Zoom requests are clamped to the canonical limits.
     expect(zoomAtPoint(view, point, 99).zoom).toBe(2)
-    expect(zoomAtPoint(view, point, 0.01).zoom).toBe(0.25)
+    expect(zoomAtPoint(view, point, 0.001).zoom).toBe(DESIGN_CANVAS_MIN_ZOOM)
   })
 
   it('converts screen drag deltas at any zoom level', () => {
     expect(screenDeltaToCanvas({ x: 100, y: -50 }, 0.5)).toEqual({ x: 200, y: -100 })
     expect(screenDeltaToCanvas({ x: 100, y: -50 }, 2)).toEqual({ x: 50, y: -25 })
     expect(screenDeltaToCanvas({ x: 10, y: 10 }, 0)).toEqual({ x: 10, y: 10 })
-    expect(clampZoom(0)).toBe(0.25)
+    expect(clampZoom(0)).toBe(DESIGN_CANVAS_MIN_ZOOM)
     expect(clampZoom(3)).toBe(2)
   })
 })
@@ -482,6 +482,29 @@ describe('arrange viewport recovery (R38.37 §2)', () => {
     // Focused, not fit-all: a 20-frame row must not shrink to min zoom.
     expect(view.zoom).toBeGreaterThan(DESIGN_CANVAS_MIN_ZOOM)
     expect(view.zoom).toBeLessThanOrEqual(1.25)
+  })
+
+  it('fits every frame of the largest design inside the canvas', () => {
+    const frames = Array.from({ length: DESIGN_MAX_SCREENS }, (_, i) => ({
+      id: `f${i}`,
+      width: 1440,
+      height: 900,
+    }))
+    const positions = computeInitialPositions(frames)
+    const bounds = frames.map((frame) => ({
+      screenId: frame.id,
+      x: positions.get(frame.id)!.x,
+      y: positions.get(frame.id)!.y,
+      width: frame.width,
+      height: DESIGN_FRAME_HEADER_PX + frame.height,
+    }))
+    const view = computeFitView(bounds, available)
+
+    for (const frame of bounds) {
+      const rect = screenRectForFrame(frame, view)
+      expect(rect.x).toBeGreaterThanOrEqual(0)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(available.width)
+    }
   })
 
   it('anchors near the row beginning at zoom 1 when nothing is selected', () => {

@@ -8,7 +8,8 @@ import type { DesignDevice, DesignScreen, DesignViewport } from '@/schemas/desig
  * hardcoded scale or a single-row track assumption.
  */
 
-export const DESIGN_CANVAS_MIN_ZOOM = 0.25
+/** Low enough for Fit to show the longest row: DESIGN_MAX_SCREENS desktop frames. */
+export const DESIGN_CANVAS_MIN_ZOOM = 0.02
 export const DESIGN_CANVAS_MAX_ZOOM = 2
 
 /** Label row rendered above every frame (name + device label). */
