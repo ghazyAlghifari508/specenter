@@ -493,6 +493,8 @@ describe('Build workspace while the plan is a draft', () => {
     expect(container.querySelectorAll('[data-node-kind="feature"]')).toHaveLength(2)
     expect(group('feat_list')?.textContent).toContain("Couldn't generate tasks")
     expect(group('feat_list')?.textContent).not.toContain('/')
+    // Handing off to implementation needs a saved plan.
+    expect(buttonNamed('Implementation actions')).toBeUndefined()
 
     // The user works on the finished branch before the plan is complete.
     const [form, save] = allTasks
@@ -523,6 +525,7 @@ describe('Build workspace while the plan is a draft', () => {
     await until(() => expect(operation()?.status).toBe('completed'))
     await until(() => expect(store().draft).toBeNull())
 
+    await until(() => expect(buttonNamed('Implementation actions')).toBeDefined())
     // One canvas and the same nodes from the draft to the saved plan.
     expect(container.querySelector('.react-flow')).toBe(canvas)
     expect(flowNode('feat_add')).toBe(finished)

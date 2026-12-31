@@ -536,7 +536,9 @@ function DesignWorkspacePageContent({
         implementationAccessLoading={implementationActions.implementationAccessLoading}
         implementationTriggerRef={implementationActions.implementationTriggerRef}
         exportPending={implementationActions.exportPending}
-        onImplementWithAI={implementationActions.openImplementationPrompt}
+        onImplementWithAI={
+          artifactAvailability.tasks ? implementationActions.openImplementationPrompt : undefined
+        }
         secondaryPanelContent={
           visiblePanel === 'ai' ? (
             <ProjectAssistantWorkspacePanel

@@ -898,7 +898,9 @@ function PrdWorkspaceSession({
         }
         onBackToProjects={() => handleGuardedNavigation(() => void navigate({ to: '/app' }))}
         onOpenExport={implementationActions.exportProjectZip}
-        onImplementWithAI={implementationActions.openImplementationPrompt}
+        onImplementWithAI={
+          artifactAvailability.tasks ? implementationActions.openImplementationPrompt : undefined
+        }
         onPrimaryAction={() => void executeGenerateAc()}
         onRetrySave={() => void persistStateNow(workspaceRef.current)}
       >

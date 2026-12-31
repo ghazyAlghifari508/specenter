@@ -1096,7 +1096,9 @@ function AcWorkspaceSession({
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
       onOpenExport={implementationActions.exportProjectZip}
-      onImplementWithAI={implementationActions.openImplementationPrompt}
+      onImplementWithAI={
+        artifactAvailability.tasks ? implementationActions.openImplementationPrompt : undefined
+      }
       onPrimaryAction={() => {
         if (anyGenerationActive) return
         const kind = resolveWorkspacePrimaryAction({

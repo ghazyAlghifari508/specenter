@@ -620,7 +620,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       implementationTriggerRef={implementationActions.implementationTriggerRef}
       exportPending={implementationActions.exportPending}
       showProjectContext={false}
-      onImplementWithAI={implementationActions.openImplementationPrompt}
+      onImplementWithAI={
+        artifactAvailability.tasks ? implementationActions.openImplementationPrompt : undefined
+      }
       secondaryPanelContent={
         visiblePanel === 'ai' ? (
           <ProjectAssistantWorkspacePanel
