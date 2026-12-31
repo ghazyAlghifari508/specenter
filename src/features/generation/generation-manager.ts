@@ -2276,11 +2276,11 @@ function durableRetryFor(
     })
     if (state.kind === 'failed') {
       reportDraft(state.operation)
+      // A stopped run reads the same after a reload as it did when it was stopped.
       const error = new Error(
-        state.operation.errorMessage ??
-          (state.operation.status === 'cancelled'
-            ? GENERATION_STOPPED_MESSAGE
-            : 'Generation failed. Please try again.'),
+        state.operation.status === 'cancelled'
+          ? GENERATION_STOPPED_MESSAGE
+          : (state.operation.errorMessage ?? 'Generation failed. Please try again.'),
       ) as Error & { code?: string }
       if (state.operation.errorCode) {
         error.code = state.operation.errorCode
@@ -2389,7 +2389,7 @@ function adoptRecoveredOperation(
     snapshot.failureKind = failureKind
     snapshot.error =
       operation.status === 'cancelled'
-        ? (operation.errorMessage ?? GENERATION_STOPPED_MESSAGE)
+        ? GENERATION_STOPPED_MESSAGE
         : partialInterruptionMessage(
             internal,
             failureKind,
