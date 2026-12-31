@@ -688,13 +688,16 @@ function DesignWorkspacePageContent({
               data-testid="design-proposal-review"
               className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-foreground"
             >
-              <div className="min-w-0">
-                <span className="font-medium">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="font-medium">
                   {reviewProposal.status === 'ready'
                     ? 'Reviewing proposed design changes'
                     : `Design proposal (${reviewProposal.status})`}
-                </span>
-                <span className="text-foreground-secondary">{reviewProposal.assistantSummary}</span>
+                </p>
+                {/* The assistant panel carries the full text; the canvas keeps its room. */}
+                <p className="line-clamp-2 text-foreground-secondary">
+                  {reviewProposal.assistantSummary}
+                </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {reviewProposal.status === 'ready' ? (
