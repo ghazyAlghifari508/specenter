@@ -237,6 +237,9 @@ export function ProjectAssistantPanel({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const messageAreaRef = useRef<HTMLDivElement>(null)
   const followsOutputRef = useRef(true)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const lastScrollTopRef = useRef(0)
+  const liveOutputRef = useRef(false)
   const previousMessageCountRef = useRef(0)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
@@ -250,6 +253,7 @@ export function ProjectAssistantPanel({
   // for in this conversation takes precedence over the artifact.
   const stoppableArtifact = !isGenerating && onStopArtifact ? generatingArtifact : null
   const canStop = isGenerating || stoppableArtifact !== null
+  liveOutputRef.current = canStop
   const canCompose = !canStop || (stoppableArtifact !== null && draft.trim().length > 0)
 
   const sortedConversations = useMemo(
@@ -278,12 +282,16 @@ export function ProjectAssistantPanel({
   useEffect(() => {
     const area = messageAreaRef.current
     if (!area || typeof ResizeObserver === 'undefined') return
-    // The suggestion row and the composer appear and grow after the messages
-    // render; the latest reply must not end up hidden behind them.
-    const observer = new ResizeObserver(() => {
-      if (followsOutputRef.current) area.scrollTop = area.scrollHeight
+    // The area shrinks when suggestions or the composer grow; the content grows
+    // by itself while a reply or an artifact is being written.
+    const observer = new ResizeObserver((entries) => {
+      if (!followsOutputRef.current) return
+      if (liveOutputRef.current || entries.some((entry) => entry.target === area)) {
+        area.scrollTop = area.scrollHeight
+      }
     })
     observer.observe(area)
+    if (contentRef.current) observer.observe(contentRef.current)
     return () => observer.disconnect()
   }, [])
 
@@ -391,8 +399,12 @@ export function ProjectAssistantPanel({
     const area = messageAreaRef.current
     if (!area) return
     const atBottom = area.scrollHeight - area.scrollTop - area.clientHeight <= 32
-    followsOutputRef.current = atBottom
-    setShowScrollButton(!atBottom && area.scrollHeight > area.clientHeight)
+    // Growing output fires scroll events too; only moving up stops following.
+    const movedUp = area.scrollTop < lastScrollTopRef.current
+    lastScrollTopRef.current = area.scrollTop
+    if (atBottom) followsOutputRef.current = true
+    else if (movedUp) followsOutputRef.current = false
+    setShowScrollButton(!followsOutputRef.current && area.scrollHeight > area.clientHeight)
   }
 
   return (
@@ -512,7 +524,7 @@ export function ProjectAssistantPanel({
           </div>
         ) : null}
 
-        <div className="space-y-4">
+        <div ref={contentRef} className="space-y-4">
           {conversation?.messages.map((message) => (
             <AssistantMessage
               key={message.id}

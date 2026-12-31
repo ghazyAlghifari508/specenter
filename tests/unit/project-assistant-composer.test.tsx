@@ -146,6 +146,62 @@ describe('assistant composer auto-growth', () => {
     expect(pending()).toHaveLength(0)
   })
 
+  it('keeps following live output until the user scrolls up', async () => {
+    const question = {
+      id: 'msg_question',
+      role: 'user' as const,
+      content: 'Create the build plan.',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      target: 'tasks' as const,
+    }
+    const conversation = {
+      id: 'conv_follow',
+      projectId: 'proj_follow',
+      title: 'Build plan',
+      messages: [question],
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }
+    await render({ conversation })
+    const area = container.querySelector<HTMLElement>(
+      '[data-testid="project-assistant-conversation"]',
+    )!
+    let height = 1000
+    Object.defineProperty(area, 'scrollHeight', { configurable: true, get: () => height })
+    Object.defineProperty(area, 'clientHeight', { configurable: true, get: () => 400 })
+    const scroll = () =>
+      act(async () => {
+        area.dispatchEvent(new Event('scroll'))
+      })
+    const reply = (id: string) => ({
+      ...question,
+      id,
+      role: 'assistant' as const,
+      content: 'Working on it.',
+    })
+
+    area.scrollTop = 600
+    await scroll()
+    // The live reply grows before the scroll event is delivered: nobody moved.
+    height = 1350
+    await scroll()
+    await render({
+      conversation: { ...conversation, messages: [question, reply('msg_one')] },
+    })
+    expect(area.scrollTop).toBe(1350)
+
+    area.scrollTop = 300
+    await scroll()
+    await render({
+      conversation: {
+        ...conversation,
+        messages: [question, reply('msg_one'), reply('msg_two')],
+      },
+    })
+    expect(area.scrollTop).toBe(300)
+    expect(container.querySelector('[aria-label="Scroll to latest message"]')).not.toBeNull()
+  })
+
   it('derives the effective maximum from the panel height and the normal cap', () => {
     expect(resolveComposerMaxHeight(800)).toBe(240)
     expect(resolveComposerMaxHeight(2000)).toBe(COMPOSER_TEXTAREA_MAX_HEIGHT)
