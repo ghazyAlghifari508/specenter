@@ -113,7 +113,9 @@ export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSi
             </span>
             <span
               aria-label={
-                activeCount !== null ? `${activeCount} active projects` : 'Loading project count'
+                activeCount !== null
+                  ? `${activeCount} active ${activeCount === 1 ? 'project' : 'projects'}`
+                  : 'Loading project count'
               }
               className={cn(
                 'text-[12px] tabular-nums',
