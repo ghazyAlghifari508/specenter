@@ -54,7 +54,13 @@ export function ProjectAssistantWorkspacePanel({
     target: assistant.target,
     selectedContext: matchingContext,
     service: assistant.suggestionService,
-    paused: !assistantOpen || assistant.isGenerating || generatingArtifact !== null,
+    // Until the open workspace has activated its artifact, the target is still
+    // the previous one and asking would request suggestions nobody sees.
+    paused:
+      !assistantOpen ||
+      assistant.activeArtifact !== artifactTarget ||
+      assistant.isGenerating ||
+      generatingArtifact !== null,
   })
   const messages = assistant.conversation?.messages
   // A suggestion the user already sent has served its purpose.

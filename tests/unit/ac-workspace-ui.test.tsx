@@ -310,6 +310,16 @@ describe('F15 AC workspace UI', () => {
     return Object.assign(projectService, { location: () => router.state.location.pathname })
   }
 
+  it('asks for suggestions for the open workspace only', async () => {
+    const suggest = vi.spyOn(suggestionService, 'suggest')
+
+    await renderWorkspace()
+    await flushUi()
+
+    expect(suggest.mock.calls.map(([input]) => input.target)).toEqual(['ac'])
+    suggest.mockRestore()
+  })
+
   it('opens a failed Design draft from the header instead of generating it again', async () => {
     const generateDesign = vi.fn(async (): Promise<never> => {
       throw new DesignGenerationError('failed', 'The design could not be generated.')
