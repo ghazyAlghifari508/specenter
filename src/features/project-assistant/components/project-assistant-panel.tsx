@@ -55,6 +55,7 @@ import type {
   ProjectAssistantMessage,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
+import { ASSISTANT_MAX_INSTRUCTION_LENGTH } from '@/schemas/ai'
 import type { ContextualShortcut } from '@/features/project-assistant/domain/contextual-shortcuts'
 import {
   formatConversationLastActivity,
@@ -255,6 +256,7 @@ export function ProjectAssistantPanel({
   const canStop = isGenerating || stoppableArtifact !== null
   liveOutputRef.current = canStop
   const canCompose = !canStop || (stoppableArtifact !== null && draft.trim().length > 0)
+  const overLimit = Math.max(0, draft.trim().length - ASSISTANT_MAX_INSTRUCTION_LENGTH)
 
   const sortedConversations = useMemo(
     () => sortConversationsByActivity(conversations),
@@ -370,7 +372,7 @@ export function ProjectAssistantPanel({
 
   function submitDraft() {
     const message = draft.trim()
-    if (!message) return
+    if (!message || overLimit > 0) return
     const inserted = insertedShortcutRef.current
     // A suggestion belongs to its artifact whatever its wording mentions. Once
     // it was edited, the wording decides like for any other message.
@@ -692,7 +694,11 @@ export function ProjectAssistantPanel({
             className="assistant-composer-textarea block w-full resize-none bg-transparent px-0.5 py-0 text-[14px] leading-[22px] text-foreground placeholder:text-foreground-muted focus:outline-none"
           />
           <div className="mt-2 flex min-h-8 items-center gap-2">
-            <div className="min-w-0 flex-1" aria-hidden="true" />
+            <p role="status" className="min-w-0 flex-1 text-[12px] leading-4 text-warning-text">
+              {overLimit > 0
+                ? `Shorten this message by ${overLimit} ${overLimit === 1 ? 'character' : 'characters'}.`
+                : null}
+            </p>
             {canStop ? (
               <button
                 type="button"
@@ -715,7 +721,7 @@ export function ProjectAssistantPanel({
               <button
                 type="submit"
                 aria-label="Send message"
-                disabled={!draft.trim() || !availableTargets[target]}
+                disabled={!draft.trim() || overLimit > 0 || !availableTargets[target]}
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-foreground text-background transition-opacity disabled:pointer-events-none disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <ArrowUp className="size-4" aria-hidden="true" />

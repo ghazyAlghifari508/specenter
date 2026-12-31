@@ -51,7 +51,6 @@ async function callAssist(
     const response = await assistWorkspaceFn({
       data: {
         ...input,
-        instruction: input.instruction.slice(0, 2_000),
         conversationId: input.conversationId ?? globalThis.crypto.randomUUID(),
         messageId: input.messageId ?? globalThis.crypto.randomUUID(),
       },

@@ -214,11 +214,14 @@ export const WorkspaceAssistConversationMessageSchema = z.object({
   content: z.string().max(4_000),
 })
 
+/** The longest message the assistant reads; longer ones are never cut short. */
+export const ASSISTANT_MAX_INSTRUCTION_LENGTH = 2_000
+
 export const WorkspaceAssistInputSchema = z.strictObject({
   projectId: ProjectIdSchema,
   operationId: AiOperationIdSchema.optional(),
   target: ProjectAssistantArtifactTargetSchema,
-  instruction: z.string().trim().min(1).max(2_000),
+  instruction: z.string().trim().min(1).max(ASSISTANT_MAX_INSTRUCTION_LENGTH),
   conversationId: z.string().min(1).max(200),
   messageId: z.string().min(1).max(200),
   baseRevision: z.string().min(1).max(300),

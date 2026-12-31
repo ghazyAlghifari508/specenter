@@ -318,6 +318,23 @@ describe('assistant composer auto-growth', () => {
     expect(document.activeElement).not.toBe(field)
   })
 
+  it('holds a message longer than the assistant reads instead of cutting it', async () => {
+    const sendButton = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!
+
+    await render({ draft: 'a'.repeat(2_001) })
+    expect(sendButton().disabled).toBe(true)
+    expect(container.textContent).toContain('Shorten this message by 1 character.')
+    await act(async () => {
+      textarea().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(handlers.onSubmit).not.toHaveBeenCalled()
+
+    await render({ draft: 'a'.repeat(2_000) })
+    expect(sendButton().disabled).toBe(false)
+    expect(container.textContent).not.toContain('Shorten this message')
+  })
+
   it('submits the trimmed draft and resets after the draft clears', async () => {
     await render({ draft: 'Draft' })
     const field = textarea()
