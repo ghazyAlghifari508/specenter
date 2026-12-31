@@ -141,7 +141,7 @@ export function QuestionRenderer({
           <div
             role="status"
             aria-live="polite"
-            className="flex min-h-8 w-full max-w-[420px] flex-col justify-center"
+            className="flex min-h-8 w-full flex-col justify-center"
           >
             <div className="flex items-center justify-between gap-3 text-[12px]">
               <span className="font-medium text-foreground">{recommendationProgress.label}</span>
