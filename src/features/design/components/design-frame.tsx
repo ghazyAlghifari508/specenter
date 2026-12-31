@@ -319,7 +319,7 @@ export function DesignFrameScreenOverlay({
     >
       <div
         data-frame-header={screen.id}
-        className="absolute bottom-0 left-0 flex h-7 items-center gap-2 px-0.5"
+        className="@container absolute bottom-0 left-0 flex h-7 items-center gap-2 px-0.5"
         style={{
           width: rect.width / headerScale,
           transform: `scale(${headerScale})`,
@@ -347,7 +347,10 @@ export function DesignFrameScreenOverlay({
           <span className="truncate">{screen.name}</span>
         </button>
         {statusLabel ? (
-          <span className="shrink-0 text-[12px] text-foreground-muted">{statusLabel}</span>
+          // Zoomed out, the frame name matters more than its status.
+          <span className="min-w-0 shrink-[1000] truncate text-[12px] text-foreground-muted @max-[11rem]:hidden">
+            {statusLabel}
+          </span>
         ) : null}
       </div>
       {planned && unfinished && onRetryFrame ? (
