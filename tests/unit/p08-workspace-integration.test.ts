@@ -278,6 +278,12 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     // The P07 prototype handoff document is not the accepted Spec.
     expect(acceptedDocument.content.content?.[0]?.type).toBe('heading')
     expect(acceptedSpec.project.initialPrdHandoff?.sections.length).toBeGreaterThan(0)
+    // The document title is not a section: its "content" would repeat the whole document.
+    const documentTitle = extractTocHeadings(acceptedDocument.content)[0]?.text
+    expect(documentTitle).toBeTruthy()
+    expect(
+      acceptedSpec.project.initialPrdHandoff?.sections.map((section) => section.heading),
+    ).not.toContain(documentTitle)
 
     // Duplicate acceptance preserves current state.
     const repeatedSpec = await acceptSpecGeneration(

@@ -702,7 +702,9 @@ function buildAcceptedHandoff(
   const canvas = row.featureCanvasState
   const featureById = new Map((canvas?.nodes ?? []).map((node) => [node.id, node]))
   const traced = new Set(payload.sectionMappings.flatMap((mapping) => mapping.sourceFeatureIds))
-  const sections = payload.sectionMappings.map((mapping) => ({
+  // The level-1 heading is the document title; as a section it would repeat the whole document.
+  const bodyMappings = payload.sectionMappings.filter((mapping) => mapping.level > 1)
+  const sections = bodyMappings.map((mapping) => ({
     id: mapping.sectionId,
     heading: mapping.headingText,
     content: sectionPlainText(payload.content, mapping.sectionId) || mapping.headingText,
