@@ -275,6 +275,18 @@ export function ProjectAssistantPanel({
     }
   }, [conversation, conversation?.messages, isGenerating, proposalViews])
 
+  useEffect(() => {
+    const area = messageAreaRef.current
+    if (!area || typeof ResizeObserver === 'undefined') return
+    // The suggestion row and the composer appear and grow after the messages
+    // render; the latest reply must not end up hidden behind them.
+    const observer = new ResizeObserver(() => {
+      if (followsOutputRef.current) area.scrollTop = area.scrollHeight
+    })
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [])
+
   const resizeComposer = useCallback(() => {
     // The assistant panel height drives the responsive cap; before the first
     // measurement the normal 240px cap applies.
