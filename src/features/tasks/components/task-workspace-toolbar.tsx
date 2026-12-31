@@ -23,7 +23,7 @@ export function TaskWorkspaceToolbar() {
         <div
           role="tablist"
           aria-label="Build views"
-          className="flex shrink-0 rounded-[8px] border border-border bg-surface-hover p-0.5"
+          className="flex shrink-0 rounded-[8px] border border-border bg-surface-hover p-0.5 dark:bg-surface-subtle"
         >
           {VIEW_TABS.map((tab) => {
             const Icon = tab.icon
@@ -38,7 +38,7 @@ export function TaskWorkspaceToolbar() {
                 className={cn(
                   'inline-flex h-[29px] items-center gap-1.5 rounded-[6px] px-2 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-accent sm:px-2.5 sm:text-[12px]',
                   active
-                    ? 'bg-surface-elevated text-foreground shadow-sm'
+                    ? 'bg-surface-elevated text-foreground shadow-sm dark:bg-surface-selected'
                     : 'text-foreground-secondary hover:text-foreground',
                 )}
               >
