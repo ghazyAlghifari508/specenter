@@ -364,6 +364,9 @@ function DiscoveryWorkspaceSession({
 
     window.addEventListener('offline', handleOffline)
     window.addEventListener('online', handleOnline)
+    // Set on every run: development mounts effects twice, and without this the
+    // page would look unmounted and never show follow-up progress.
+    mountedRef.current = true
 
     return () => {
       mountedRef.current = false

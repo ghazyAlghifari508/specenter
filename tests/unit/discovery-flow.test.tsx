@@ -9,7 +9,7 @@ import {
   createRouter,
   useParams,
 } from '@tanstack/react-router'
-import { act } from 'react'
+import { StrictMode, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
@@ -204,10 +204,13 @@ describe('R01 Discovery two-phase lifecycle', () => {
     projectId,
     projectService,
     discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 }),
+    strict = false,
   }: {
     projectId: string
     projectService: ProjectService
     discoveryService?: DiscoveryService
+    /** Runs effects the way the development app does, mounting them twice. */
+    strict?: boolean
   }) {
     const rootRoute = createRootRoute({
       component: () => (
@@ -253,11 +256,12 @@ describe('R01 Discovery two-phase lifecycle', () => {
 
     await act(async () => {
       await router.load()
-      root.render(
+      const app = (
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
-        </QueryClientProvider>,
+        </QueryClientProvider>
       )
+      root.render(strict ? <StrictMode>{app}</StrictMode> : app)
     })
     await flushUi()
 
@@ -445,6 +449,7 @@ describe('R01 Discovery two-phase lifecycle', () => {
       projectId: created.id,
       projectService,
       discoveryService,
+      strict: true,
     })
 
     for (let index = 0; index < 5; index += 1) {
