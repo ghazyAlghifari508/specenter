@@ -11,6 +11,7 @@ import {
   ProjectAssistantPanel,
   type ProjectAssistantPanelProps,
 } from '@/features/project-assistant/components/project-assistant-panel'
+import { resetAssistantPersistenceQueues } from '@/features/project-assistant/domain/assistant-persistence-queue'
 import type { ContextualShortcut } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -597,6 +598,8 @@ describe('project assistant explicit composer target (R38.27)', () => {
     })
     container.remove()
     clearMockProjectLibrary()
+    // A write left pending by one test must not queue the next one behind it.
+    resetAssistantPersistenceQueues()
   })
 
   async function renderProvider(
@@ -808,6 +811,77 @@ describe('project assistant explicit composer target (R38.27)', () => {
       'How many tasks are there?',
       'The plan has one task.',
     ])
+  })
+
+  it('frees the composer on send and keeps what is typed while the message saves', async () => {
+    const base = createMockProjectService()
+    let releaseSave: () => void = () => undefined
+    let holdSave = false
+    await renderProvider(
+      { tasks: { askTask: async () => ({ content: 'Done', proposal: null, limited: false }) } },
+      {
+        ...base,
+        saveProjectAssistantState: async (request) => {
+          if (holdSave) {
+            holdSave = false
+            await new Promise<void>((resolve) => {
+              releaseSave = resolve
+            })
+          }
+          return base.saveProjectAssistantState(request)
+        },
+      },
+    )
+    await act(async () => {
+      await assistantValue!.activateArtifact('tasks')
+    })
+    await act(async () => {
+      assistantValue!.setDraft('How many tasks are there?')
+    })
+
+    holdSave = true
+    let sending: Promise<void>
+    await act(async () => {
+      sending = assistantValue!.submit('How many tasks are there?', { target: 'tasks' })
+    })
+    expect(assistantValue!.draft).toBe('')
+
+    await act(async () => {
+      assistantValue!.setDraft('Which task is first?')
+    })
+    await act(async () => {
+      releaseSave()
+      await sending
+    })
+    expect(assistantValue!.draft).toBe('Which task is first?')
+  })
+
+  it('puts the message back in the composer when it cannot be saved', async () => {
+    const base = createMockProjectService()
+    let failSave = false
+    await renderProvider(
+      { tasks: { askTask: async () => ({ content: 'Done', proposal: null, limited: false }) } },
+      {
+        ...base,
+        saveProjectAssistantState: async (request) => {
+          if (failSave) throw new Error('storage unavailable')
+          return base.saveProjectAssistantState(request)
+        },
+      },
+    )
+    await act(async () => {
+      await assistantValue!.activateArtifact('tasks')
+    })
+    await act(async () => {
+      assistantValue!.setDraft('How many tasks are there?')
+    })
+
+    failSave = true
+    await act(async () => {
+      await assistantValue!.submit('How many tasks are there?', { target: 'tasks' })
+    })
+    expect(assistantValue!.error?.message).toBe('storage unavailable')
+    expect(assistantValue!.draft).toBe('How many tasks are there?')
   })
 
   it('adopts a legacy title once without looping when its save fails', async () => {

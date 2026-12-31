@@ -707,9 +707,15 @@ export function ProjectAssistantProvider({
         userMessage,
       )
 
+      // The composer is free for the next message as soon as this one is sent, so
+      // nothing typed while it saves is cleared with it.
+      const composerTarget = targetRef.current
+      if (draftRef.current.trim() === trimmed) setDraft('')
+      let messageSaved = false
+
       try {
         await persistState(stateWithUser)
-        setDraft('')
+        messageSaved = true
         submittingRef.current = false
         if (controller.signal.aborted) return
         const response = await dispatchProjectAssistantRequest(projectSnapshot, request, services)
@@ -757,6 +763,11 @@ export function ProjectAssistantProvider({
         )
       } catch (cause) {
         submittingRef.current = false
+        // An unsent message returns to its composer unless the next one was started.
+        if (!messageSaved && !draftsByTargetRef.current[composerTarget]) {
+          if (targetRef.current === composerTarget) setDraft(trimmed)
+          else draftsByTargetRef.current[composerTarget] = trimmed
+        }
         if (controller.signal.aborted || activeRequestRef.current?.requestId !== requestId) return
         const failure =
           cause instanceof Error ? cause : new Error('The assistant could not respond.')
