@@ -275,6 +275,9 @@ export const TaskCliStateSchema = z.object({
 })
 export type TaskCliState = z.infer<typeof TaskCliStateSchema>
 
+/** Layout of the Build views that stored coordinates and viewports belong to. */
+export const TASK_LAYOUT_VERSION = 2
+
 export const TaskWorkspaceStateSchema = z.object({
   projectId: z.string().min(1),
   artifactId: z.string().min(1),

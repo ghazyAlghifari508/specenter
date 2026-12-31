@@ -8,7 +8,7 @@ import type {
   TaskPriority,
   TaskWorkspaceState,
 } from '@/schemas/task'
-import { normalizeTaskViewId } from '@/schemas/task'
+import { normalizeTaskViewId, TASK_LAYOUT_VERSION } from '@/schemas/task'
 import { collectDependencyIssues, isValidDependencyGraph } from './dependency-validation'
 import { deriveTaskPhases } from './task-selectors'
 import { runTaskDagreLayout } from '../canvas/dagre-layout'
@@ -196,7 +196,7 @@ export function initializeTaskWorkspace(
     projectId,
     artifactId: `tasks:${projectId}`,
     planRevision: 'plan-1',
-    layoutVersion: 2,
+    layoutVersion: TASK_LAYOUT_VERSION,
     progressRevision: 'progress-1',
     nextDisplayNumber: maxDisplay + 1,
     tasks,
@@ -282,14 +282,14 @@ export function normalizeTaskWorkspace(
     Object.entries(state.positions).filter(([id]) => ids.has(id)),
   )
   const missingInitialLayout = tasks.length > 0 && Object.keys(savedPositions).length === 0
-  const needsLayoutRefresh = tasks.length > 0 && (state.layoutVersion ?? 0) < 2
+  const needsLayoutRefresh = tasks.length > 0 && (state.layoutVersion ?? 0) < TASK_LAYOUT_VERSION
   const recoveredLayout =
     missingInitialLayout || needsLayoutRefresh ? runTaskDagreLayout(tasks, projectId) : null
   return {
     ...state,
     projectId,
     artifactId: state.artifactId || `tasks:${projectId}`,
-    layoutVersion: 2,
+    layoutVersion: TASK_LAYOUT_VERSION,
     // R39.1 §18: legacy `list` persists as canonical `phases` on load.
     activeView: normalizeTaskViewId(state.activeView),
     tasks,
@@ -298,8 +298,9 @@ export function normalizeTaskWorkspace(
       : tasks.some((task) => task.phaseId)
         ? deriveTaskPhases(tasks)
         : state.phases,
-    viewportInitialized:
-      missingInitialLayout || needsLayoutRefresh ? false : (state.viewportInitialized ?? false),
+    // A plan without card positions gets them here; the view a user already
+    // chose for it stays. Only a changed layout makes that view meaningless.
+    viewportInitialized: needsLayoutRefresh ? false : (state.viewportInitialized ?? false),
     positions: recoveredLayout?.ok ? recoveredLayout.positions : savedPositions,
     kanbanOrder: rebuildKanbanOrder(state, tasks),
     selectedTaskId:
@@ -316,7 +317,7 @@ export function normalizeTaskWorkspace(
 
 export function needsTaskWorkspaceNormalization(state: TaskWorkspaceState): boolean {
   return (
-    state.layoutVersion !== 2 ||
+    state.layoutVersion !== TASK_LAYOUT_VERSION ||
     (state.activeView as string) === 'list' ||
     (state.tasks.length > 0 && Object.keys(state.positions).length === 0) ||
     (state.tasks.some((task) => task.phaseId) && !state.phases?.length) ||

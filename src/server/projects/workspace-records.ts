@@ -47,6 +47,7 @@ import {
   TaskWorkspaceStateSchema,
   ProjectBuildSourceReferencesSchema,
   type ImplementationTask,
+  TASK_LAYOUT_VERSION,
   type ProjectBuildSourceReferences,
   type TaskImplementationStatus,
   type TaskNodePosition,
@@ -666,6 +667,9 @@ export function composeTaskWorkspace(
     tasks,
     phases,
     positions,
+    // Only the current layout was ever written to the database; without this
+    // every load would be treated as an old one and lose the saved view.
+    layoutVersion: TASK_LAYOUT_VERSION,
     viewport,
     viewportInitialized: row.viewportInitialized,
     selectedTaskId: row.selectedTaskId,

@@ -200,6 +200,21 @@ describe('F16 dependency invariants and canonical seed', () => {
     expect(restored.versions).toBe(initial.versions)
   })
 
+  it('keeps the view of a saved plan that has no card positions yet', () => {
+    const current = makeWorkspace()
+    const watched = {
+      ...current,
+      positions: {},
+      viewport: { x: 40, y: -20, zoom: 0.5 },
+      viewportInitialized: true,
+    }
+
+    const normalized = normalizeTaskWorkspace(watched, PROJECT, NOW)
+
+    expect(normalized.viewport).toEqual({ x: 40, y: -20, zoom: 0.5 })
+    expect(normalized.viewportInitialized).toBe(true)
+  })
+
   it('accepts legacy task records and normalizes missing priority to Medium', () => {
     const current = makeWorkspace()
     const withoutPriority = (task: ImplementationTask) => {

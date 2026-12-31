@@ -37,6 +37,7 @@ import {
   type ProjectIntegrationActor,
 } from './project-integration-helpers'
 import { createP10BuildProject, p10FeatureTasks } from './p10-project-fixture'
+import { normalizeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 
 const databaseConfigured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
 
@@ -413,6 +414,14 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     expect(layout.project.taskWorkspaceState?.positions[target.id]).toEqual({ x: 240, y: 120 })
     expect(layout.project.taskWorkspaceState?.viewport).toEqual({ x: 10, y: -10, zoom: 1.1 })
     expect(layout.project.taskWorkspaceState?.activeView).toBe('canvas')
+    // Opening the saved plan again keeps the view the user left it in.
+    const reopened = normalizeTaskWorkspace(
+      layout.project.taskWorkspaceState!,
+      projectId,
+      new Date().toISOString(),
+    )
+    expect(reopened.viewport).toEqual({ x: 10, y: -10, zoom: 1.1 })
+    expect(reopened.viewportInitialized).toBe(true)
     expect(
       await saveBuildLayout(
         {
