@@ -10,6 +10,7 @@ import {
   TaskCliStateSchema,
   TaskConversationSchema,
   TaskPlanProposalSchema,
+  type TaskProposalStatus,
   type TaskWorkspaceState,
 } from '@/schemas/task'
 import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
@@ -20,10 +21,12 @@ import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
  * PostgreSQL is authoritative for project identity, ownership, metadata,
  * lifecycle, P05 Discovery/Tech Stack artifacts, P07 planning artifacts and
  * P08 canonical Spec/Acceptance Criteria documents and versions. This overlay
- * now carries only genuinely deferred responsibilities:
+ * now carries only genuinely deferred responsibilities. The server stores
+ * assistant conversations and proposals, so for those a browser copy may only
+ * add entries or move a proposal status forward, never hide what was saved:
  *
- * - assistant conversations and proposals for Spec/AC (until the Workspace
- *   Assistant migrates),
+ * - assistant conversations and proposals for Spec/AC that only this browser
+ *   holds,
  * - deferred Design Assistant proposals (metadata only; Design content,
  *   direction, layout and history are canonical PostgreSQL since P09),
  * - deferred Build/Task artifacts,
@@ -503,23 +506,102 @@ function defaultAcConversation(projectId: string): AcConversation {
   }
 }
 
-/** Compatibility projection: canonical document + deferred conversation state. */
+/** Proposal statuses of every workspace, ordered so that none ever moves back. */
+const PROPOSAL_PROGRESS: Record<TaskProposalStatus, number> = {
+  ready: 0,
+  applying: 1,
+  'apply-failed': 2,
+  outdated: 3,
+  discarded: 4,
+  applied: 5,
+}
+
+/** Saved entries first, then whatever only this browser holds. */
+function mergeById<T extends { id: string }>(
+  saved: readonly T[],
+  local: readonly T[],
+  combine: (savedItem: T, localItem: T) => T,
+  keepLocalOnly: (localItem: T) => boolean = () => true,
+): T[] {
+  const localById = new Map(local.map((item) => [item.id, item]))
+  const merged = saved.map((item) => {
+    const other = localById.get(item.id)
+    localById.delete(item.id)
+    return other ? combine(item, other) : item
+  })
+  return [...merged, ...[...localById.values()].filter(keepLocalOnly)]
+}
+
+function mergeProposals<T extends { id: string; status: TaskProposalStatus }>(
+  saved: readonly T[],
+  local: readonly T[],
+): T[] {
+  return mergeById(saved, local, (proposal, other) =>
+    PROPOSAL_PROGRESS[other.status] > PROPOSAL_PROGRESS[proposal.status]
+      ? { ...proposal, status: other.status }
+      : proposal,
+  )
+}
+
+function mergeConversations<
+  P extends { id: string; status: TaskProposalStatus },
+  C extends { id: string; updatedAt: string; messages: unknown[]; proposals: P[] },
+>(saved: readonly C[], local: readonly C[]): C[] {
+  if (saved.length === 0) return [...local]
+  return mergeById(
+    saved,
+    local,
+    (conversation, other) => ({
+      ...(other.updatedAt > conversation.updatedAt ? other : conversation),
+      proposals: mergeProposals(conversation.proposals, other.proposals),
+    }),
+    // A browser copy often holds only the empty starter conversation.
+    (other) => other.messages.length > 0 || other.proposals.length > 0,
+  )
+}
+
+function firstKnownId(
+  items: ReadonlyArray<{ id: string }>,
+  ...candidates: Array<string | null | undefined>
+): string | undefined {
+  return candidates.find((id) => items.some((item) => item.id === id)) ?? items[0]?.id ?? undefined
+}
+
+/** Compatibility projection: canonical document + saved and local conversations. */
 export function composePrdWorkspaceConversations(
   workspace: ProjectPrdWorkspaceState,
   deferred: { conversations: PrdConversation[]; activeConversationId: string } | undefined,
 ): ProjectPrdWorkspaceState {
+  const merged = mergeConversations(workspace.conversations, deferred?.conversations ?? [])
   const conversations =
-    deferred && deferred.conversations.length > 0
-      ? deferred.conversations
-      : [defaultPrdConversation(workspace.document.projectId)]
-  const active = deferred?.activeConversationId
+    merged.length > 0 ? merged : [defaultPrdConversation(workspace.document.projectId)]
   return {
     ...workspace,
     conversations,
     activeConversationId:
-      active && conversations.some((conversation) => conversation.id === active)
-        ? active
-        : (conversations[0]?.id ?? `conv_${workspace.document.projectId}_default`),
+      firstKnownId(conversations, workspace.activeConversationId, deferred?.activeConversationId) ??
+      `conv_${workspace.document.projectId}_default`,
+  }
+}
+
+export function composeAcWorkspaceConversations<
+  W extends {
+    projectId: string
+    conversations: AcConversation[]
+    activeConversationId: string
+  },
+>(
+  workspace: W,
+  deferred: { conversations: AcConversation[]; activeConversationId: string } | undefined,
+): W {
+  const merged = mergeConversations(workspace.conversations, deferred?.conversations ?? [])
+  const conversations = merged.length > 0 ? merged : [defaultAcConversation(workspace.projectId)]
+  return {
+    ...workspace,
+    conversations,
+    activeConversationId:
+      firstKnownId(conversations, workspace.activeConversationId, deferred?.activeConversationId) ??
+      `conv_ac_${workspace.projectId}`,
   }
 }
 
@@ -539,22 +621,12 @@ export function mergeProjectWithOverlay(
     (key) => activeOverlay[key] !== undefined,
   )
 
-  // Start from the canonical project and copy only deferred fields, so
+  // Start from the canonical project and add only deferred fields, so
   // canonical artifacts and metadata always win over browser-local data.
   const merged: Record<string, unknown> = { ...canonicalProject }
-  for (const key of DEFERRED_ARTIFACT_FIELD_KEYS) {
-    if (
-      key === 'prdConversations' ||
-      key === 'acConversations' ||
-      key === 'buildDeferredState' ||
-      key === 'designProposals'
-    ) {
-      continue
-    }
-    const value = activeOverlay[key]
-    if (value !== undefined) {
-      merged[key] = value
-    }
+  // The server stores the assistant chat; the browser copy only fills a gap.
+  if (!canonicalProject.projectAssistantState && activeOverlay.projectAssistantState) {
+    merged.projectAssistantState = activeOverlay.projectAssistantState
   }
   if (canonicalProject.prdWorkspaceState) {
     merged.prdWorkspaceState = composePrdWorkspaceConversations(
@@ -563,21 +635,10 @@ export function mergeProjectWithOverlay(
     )
   }
   if (canonicalProject.acWorkspaceState) {
-    const workspace = canonicalProject.acWorkspaceState
-    const deferred = activeOverlay.acConversations
-    const conversations =
-      deferred && deferred.conversations.length > 0
-        ? deferred.conversations
-        : [defaultAcConversation(workspace.projectId)]
-    merged.acWorkspaceState = {
-      ...workspace,
-      conversations,
-      activeConversationId:
-        deferred?.activeConversationId &&
-        conversations.some((conversation) => conversation.id === deferred.activeConversationId)
-          ? deferred.activeConversationId
-          : (conversations[0]?.id ?? `conv_ac_${workspace.projectId}`),
-    }
+    merged.acWorkspaceState = composeAcWorkspaceConversations(
+      canonicalProject.acWorkspaceState,
+      activeOverlay.acConversations,
+    )
   }
   const canonical = canonicalProject.downstreamArtifactStatus
   if (canonical) {
@@ -598,12 +659,15 @@ export function mergeProjectWithOverlay(
         : {}),
     }
   }
-  // Deferred Design Assistant proposals attach to the canonical artifact.
-  // Legacy browser-local Design content is never used as a fallback.
+  // Design Assistant proposals attach to the canonical artifact. Legacy
+  // browser-local Design content is never used as a fallback.
   if (canonicalProject.designGenerationResult) {
     merged.designGenerationResult = {
       ...canonicalProject.designGenerationResult,
-      proposals: activeOverlay.designProposals ?? [],
+      proposals: mergeProposals(
+        canonicalProject.designGenerationResult.proposals ?? [],
+        activeOverlay.designProposals ?? [],
+      ),
     }
   }
   // Deferred Build metadata (conversations, unaccepted proposals, prototype CLI
@@ -640,16 +704,25 @@ export function composeTaskWorkspaceDeferred(
   workspace: TaskWorkspaceState,
   deferred: DeferredBuildState | undefined,
 ): TaskWorkspaceState {
-  const conversations = deferred?.conversations ?? []
-  const active = deferred?.activeConversationId
+  const local = deferred?.conversations ?? []
+  // A starter conversation without messages is not something to keep.
+  const saved = workspace.conversations.filter((conversation) => conversation.messages.length > 0)
+  const conversations =
+    saved.length === 0
+      ? local
+      : mergeById(
+          saved,
+          local,
+          (item, other) => (other.updatedAt > item.updatedAt ? other : item),
+          (other) => other.messages.length > 0,
+        )
   return {
     ...workspace,
     conversations,
     activeConversationId:
-      active && conversations.some((conversation) => conversation.id === active)
-        ? active
-        : (conversations[0]?.id ?? null),
-    proposals: deferred?.proposals ?? [],
+      firstKnownId(conversations, workspace.activeConversationId, deferred?.activeConversationId) ??
+      null,
+    proposals: mergeProposals(workspace.proposals, deferred?.proposals ?? []),
     cli: deferred?.cli ?? workspace.cli,
     processedEventIds: deferred?.processedEventIds ?? [],
   }
