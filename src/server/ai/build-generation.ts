@@ -110,6 +110,7 @@ export const BUILD_GENERATION_SYSTEM_PROMPT = [
   'Tasks listed in feature_data.existingTasks already belong to this feature. Do not repeat them; plan only what is still missing.',
   'project_data.plannedTasks are tasks of other features. Do not plan their work again. When a task really needs one of them first, put its id in "dependsOn".',
   'Follow feature_data.groundwork about project setup and shared foundations. There is no project-wide task category: groundwork belongs inside the task of the behavior that needs it.',
+  'feature_data.projectCriteria, when not empty, are acceptance criteria of the whole product that this feature establishes with its groundwork: list each of their ids in "criterionIds" of the task that implements it.',
   'project_data.spec holds the Spec sections about the whole project and feature_data.spec the sections about this feature or its area. feature_data.designScreens lists the confirmed screens of this feature and their purpose.',
   'Use only the confirmed technology stack and the confirmed platform (web or mobile). Do not name frameworks, services or languages outside it, and do not add a backend, database, authentication, payment, AI, admin or deployment work that the confirmed Scope and Spec do not require.',
   'Do not plan anything listed in project_data.scopeExclusions, and do not add functionality that the Scope, Spec, acceptance criteria and Design do not contain.',
@@ -331,9 +332,15 @@ const MAX_PROMPT_CRITERION_CHARS = 600
 const MAX_PROMPT_DESIGN_SCREENS = 40
 const MAX_PROMPT_PLANNED_TASKS = 120
 
+/** What the prompt material of one feature is read from. */
+type BuildFeatureMaterial = Pick<BuildGenerationSource, 'criteria' | 'design'> & {
+  spec: Pick<PrdDocumentRow, 'content' | 'sectionMappings'>
+  canvas: Pick<ProjectFeatureCanvasState, 'nodes'>
+}
+
 /** Spec sections selected by the current Scope nodes they describe. */
 function specText(
-  source: BuildGenerationSource,
+  source: Pick<BuildFeatureMaterial, 'spec' | 'canvas'>,
   select: (nodeIds: readonly string[]) => boolean,
 ): string {
   const kinds = new Map(source.canvas.nodes.map((node) => [node.id, node.kind]))
@@ -406,7 +413,7 @@ export function buildBuildPromptContext(
 
 /** Material of one feature: its canonical parents, criteria, screens and existing tasks. */
 export function buildFeaturePromptContext(input: {
-  source: BuildGenerationSource
+  source: BuildFeatureMaterial
   scope: BuildScope
   feature: BuildFeatureScope
   tasks: readonly ImplementationTask[]
@@ -424,6 +431,23 @@ export function buildFeaturePromptContext(input: {
     parentId: task.subfeatureIds?.[0] ?? task.featureIds[0] ?? null,
   })
   const existing = tasks.filter((task) => task.featureIds.includes(feature.id))
+  const promptCriteria = (select: (featureId: string | null) => boolean) =>
+    takeForPrompt(
+      omitted,
+      'criteria',
+      source.criteria.filter((criterion) => select(criterion.featureId)),
+      MAX_PROMPT_CRITERIA,
+    ).map((criterion) => ({
+      id: criterion.id,
+      title: criterion.title,
+      requirement: takeForPrompt(
+        omitted,
+        'criterionChars',
+        criterionRequirement(criterion),
+        MAX_PROMPT_CRITERION_CHARS,
+      ),
+      requirementIds: criterion.sourceRequirementIds,
+    }))
   return {
     feature: {
       id: feature.id,
@@ -448,24 +472,10 @@ export function buildFeaturePromptContext(input: {
       specText(source, (nodeIds) => nodeIds.some((id) => owned.has(id) || id === areaId)),
       MAX_PROMPT_SPEC_CHARS,
     ),
-    criteria: takeForPrompt(
-      omitted,
-      'criteria',
-      source.criteria.filter(
-        (criterion) => criterion.featureId !== null && owned.has(criterion.featureId),
-      ),
-      MAX_PROMPT_CRITERIA,
-    ).map((criterion) => ({
-      id: criterion.id,
-      title: criterion.title,
-      requirement: takeForPrompt(
-        omitted,
-        'criterionChars',
-        criterionRequirement(criterion),
-        MAX_PROMPT_CRITERION_CHARS,
-      ),
-      requirementIds: criterion.sourceRequirementIds,
-    })),
+    criteria: promptCriteria((featureId) => featureId !== null && owned.has(featureId)),
+    // No feature call owns these, so the one that lays the groundwork does.
+    projectCriteria:
+      groundworkOwner?.id === feature.id ? promptCriteria((featureId) => featureId === null) : [],
     designScreens: takeForPrompt(
       omitted,
       'designScreens',
@@ -813,6 +823,7 @@ export async function executeBuildPlanGeneration(
             planned: board.tasks(),
             maxTasks,
             generatedAt: new Date().toISOString(),
+            requiredCriterionIds: featureContext.projectCriteria.map((criterion) => criterion.id),
           })
           best = betterPlan(best, plan)
           if (plan.rejected.length > 0 || plan.droppedReferences > 0) {

@@ -163,6 +163,8 @@ export function planFeatureTasks(input: {
   planned: readonly ImplementationTask[]
   maxTasks: number
   generatedAt: string
+  /** Criteria that belong to no single feature and that this one must establish. */
+  requiredCriterionIds?: readonly string[]
 }): FeatureTaskPlan {
   const { feature, source, planned, generatedAt } = input
   const issues: string[] = []
@@ -278,6 +280,15 @@ export function planFeatureTasks(input: {
 
   const missing = uncoveredBuildParentIds(feature, [...own, ...built])
   if (missing.length > 0) report(`Plan at least one task for: ${missing.join(', ')}.`)
+  // Reported for repair, but the feature itself stays covered: a plan that never
+  // links them is still usable.
+  const linked = new Set(graph.flatMap((task) => task.sourceCriterionIds))
+  const unlinked = (input.requiredCriterionIds ?? []).filter((id) => !linked.has(id))
+  if (unlinked.length > 0) {
+    report(
+      `List these ids in criterionIds of the task that establishes them: ${unlinked.join(', ')}.`,
+    )
+  }
   return {
     tasks: built.map(({ displayId: _displayId, ...task }) => task),
     issues,

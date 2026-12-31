@@ -28,6 +28,7 @@ import {
   type BuildProvisionalDocument,
 } from '@/features/tasks/domain/generation/provisional-plan'
 import { AcceptanceCriterionSchema } from '@/schemas/ac'
+import { buildFeaturePromptContext } from '@/server/ai/build-generation'
 import type { ImplementationTask } from '@/schemas/task'
 
 const NOW = '2026-12-25T00:00:00.000Z'
@@ -377,5 +378,68 @@ describe('Build map of a plan in progress', () => {
       }
       expect(after.edges).toEqual(before.edges)
     }
+  })
+})
+
+describe('project-wide acceptance criteria', () => {
+  const shared = AcceptanceCriterionSchema.parse({
+    id: 'AC-090',
+    displayId: 'AC-090',
+    projectId: 'proj_build',
+    featureId: null,
+    moduleTitle: 'Project-wide',
+    sourceRequirementIds: ['sec_overview'],
+    title: 'Failed actions leave no partial data',
+    givenText: 'Any form is open.',
+    whenText: 'Saving fails.',
+    thenText: 'Nothing is stored and the reason is shown in plain language.',
+    createdAt: NOW,
+    updatedAt: NOW,
+  })
+  const promptSource = {
+    spec: { content: { type: 'doc' as const, content: [] }, sectionMappings: [] },
+    canvas: { nodes },
+    criteria: [criterion, shared],
+    design: null,
+  }
+  const material = (featureId: string) =>
+    buildFeaturePromptContext({
+      source: promptSource,
+      scope,
+      feature: featureOf(featureId),
+      tasks: [],
+      maxTasks: 8,
+    })
+  const withShared = (tasks: readonly unknown[], planned: readonly ImplementationTask[] = []) =>
+    planFeatureTasks({
+      raw: { tasks },
+      feature: featureOf('feat_add'),
+      source: { ...source, criteria: [criterion, shared] },
+      planned,
+      maxTasks: 8,
+      generatedAt: NOW,
+      requiredCriterionIds: ['AC-090'],
+    })
+  const bothParents = [task('form', 'sub_form'), task('save', 'sub_save')]
+
+  it('are given to the feature that plans the shared groundwork, and to no other', () => {
+    expect(material('feat_add').projectCriteria.map((entry) => entry.id)).toEqual(['AC-090'])
+    expect(material('feat_add').criteria.map((entry) => entry.id)).toEqual(['AC-001'])
+    expect(material('feat_list').projectCriteria).toEqual([])
+    expect(material('feat_export').projectCriteria).toEqual([])
+  })
+
+  it('are reported while no task establishes them', () => {
+    const result = withShared(bothParents)
+    expect(result.issues).toEqual([expect.stringContaining('AC-090')])
+    // The feature still has a task for every part, so its plan stays usable.
+    expect(result.covered).toBe(true)
+  })
+
+  it('are satisfied by a task that lists them, now or earlier in the plan', () => {
+    const linked = [task('form', 'sub_form', { criterionIds: ['AC-090'] }), bothParents[1]]
+    expect(withShared(linked).issues).toEqual([])
+    expect(withShared(linked).tasks[0]!.sourceCriterionIds).toEqual(['AC-090'])
+    expect(withShared(bothParents, numbered(withShared(linked).tasks)).issues).toEqual([])
   })
 })
