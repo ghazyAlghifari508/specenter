@@ -134,9 +134,13 @@ function findButton(container: HTMLElement, text: string): HTMLButtonElement | n
   )
 }
 
+/** How often something that only reads the assistant was drawn again. */
+let assistantReaderRenders = 0
+
 /** What the failure notices of the project route read. */
 function AssistantVisibility() {
   const { assistantVisible } = useProjectAssistant()
+  assistantReaderRenders += 1
   return <output data-assistant-visible={assistantVisible} />
 }
 
@@ -795,6 +799,21 @@ describe('F15 AC workspace UI', () => {
     ])
     expect(container.textContent).toContain('Stopped before a reply was ready.')
     expect(container.querySelector('button[aria-label="Stop generating"]')).toBeNull()
+  })
+
+  it('leaves the workspace alone while a message is being typed', async () => {
+    await renderWorkspace()
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )!
+    await flushUi(16)
+    const rendersBeforeTyping = assistantReaderRenders
+
+    await setTextareaValue(textarea, 'Add failure')
+    await setTextareaValue(textarea, 'Add failure scenarios.')
+
+    expect(textarea.value).toBe('Add failure scenarios.')
+    expect(assistantReaderRenders).toBe(rendersBeforeTyping)
   })
 
   it('keeps one project conversation when switching between artifact workspaces', async () => {

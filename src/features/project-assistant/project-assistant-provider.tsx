@@ -142,7 +142,6 @@ export interface ProjectAssistantContextValue {
   target: ProjectAssistantArtifactTarget
   activeArtifact: ProjectAssistantArtifactTarget | null
   availableTargets: Record<ProjectAssistantArtifactTarget, boolean>
-  draft: string
   isGenerating: boolean
   error: ProjectAssistantFailure | null
   lastAttempt: (ProjectAssistantSubmitOptions & { message: string }) | null
@@ -173,6 +172,9 @@ export interface ProjectAssistantContextValue {
 }
 
 const ProjectAssistantContext = createContext<ProjectAssistantContextValue | null>(null)
+// The composer text changes on every keystroke, so it is read apart: a workspace
+// page that only talks to the assistant must not be drawn again while typing.
+const ProjectAssistantDraftContext = createContext('')
 
 export interface ProjectAssistantProviderServices extends ProjectAssistantServices {
   suggestions: WorkspaceSuggestionService
@@ -947,7 +949,6 @@ export function ProjectAssistantProvider({
       target,
       activeArtifact,
       availableTargets,
-      draft,
       isGenerating,
       error,
       lastAttempt,
@@ -981,7 +982,6 @@ export function ProjectAssistantProvider({
       target,
       activeArtifact,
       availableTargets,
-      draft,
       isGenerating,
       error,
       lastAttempt,
@@ -1009,7 +1009,11 @@ export function ProjectAssistantProvider({
   )
 
   return (
-    <ProjectAssistantContext.Provider value={value}>{children}</ProjectAssistantContext.Provider>
+    <ProjectAssistantContext.Provider value={value}>
+      <ProjectAssistantDraftContext.Provider value={draft}>
+        {children}
+      </ProjectAssistantDraftContext.Provider>
+    </ProjectAssistantContext.Provider>
   )
 }
 
@@ -1037,6 +1041,11 @@ export function ProjectAssistantBoundary({
       {children}
     </ProjectAssistantProvider>
   )
+}
+
+/** The text in the assistant composer of the current workspace. */
+export function useProjectAssistantDraft(): string {
+  return useContext(ProjectAssistantDraftContext)
 }
 
 export function useProjectAssistant(): ProjectAssistantContextValue {

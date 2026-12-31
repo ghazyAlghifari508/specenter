@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, memo, type ReactNode } from 'react'
 
 /**
  * Minimal Markdown renderer for assistant responses. Supports paragraphs,
@@ -115,7 +115,9 @@ function parseMarkdownBlocks(content: string): MarkdownBlock[] {
   return blocks
 }
 
-export function AssistantMarkdown({ content }: { content: string }) {
+// Memoized: the panel redraws on every keystroke, and a long conversation would
+// otherwise parse each answer again while the user types the next message.
+export const AssistantMarkdown = memo(function AssistantMarkdown({ content }: { content: string }) {
   const blocks = parseMarkdownBlocks(content)
   if (blocks.length === 0) return null
   return (
@@ -163,4 +165,4 @@ export function AssistantMarkdown({ content }: { content: string }) {
       })}
     </div>
   )
-}
+})

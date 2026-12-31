@@ -17,6 +17,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   ProjectAssistantProvider,
   useProjectAssistant,
+  useProjectAssistantDraft,
   type ProjectAssistantContextValue,
 } from '@/features/project-assistant/project-assistant-provider'
 import {
@@ -663,9 +664,11 @@ describe('project assistant explicit composer target (R38.27)', () => {
   let root: Root
   let project: ProjectRecord
   let assistantValue: ProjectAssistantContextValue | null = null
+  let assistantDraft = ''
 
   function Probe() {
     assistantValue = useProjectAssistant()
+    assistantDraft = useProjectAssistantDraft()
     return null
   }
 
@@ -760,13 +763,13 @@ describe('project assistant explicit composer target (R38.27)', () => {
     expect(assistantValue!.activeArtifact).toBe('prd')
     expect(assistantValue!.target).toBe('prd')
     expect(assistantValue!.selectedContext).toBeNull()
-    expect(assistantValue!.draft).toBe('')
+    expect(assistantDraft).toBe('')
 
     await act(async () => {
       assistantValue!.setTarget('tasks')
     })
     expect(assistantValue!.selectedContext).toEqual(explicitContext)
-    expect(assistantValue!.draft).toBe('Split this task into two')
+    expect(assistantDraft).toBe('Split this task into two')
 
     await act(async () => {
       await assistantValue!.activateArtifact('ac')
@@ -869,7 +872,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
       await assistantValue!.submit('Review the Design screens', { target: 'design' })
     })
     expect(assistantValue!.conversation!.messages.at(-1)?.content).toContain('Generate design')
-    expect(assistantValue!.draft).toBe('Review the Design screens')
+    expect(assistantDraft).toBe('Review the Design screens')
   })
 
   it('sends a message on retry after another tab changed the conversation', async () => {
@@ -958,7 +961,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
     await act(async () => {
       sending = assistantValue!.submit('How many tasks are there?', { target: 'tasks' })
     })
-    expect(assistantValue!.draft).toBe('')
+    expect(assistantDraft).toBe('')
 
     await act(async () => {
       assistantValue!.setDraft('Which task is first?')
@@ -967,7 +970,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
       releaseSave()
       await sending
     })
-    expect(assistantValue!.draft).toBe('Which task is first?')
+    expect(assistantDraft).toBe('Which task is first?')
   })
 
   it('puts the message back in the composer when it cannot be saved', async () => {
@@ -995,7 +998,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
       await assistantValue!.submit('How many tasks are there?', { target: 'tasks' })
     })
     expect(assistantValue!.error?.message).toBe('storage unavailable')
-    expect(assistantValue!.draft).toBe('How many tasks are there?')
+    expect(assistantDraft).toBe('How many tasks are there?')
   })
 
   it('adopts a legacy title once without looping when its save fails', async () => {

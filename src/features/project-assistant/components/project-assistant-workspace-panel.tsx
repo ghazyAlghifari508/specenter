@@ -11,6 +11,7 @@ import { getProjectAssistantProposalViews } from '@/features/project-assistant/d
 import {
   useProjectAssistant,
   type ProjectAssistantSubmitOptions,
+  useProjectAssistantDraft,
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantPanel } from './project-assistant-panel'
 
@@ -34,6 +35,7 @@ export function ProjectAssistantWorkspacePanel({
   onNavigateArtifact,
 }: ProjectAssistantWorkspacePanelProps) {
   const assistant = useProjectAssistant()
+  const draft = useProjectAssistantDraft()
   // The layout keeps a closed panel mounted, so being mounted is not being seen.
   const { assistantOpen, setAssistantVisible } = assistant
   useEffect(() => {
@@ -93,7 +95,7 @@ export function ProjectAssistantWorkspacePanel({
       conversations={assistant.state?.conversations ?? []}
       target={assistant.target}
       availableTargets={assistant.availableTargets}
-      draft={assistant.draft}
+      draft={draft}
       isGenerating={assistant.isGenerating}
       generatingArtifact={generatingArtifact}
       onStopArtifact={(target) => {
