@@ -119,9 +119,10 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
   },
   // Contextual workspace questions and structured proposals. Interactive,
   // bounded and account-scoped; no durable worker queue is needed.
+  // A Spec revision returns the whole document, so it gets the generation budget.
   'workspace.assist': {
-    timeoutMs: 90_000,
-    maxOutputTokens: 12_000,
+    timeoutMs: 240_000,
+    maxOutputTokens: 24_000,
     maxAttempts: 2,
     backoffBaseMs: 250,
   },
