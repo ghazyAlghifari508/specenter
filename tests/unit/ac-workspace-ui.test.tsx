@@ -34,6 +34,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { createMockAcAssistantService } from '@/services/mock/ac-assistant'
+import type { AcAssistantService } from '@/services/ac-assistant'
 import { mockDesignAssistantService } from '@/services/mock/design-assistant'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
@@ -203,6 +204,7 @@ describe('F15 AC workspace UI', () => {
       designGenerationService?: DesignGenerationService
     } = {},
     path = '/projects/proj_fintrack/ac',
+    acProviderService: AcAssistantService = createMockAcAssistantService(),
   ) {
     const projectService = createMockProjectService()
     const queryClient = new QueryClient({
@@ -228,7 +230,7 @@ describe('F15 AC workspace UI', () => {
             services={{
               suggestions: suggestionService,
               prd: mockPrdAssistantService,
-              ac: createMockAcAssistantService(),
+              ac: acProviderService,
               design: mockDesignAssistantService,
               tasks: mockTaskAssistantService,
             }}
@@ -765,6 +767,34 @@ describe('F15 AC workspace UI', () => {
     await act(async () => reopen?.click())
     await flushUi(4)
     expect(visible()).toBe('true')
+  })
+
+  it('says a stopped request got no reply instead of leaving the question unanswered', async () => {
+    const stalled: AcAssistantService = { sendInstruction: () => new Promise(() => undefined) }
+    const projectService = await renderWorkspace({}, '/projects/proj_fintrack/ac', stalled)
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    await setTextareaValue(textarea!, 'Add failure scenarios for rejected payments.')
+    const send = container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')
+    await act(async () => send?.click())
+    await flushUi(8)
+
+    const stop = container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]')
+    await act(async () => stop?.click())
+    await flushUi(16)
+
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    const messages = saved?.projectAssistantState?.conversations[0]?.messages ?? []
+    expect(messages.map((message) => [message.role, message.content])).toEqual([
+      ['user', 'Add failure scenarios for rejected payments.'],
+      ['assistant', 'Stopped before a reply was ready. Nothing was changed.'],
+    ])
+    expect(container.textContent).toContain('Stopped before a reply was ready.')
+    expect(container.querySelector('button[aria-label="Stop generating"]')).toBeNull()
   })
 
   it('keeps one project conversation when switching between artifact workspaces', async () => {

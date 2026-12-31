@@ -805,7 +805,29 @@ export function ProjectAssistantProvider({
     activeRequest.controller.abort()
     activeRequestRef.current = null
     setIsGenerating(false)
-  }, [])
+
+    // The question stays in the conversation, so what became of it does too.
+    const { conversationId, requestId, target } = activeRequest.request
+    const current = stateRef.current
+    const exchange = current?.conversations
+      .find((conversation) => conversation.id === conversationId)
+      ?.messages.filter((message) => message.requestId === requestId)
+    // A reply already on its way into the conversation is left to speak for itself.
+    if (!current || !exchange?.length || exchange.some((message) => message.role === 'assistant')) {
+      return
+    }
+    void persistState(
+      appendProjectAssistantMessage(current, conversationId, {
+        id: createId('message'),
+        role: 'assistant',
+        content: 'Stopped before a reply was ready. Nothing was changed.',
+        createdAt: new Date().toISOString(),
+        target,
+        requestId,
+        proposalId: null,
+      }),
+    ).catch(() => undefined)
+  }, [persistState])
 
   const retryLastRequest = useCallback(async () => {
     if (lastAttempt) await submit(lastAttempt.message, lastAttempt)
