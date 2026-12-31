@@ -594,7 +594,7 @@ export function buildResolutionOptions(options: {
     choices.push({
       id: 'choose-framework',
       title: 'Choose a compatible option',
-      description: `Open selection for ${firstAffected}.`,
+      description: `Open selection for ${firstAffected.replace(/-/g, ' ')}.`,
     })
 
     return {

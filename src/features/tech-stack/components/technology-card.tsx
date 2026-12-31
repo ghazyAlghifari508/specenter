@@ -72,6 +72,19 @@ export function TechnologyCard({
       ? `Provides: ${technology.baasCapabilities.join(', ')}`
       : null
 
+  // A manual pick stores the catalog description as its rationale; the card already shows it.
+  const ownRationale =
+    selection.rationale === technology?.shortDescription ? '' : selection.rationale
+  const detailText = !technology
+    ? ''
+    : isConflict
+      ? conflictIssue!.message
+      : isCustom
+        ? technology.customContext ||
+          selection.customContext ||
+          'Custom technology selected for this category.'
+        : baasCapabilitiesLabel || companionNote || ownRationale
+
   return (
     <article
       className={cn(
@@ -117,18 +130,9 @@ export function TechnologyCard({
               </div>
             </div>
 
-            <p className="text-[13px] leading-[1.5] text-foreground-secondary">
-              {isConflict
-                ? conflictIssue!.message
-                : isCustom
-                  ? technology.customContext ||
-                    selection.customContext ||
-                    'Custom technology selected for this category.'
-                  : baasCapabilitiesLabel ||
-                    companionNote ||
-                    selection.rationale ||
-                    technology.shortDescription}
-            </p>
+            {detailText ? (
+              <p className="text-[13px] leading-[1.5] text-foreground-secondary">{detailText}</p>
+            ) : null}
           </>
         ) : isUnavailable ? (
           <>
