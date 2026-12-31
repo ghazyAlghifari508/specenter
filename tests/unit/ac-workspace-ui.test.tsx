@@ -39,6 +39,11 @@ import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import {
+  AcGenerationError,
+  type AcceptanceCriteriaGenerationService,
+} from '@/services/acceptance-criteria-generation'
+import { DesignGenerationError, type DesignGenerationService } from '@/services/design-generation'
+import {
   clearMockProjectLibrary,
   createMockProjectService,
   seedMockProjectLibrary,
@@ -192,7 +197,13 @@ describe('F15 AC workspace UI', () => {
     clearMockProjectLibrary()
   })
 
-  async function renderWorkspace() {
+  async function renderWorkspace(
+    services: {
+      acGenerationService?: AcceptanceCriteriaGenerationService
+      designGenerationService?: DesignGenerationService
+    } = {},
+    path = '/projects/proj_fintrack/ac',
+  ) {
     const projectService = createMockProjectService()
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -239,6 +250,7 @@ describe('F15 AC workspace UI', () => {
             projectService={projectService}
             assistantService={createMockAcAssistantService()}
             assistantDelayMs={0}
+            {...services}
           />
         )
       },
@@ -253,6 +265,21 @@ describe('F15 AC workspace UI', () => {
             projectId={projectId}
             projectService={projectService}
             assistantDelayMs={0}
+            {...services}
+          />
+        )
+      },
+    })
+    const designRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'design',
+      component: () => {
+        const { projectId } = designRoute.useParams()
+        return (
+          <DesignWorkspacePage
+            projectId={projectId}
+            projectService={projectService}
+            {...services}
           />
         )
       },
@@ -263,8 +290,11 @@ describe('F15 AC workspace UI', () => {
       component: () => <div>Projects Library</div>,
     })
     const router = createRouter({
-      routeTree: rootRoute.addChildren([projectRoute.addChildren([acRoute, prdRoute]), appRoute]),
-      history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/ac'] }),
+      routeTree: rootRoute.addChildren([
+        projectRoute.addChildren([acRoute, prdRoute, designRoute]),
+        appRoute,
+      ]),
+      history: createMemoryHistory({ initialEntries: [path] }),
     })
 
     await act(async () => {
@@ -277,8 +307,65 @@ describe('F15 AC workspace UI', () => {
       )
     })
     await flushUi(14)
-    return projectService
+    return Object.assign(projectService, { location: () => router.state.location.pathname })
   }
+
+  it('opens a failed Design draft from the header instead of generating it again', async () => {
+    const generateDesign = vi.fn(async (): Promise<never> => {
+      throw new DesignGenerationError('failed', 'The design could not be generated.')
+    })
+    const { location } = await renderWorkspace({ designGenerationService: { generateDesign } })
+
+    await clickButton(container, 'Generate Design')
+    await flushUi(30)
+    expect(location()).toBe('/projects/proj_fintrack/design')
+    expect(generateDesign).toHaveBeenCalledTimes(1)
+    // A UI project cannot be planned before its Design is saved.
+    expect(findButton(container, 'Generate build plan')).toBeNull()
+
+    await clickButton(container, 'Acceptance Criteria')
+    await flushUi(20)
+    await clickButton(container, 'Open Design')
+    await flushUi(20)
+
+    expect(location()).toBe('/projects/proj_fintrack/design')
+    expect(generateDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a failed AC draft from the Spec header instead of generating it again', async () => {
+    const [project] = createSourceProjectFixtures(TEST_USER.id)
+    const seed = initializePrdWorkspaceFromProject(project!)
+    if (!seed.ok) throw new Error('Expected a seeded Spec')
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [
+        {
+          ...project!,
+          acceptanceCriteriaGenerationResult: null,
+          prdWorkspaceState: seed.state,
+        },
+      ],
+    })
+    const generateAcceptanceCriteria = vi.fn(async (): Promise<never> => {
+      throw new AcGenerationError('failed', 'Acceptance criteria could not be generated.')
+    })
+    const { location } = await renderWorkspace(
+      { acGenerationService: { generateAcceptanceCriteria } },
+      '/projects/proj_fintrack/prd',
+    )
+
+    await clickButton(container, 'Generate AC')
+    await flushUi(30)
+    expect(generateAcceptanceCriteria).toHaveBeenCalledTimes(1)
+
+    await clickButton(container, 'Spec')
+    await flushUi(20)
+    await clickButton(container, 'Open AC')
+    await flushUi(20)
+
+    expect(location()).toBe('/projects/proj_fintrack/ac')
+    expect(generateAcceptanceCriteria).toHaveBeenCalledTimes(1)
+  })
 
   it('renders seeded Given/When/Then criteria and traceability reference', async () => {
     await renderWorkspace()

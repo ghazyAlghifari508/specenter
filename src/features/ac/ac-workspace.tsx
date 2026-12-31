@@ -1102,7 +1102,12 @@ function AcWorkspaceSession({
         const kind = resolveWorkspacePrimaryAction({
           activeArtifact: 'ac',
           hasAc: artifactAvailability.ac,
-          hasDesign: artifactAvailability.design,
+          // Must match the header label: a Design draft is opened, not generated again.
+          hasDesign: artifactIsOpenable(
+            'design',
+            artifactAvailability.design,
+            generation.operations,
+          ),
           designNotApplicable,
           hasTasks: artifactAvailability.tasks,
         })

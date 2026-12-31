@@ -606,14 +606,8 @@ function PrdWorkspaceSession({
   // current Spec first, then open the AC workspace immediately while the
   // shared generation controller runs and commits the result.
   const executeGenerateAc = useCallback(async () => {
-    if (generation.isActive('ac')) {
-      await navigate({
-        to: '/projects/$projectId/ac',
-        params: { projectId: project.id },
-      })
-      return
-    }
-    if (resolveArtifactAvailability(project).ac) {
+    // Criteria that are saved, being written or left as a draft are opened.
+    if (artifactIsOpenable('ac', resolveArtifactAvailability(project).ac, generation.operations)) {
       await navigate({
         to: '/projects/$projectId/ac',
         params: { projectId: project.id },

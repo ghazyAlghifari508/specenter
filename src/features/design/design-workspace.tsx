@@ -611,7 +611,11 @@ function DesignWorkspacePageContent({
         }
         onBackToProjects={() => void navigate({ to: '/app' })}
         onOpenExport={implementationActions.exportProjectZip}
-        onPrimaryAction={() => void startBuildGeneration()}
+        onPrimaryAction={
+          artifactAvailability.design || designNotApplicable
+            ? () => void startBuildGeneration()
+            : undefined
+        }
       >
         <div className="flex h-full min-h-0 flex-col">
           {proposalError ? (
