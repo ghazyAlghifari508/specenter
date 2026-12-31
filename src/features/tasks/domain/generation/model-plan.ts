@@ -56,3 +56,10 @@ export const BuildModelPlanSchema = z.object({
   tasks: z.array(BuildModelTaskSchema).min(1).max(BUILD_MAX_MODEL_TASKS),
 })
 export type BuildModelPlan = z.infer<typeof BuildModelPlanSchema>
+
+/** A revision of a saved plan: only what changes, so it does not grow with the plan. */
+export const BuildModelRevisionSchema = z.object({
+  tasks: z.array(BuildModelTaskSchema).max(BUILD_MAX_MODEL_TASKS).default([]),
+  removeTaskIds: z.array(z.string().min(1).max(100)).max(BUILD_MAX_MODEL_TASKS).default([]),
+})
+export type BuildModelRevision = z.infer<typeof BuildModelRevisionSchema>

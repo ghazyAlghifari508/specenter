@@ -1,9 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { z } from 'zod'
-import {
-  AcModelCriterionSchema,
-  AcModelDocumentSchema,
-} from '@/features/ac/domain/generation/model-criteria'
+import { AcModelCriterionSchema } from '@/features/ac/domain/generation/model-criteria'
 import { applyAcProposal, computeAcDiff, createAcProposal } from '@/features/ac/domain/diff'
 import {
   SpecModelDocumentSchema,
@@ -24,12 +21,9 @@ import { PrdProposalSchema } from '@/schemas/prd'
 import { AcProposalSchema } from '@/schemas/ac'
 import { DesignProposalSchema } from '@/schemas/design'
 import { TaskPlanProposalSchema } from '@/schemas/task'
-import { BuildModelPlanSchema } from '@/features/tasks/domain/generation/model-plan'
-import {
-  validateAndBuildBuildPlan,
-  validateCanonicalBuildTasks,
-} from '@/features/tasks/domain/generation/build-plan'
-import { allocateTaskIdentities } from '@/features/tasks/domain/task-commands'
+import { composeAcRevision } from '@/features/ac/domain/revision'
+import { composeBuildRevision } from '@/features/tasks/domain/generation/build-revision'
+import { BuildModelRevisionSchema } from '@/features/tasks/domain/generation/model-plan'
 import { validateTaskPlanProposal } from '@/features/tasks/domain/task-proposal'
 import { applyScopeProposalChanges } from '@/features/feature-canvas/domain/scope-proposal'
 import {
@@ -43,8 +37,6 @@ import {
   WorkspaceAssistResultSchema,
   type WorkspaceAssistResultPayload,
 } from '@/schemas/ai'
-import type { AcceptanceCriterion } from '@/schemas/ac'
-import type { ImplementationTask, TaskPlanChange } from '@/schemas/task'
 import {
   assertTransientPayloadWithinLimit,
   parseStoredFeatureCanvas,
@@ -92,14 +84,14 @@ const AssistantModelOutputSchema = z.object({
       prd: z.object({ document: SpecModelDocumentSchema }).optional(),
       ac: z
         .object({
-          criteria: z.array(AssistantAcCriterionSchema).min(1).max(300),
-          document: AcModelDocumentSchema.optional(),
+          criteria: z.array(AssistantAcCriterionSchema).max(300).default([]),
+          removeRefs: z.array(z.string().trim().max(120)).max(300).default([]),
         })
         .optional(),
       design: z
         .object({ screenId: z.string().trim().min(1).max(200), html: z.string().min(1) })
         .optional(),
-      tasks: z.object({ plan: BuildModelPlanSchema }).optional(),
+      tasks: z.object({ revision: BuildModelRevisionSchema }).optional(),
       scope: z.object({ changes: z.array(ScopeProposalChangeSchema).min(1).max(40) }).optional(),
     })
     .nullable(),
@@ -123,11 +115,11 @@ const COMMON_SYSTEM_PROMPT = [
 
 const TARGET_PROMPT: Record<ProjectAssistantArtifactTarget, string> = {
   prd: 'For a Spec revision, return {"kind":"prd","prd":{"document":{"title":"...","summary":"...","sections":[{"heading":"...","level":2,"featureRefs":["<feature id>"],"blocks":[...]}]}}}. Each block must be {"kind":"paragraph","text":"..."}, {"kind":"list","ordered":false,"items":["..."]}, {"kind":"table","headers":["..."],"rows":[["..."]]}, or {"kind":"code","language":null,"code":"..."}. Return the COMPLETE revised document; preserve unaffected sections and trace requirements to real feature ids. Do not use other field names.',
-  ac: 'For an Acceptance Criteria revision, return {"kind":"ac","ac":{"criteria":[...]}}. Each criterion uses these EXACT keys: "ref" (existing criterion id when retaining or modifying an existing criterion; omit only for a new criterion), "title", "criterionKind" ("scenario" or "rule"), "statement" (non-empty string for rule; null for scenario), "givenText", "whenText", "thenText", "additionalConditions" (array of {"phase":"given"|"when"|"then","text":"..."}; may be []), "scenarioType" (null or "happy-path"|"validation"|"error-handling"|"access-control"), "featureRef" (a feature or subfeature id from scope.nodes, or null), "requirementRefs" (array of requirement ids), and "details" ([] unless needed). Never use keys "given", "when", "then", or "id". Return the COMPLETE revised criteria list: include every retained or modified existing criterion with its "ref"; omit "ref" only for genuinely new criteria. Keep criteria testable and traceable to real feature and requirement ids.',
+  ac: 'For an Acceptance Criteria revision, return {"kind":"ac","ac":{"criteria":[...],"removeRefs":[...]}}. Put in "criteria" ONLY the criteria you add or change, never the unchanged ones. Each criterion uses these EXACT keys: "ref" (the existing criterion id when changing one; omit for a new one), "title", "criterionKind" ("scenario" or "rule"), "statement" (non-empty string for rule; null for scenario), "givenText", "whenText", "thenText", "additionalConditions" (array of {"phase":"given"|"when"|"then","text":"..."}; may be []), "scenarioType" (null or "happy-path"|"validation"|"error-handling"|"access-control"), "featureRef" (a feature or subfeature id from scope.nodes, or null), "requirementRefs" (array of requirement ids), and "details" ([] unless needed). Never use keys "given", "when", "then", or "id". A changed criterion carries its complete new values. List a criterion id in "removeRefs" only when the user asked to remove it; every criterion you leave out stays as it is. Keep criteria testable and traceable to real feature and requirement ids.',
   design:
     'For a Design revision, return {"kind":"design","design":{"screenId":"<existing screen id>","html":"<!DOCTYPE html>..."}} with a complete sandbox-safe HTML document for that screen. No scripts, external resources, navigation, or form submission. Keep the existing screen identity.',
   tasks:
-    'For a Build revision, return {"kind":"tasks","tasks":{"plan":{"summary":"...","phases":[{"key":"...","title":"...","description":"..."}],"tasks":[...]}}}. Each task uses exact keys "key","phaseKey","title","objective","implementationScope" (array), "verificationRequirements" (array), "priority" ("high"|"medium"|"low" optional), "featureIds","subfeatureIds","requirementIds","criterionIds","designScreenIds","dependsOn" (arrays; use [] when empty). Use an existing task id as the task key for every retained or modified task; use new keys only for genuinely new tasks. Preserve implementation progress semantics and valid dependencies.',
+    'For a Build revision, return {"kind":"tasks","tasks":{"revision":{"tasks":[...],"removeTaskIds":[...]}}}. Put in "tasks" ONLY the tasks you add or change, never the unchanged ones. Each task uses exact keys "key","phaseKey","title","objective","implementationScope" (array), "verificationRequirements" (array), "priority" ("high"|"medium"|"low" optional), "featureIds","subfeatureIds","requirementIds","criterionIds","designScreenIds","dependsOn" (arrays; use [] when empty). "key" is the existing task id when changing a task and a new unique key when adding one. "phaseKey" is an existing phase id. "dependsOn" lists existing task ids or new keys. A changed task carries its complete new values. List a task id in "removeTaskIds" only when the user asked to remove that work; every task you leave out stays as it is.',
 }
 
 function compactText(value: string, max: number): string {
@@ -532,70 +524,27 @@ function buildProposalForTarget(
   if (proposal.kind === 'ac') {
     const acRow = source.ac
     if (!acRow) return invalid(['Acceptance criteria are unavailable.'])
-    const modelCriteria = proposal.ac?.criteria
-    if (!modelCriteria || modelCriteria.length === 0) {
-      return invalid(['An AC proposal needs a revised criteria list.'])
-    }
+    const revision = proposal.ac
+    if (!revision) return invalid(['An AC proposal needs the revised criteria.'])
     const workspace = toAcWorkspaceState(acRow, [])
-    const existingById = new Map(workspace.criteria.map((criterion) => [criterion.id, criterion]))
-    const usedIds = new Set<string>()
-    const usedDisplayIds = new Set<string>()
-    let nextNumber = workspace.nextDisplayNumber
-    const nextCriteria: AcceptanceCriterion[] = []
-    for (const [index, model] of modelCriteria.entries()) {
-      const existing = model.ref ? existingById.get(model.ref) : undefined
-      if (model.ref && !existing) {
-        return invalid([`Criterion reference "${model.ref}" does not exist.`])
-      }
-      const id = existing?.id ?? `ac_${source.operationId}_${index + 1}`
-      if (usedIds.has(id)) return invalid([`Duplicate criterion reference "${id}".`])
-      usedIds.add(id)
-      const displayId =
-        existing?.displayId ??
-        (() => {
-          let candidate = `AC-${String(nextNumber).padStart(3, '0')}`
-          while (usedDisplayIds.has(candidate)) {
-            nextNumber += 1
-            candidate = `AC-${String(nextNumber).padStart(3, '0')}`
-          }
-          nextNumber += 1
-          return candidate
-        })()
-      usedDisplayIds.add(displayId)
-      const criterion: AcceptanceCriterion = {
-        id,
-        displayId,
-        projectId: source.context.row.id,
-        featureId: model.featureRef,
-        moduleTitle:
-          existing?.moduleTitle ??
-          (() => {
-            const canvas = parseStoredFeatureCanvas(source.context.row)
-            const feature = canvas?.nodes.find((node) => node.id === model.featureRef)
-            const module = canvas?.nodes.find((node) => node.id === feature?.parentId)
-            return module?.title ?? feature?.title ?? 'Project'
-          })(),
-        sourceRequirementIds: [...model.requirementRefs],
-        title: model.title,
-        criterionKind: model.criterionKind,
-        statement: model.statement,
-        details: model.details,
-        givenText: model.givenText,
-        whenText: model.whenText,
-        thenText: model.thenText,
-        additionalConditions: model.additionalConditions.map((condition, conditionIndex) => ({
-          id: `cond_${id}_${conditionIndex + 1}`,
-          phase: condition.phase,
-          text: condition.text,
-        })),
-        scenarioType: model.scenarioType,
-        sourcePrdRevision: existing?.sourcePrdRevision ?? acRow.sourcePrdRevision ?? '',
-        order: index,
-        createdAt: existing?.createdAt ?? nowIso,
-        updatedAt: nowIso,
-      }
-      nextCriteria.push(criterion)
-    }
+    const canvas = parseStoredFeatureCanvas(source.context.row)
+    const composed = composeAcRevision({
+      current: workspace.criteria,
+      criteria: revision.criteria,
+      removeRefs: revision.removeRefs,
+      projectId: source.context.row.id,
+      nextDisplayNumber: workspace.nextDisplayNumber,
+      operationId: source.operationId,
+      sourcePrdRevision: acRow.sourcePrdRevision ?? '',
+      moduleTitleFor: (featureRef) => {
+        const feature = canvas?.nodes.find((node) => node.id === featureRef)
+        const module = canvas?.nodes.find((node) => node.id === feature?.parentId)
+        return module?.title ?? feature?.title ?? 'Project'
+      },
+      nowIso,
+    })
+    if (!composed.ok) return invalid(composed.errors)
+    const nextCriteria = composed.criteria
     const changes = computeAcDiff(workspace.criteria, nextCriteria)
     if (changes.length === 0) return { ok: true, value: { ...base, proposal: null } }
     const acProposal = AcProposalSchema.parse(
@@ -612,7 +561,6 @@ function buildProposalForTarget(
         createdAt: nowIso,
       }),
     )
-    const canvas = parseStoredFeatureCanvas(source.context.row)
     const validFeatureIds = new Set(
       (canvas?.nodes ?? []).filter((node) => node.kind === 'feature').map((node) => node.id),
     )
@@ -671,8 +619,8 @@ function buildProposalForTarget(
 
   const taskRow = source.task
   if (!taskRow) return invalid(['The Build plan is unavailable.'])
-  const modelPlan = proposal.tasks?.plan
-  if (!modelPlan) return invalid(['A Build proposal needs a revised plan.'])
+  const revision = proposal.tasks?.revision
+  if (!revision) return invalid(['A Build proposal needs the revised tasks.'])
   const spec = source.spec
   const ac = source.ac
   if (!spec || !ac) return invalid(['Build requires the committed Spec and acceptance criteria.'])
@@ -683,91 +631,23 @@ function buildProposalForTarget(
     designArtifact: source.design,
     designDirection: source.designDirection,
   })
-  const validationSource = {
-    projectId: source.context.row.id,
-    featureNodes: buildSource.canvas.nodes,
-    requirements: buildSource.requirements,
-    criteria: buildSource.criteria,
-    designScreens: buildSource.design?.screens ?? [],
-    ...(buildSource.design?.versionId ? { designVersionId: buildSource.design.versionId } : {}),
-  }
-  const built = validateAndBuildBuildPlan(modelPlan, validationSource, nowIso)
-  if (!built.ok) return invalid(built.errors)
   const workspace = composeTaskWorkspace(taskRow, [])
-  const existingById = new Map(workspace.tasks.map((task) => [task.id, task]))
-  const existingIds = new Set(existingById.keys())
-  const retainedKeys = new Set(
-    modelPlan.tasks.map((task) => task.key).filter((key) => existingById.has(key)),
-  )
-  const newTaskCount = modelPlan.tasks.length - retainedKeys.size
-  const identities = allocateTaskIdentities(workspace, Math.max(0, newTaskCount))
-  const mappedIdByBuiltId = new Map<string, string>()
-  let newCursor = 0
-  const nextTasks: ImplementationTask[] = []
-  for (const [index, modelTask] of modelPlan.tasks.entries()) {
-    const builtTask = built.plan.tasks[index]!
-    const existing = existingById.get(modelTask.key)
-    const mappedId = existing ? existing.id : identities.ids[newCursor++]!
-    mappedIdByBuiltId.set(builtTask.id, mappedId)
-    const mappedDisplayId = existing ? existing.displayId : identities.displayIds[newCursor - 1]!
-    nextTasks.push({
-      ...builtTask,
-      id: mappedId,
-      displayId: mappedDisplayId,
+  const revised = composeBuildRevision({
+    workspace,
+    revision,
+    source: {
       projectId: source.context.row.id,
-      status: existing?.status ?? 'To do',
-      lastStatusUpdate: existing?.lastStatusUpdate ?? null,
-      createdAt: existing?.createdAt ?? nowIso,
-      updatedAt: nowIso,
-      prerequisiteTaskIds: [],
-    })
-  }
-  for (const [index, task] of nextTasks.entries()) {
-    const builtTask = built.plan.tasks[index]!
-    task.prerequisiteTaskIds = builtTask.prerequisiteTaskIds.map(
-      (id) => mappedIdByBuiltId.get(id) ?? id,
-    )
-  }
-  const validationErrors = validateCanonicalBuildTasks(
-    nextTasks,
-    built.plan.phases,
-    validationSource,
-  )
-  if (validationErrors.length > 0) return invalid(validationErrors)
-
-  const nextById = new Map(nextTasks.map((task) => [task.id, task]))
-  const changes: TaskPlanChange[] = []
-  for (const existing of workspace.tasks) {
-    const next = nextById.get(existing.id)
-    if (!next) {
-      changes.push({
-        id: `${source.operationId}_remove_${existing.id}`,
-        kind: 'remove',
-        targetTaskId: existing.id,
-        description: `Remove ${existing.displayId} — ${existing.title}.`,
-      })
-      continue
-    }
-    if (JSON.stringify(existing) !== JSON.stringify(next)) {
-      changes.push({
-        id: `${source.operationId}_modify_${existing.id}`,
-        kind: 'modify',
-        targetTaskId: existing.id,
-        task: next,
-        description: `Update ${next.displayId} — ${next.title}.`,
-      })
-    }
-  }
-  for (const task of nextTasks) {
-    if (existingIds.has(task.id)) continue
-    changes.push({
-      id: `${source.operationId}_add_${task.id}`,
-      kind: 'add',
-      targetTaskId: task.id,
-      task,
-      description: `Add ${task.displayId} — ${task.title}.`,
-    })
-  }
+      featureNodes: buildSource.canvas.nodes,
+      requirements: buildSource.requirements,
+      criteria: buildSource.criteria,
+      designScreens: buildSource.design?.screens ?? [],
+      ...(buildSource.design?.versionId ? { designVersionId: buildSource.design.versionId } : {}),
+    },
+    operationId: source.operationId,
+    nowIso,
+  })
+  if (!revised.ok) return invalid(revised.errors)
+  const changes = revised.changes
   if (changes.length === 0) return { ok: true, value: { ...base, proposal: null } }
   const summary = {
     added: changes.filter((change) => change.kind === 'add').length,
