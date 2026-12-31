@@ -1,3 +1,4 @@
+import { designSystemSourcePresentation } from '@/features/design/domain/design-system-presentation'
 import type {
   ProjectFeatureCanvasState,
   ScopeExclusion,
@@ -511,14 +512,19 @@ export function buildGenerationCompletion(
     const artifact = committedProject.designGenerationResult
     const screens = artifact?.screens ?? []
     const names = uniqueTexts(screens.map((screen) => screen.name))
-    const preset = artifact?.designDirection.designSystemPreset ?? null
+    const direction = artifact?.designDirection ?? null
     const criteriaCount = resolveCommittedCriteria(committedProject).length
     const bullets = names.slice(0, 4).map((name) => `- **${name}**`)
     if (names.length > 4) {
       bullets.push(`- Plus ${names.length - 4} more ${plural(names.length - 4, 'screen')}`)
     }
-    if (preset) {
-      bullets.push(`- Uses the **${preset}** design direction`)
+    if (direction) {
+      const { name, caption } = designSystemSourcePresentation(direction)
+      bullets.push(
+        direction.source === 'deterministic-default' && !direction.websiteTemplate
+          ? '- Uses an **automatic** visual direction from this project'
+          : `- Uses the **${name}** ${caption.toLowerCase()}`,
+      )
     }
     if (criteriaCount > 0) {
       bullets.push(

@@ -403,7 +403,25 @@ describe('generation completion and artifact card eligibility', () => {
     expect(designCompletion?.content).toContain('screen accepted for Fintrack')
     expect(designCompletion?.content).toContain('\n\n- ')
     expect(designCompletion?.content).toContain('**Transactions**')
-    expect(designCompletion?.content).toContain(`**${designDirection.designSystemPreset}**`)
+    // Internal preset ids are never shown, and an automatic direction is not a chosen preset.
+    expect(designDirection.source).toBe('deterministic-default')
+    expect(designCompletion?.content).not.toContain(designDirection.designSystemPreset)
+    expect(designCompletion?.content).toContain('an **automatic** visual direction')
+    const chosen = buildGenerationCompletion(
+      createDesignGenerationContext(base, initialized.state.document, acWorkspace),
+      {
+        ...committed,
+        designGenerationResult: {
+          ...designArtifact,
+          designDirection: {
+            ...designDirection,
+            source: 'selected',
+            designSystemPreset: 'finance-steady',
+          },
+        },
+      },
+    )
+    expect(chosen?.content).toContain('the **Finance** design system')
 
     const taskCompletion = buildGenerationCompletion(
       createBuildGenerationContext(base, initialized.state.document, acWorkspace),
