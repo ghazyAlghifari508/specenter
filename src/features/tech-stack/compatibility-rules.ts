@@ -23,6 +23,44 @@ export interface ConflictResolutionOption {
   applyChanges?: { categoryId: string; technologyId: string | null }[]
 }
 
+// Conflict messages name ecosystems the way their projects write them.
+const ECOSYSTEM_NAMES: Record<StackEcosystem, string> = {
+  react: 'React',
+  vue: 'Vue',
+  svelte: 'Svelte',
+  angular: 'Angular',
+  solid: 'SolidJS',
+  astro: 'Astro',
+  vanilla: 'plain web',
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+  flutter: 'Flutter',
+  swift: 'Swift',
+  kotlin: 'Kotlin',
+  python: 'Python',
+  php: 'PHP',
+  java: 'Java',
+  dotnet: '.NET',
+  go: 'Go',
+  rust: 'Rust',
+  ruby: 'Ruby',
+  database: 'database',
+  orm: 'ORM',
+  runtime: 'runtime',
+  styling: 'styling',
+  ui: 'UI',
+  baas: 'backend service',
+  auth: 'authentication',
+  'package-manager': 'package manager',
+  deployment: 'deployment',
+  utility: 'utility',
+  custom: 'custom',
+}
+
+function ecosystemList(ecosystems: readonly StackEcosystem[]): string {
+  return ecosystems.map((ecosystem) => ECOSYSTEM_NAMES[ecosystem]).join('/')
+}
+
 const JS_FRAMEWORK_FOR_UI: Record<string, { id: string; name: string }> = {
   react: { id: 'nextjs', name: 'Next.js' },
   vuejs: { id: 'nuxt', name: 'Nuxt' },
@@ -371,7 +409,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     hardIssues.push({
       id: `issue_ui_${uiLibrary.id}`,
       title: 'Incompatible UI library',
-      message: `${uiLibrary.name} is built for ${uiLibrary.requiresEcosystems.join('/')} and is incompatible with ${uiLabel}.`,
+      message: `${uiLibrary.name} is built for ${ecosystemList(uiLibrary.requiresEcosystems)} and is incompatible with ${uiLabel}.`,
       affectedCategoryIds: [
         'ui-library',
         ...(frontend ? ['frontend'] : mobileFramework ? ['mobile-framework'] : ['framework']),
@@ -411,7 +449,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
         hardIssues.push({
           id: `issue_auth_eco_${authentication.id}`,
           title: 'Incompatible authentication option',
-          message: `${authentication.name} is designed for ${authentication.compatibleEcosystems.slice(0, 3).join('/')} projects.`,
+          message: `${authentication.name} is designed for ${ecosystemList(authentication.compatibleEcosystems.slice(0, 3))} projects.`,
           affectedCategoryIds: ['authentication'],
           severity: 'hard',
           resolutionKind: 'ecosystem-mismatch',
@@ -433,7 +471,7 @@ export function evaluateStackCompatibility(draft: ProjectTechStackDraft): Compat
     hardIssues.push({
       id: `issue_pm_${packageManager.id}`,
       title: 'Incompatible package manager',
-      message: `${packageManager.name} manages ${packageManager.requiresEcosystems.join('/')} dependencies and does not match the selected stack.`,
+      message: `${packageManager.name} manages ${ecosystemList(packageManager.requiresEcosystems)} dependencies and does not match the selected stack.`,
       affectedCategoryIds: ['package-manager'],
       severity: 'hard',
       resolutionKind: 'ecosystem-mismatch',
