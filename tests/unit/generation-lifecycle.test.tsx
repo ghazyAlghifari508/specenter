@@ -299,6 +299,8 @@ describe('workspace generation lifecycle', () => {
     await vi.waitFor(() => expect(response()?.status).toBe('streaming'))
     // Until the new attempt delivers content the previous draft stays readable.
     expect(headings()).toEqual(['Overview', 'Budgets', 'Roles'])
+    // It is not counted as content the new attempt has written.
+    await vi.waitFor(() => expect(activeLabel()).toBe('Writing specification'))
 
     records.set(OP_B, record(OP_B, 'running', draft('Overview')))
     await vi.waitFor(() => expect(headings()).toEqual(['Overview']), { timeout: 3_000 })

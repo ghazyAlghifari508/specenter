@@ -262,6 +262,11 @@ interface InternalOperation {
   answer?: { snapshot: GenerationTargetOperation; value: LiveGenerationAnswer }
   /** Draft this attempt continues; still valid when the attempt never wrote one. */
   unitRetry?: DraftUnitRetry
+  /**
+   * Set while a new Spec or AC attempt still shows the draft of the stopped one.
+   * That draft stays readable, but it is not this attempt's progress.
+   */
+  showsEarlierDraft?: boolean
 }
 
 function isDurableHandle(value: unknown): value is DurableGenerationHandle {
@@ -926,12 +931,13 @@ export function operationSteps(
 }
 
 function currentSteps(
-  { snapshot }: InternalOperation,
+  { snapshot, showsEarlierDraft }: InternalOperation,
   phase: GenerationPhase,
   interruption?: GenerationInterruption,
 ): ProjectAssistantExecutionStep[] {
   const config = CONFIGS.get(snapshot.projectId)
-  return operationSteps(snapshot, config ? getCachedProject(config) : null, phase, interruption)
+  const own = showsEarlierDraft ? { ...snapshot, progress: undefined } : snapshot
+  return operationSteps(own, config ? getCachedProject(config) : null, phase, interruption)
 }
 
 /**
@@ -1434,6 +1440,7 @@ async function executeOperation(
 
   const reportProgress = (progress: GenerationProgress) => {
     if (!isCurrent()) return
+    delete internal.showsEarlierDraft
     setPhase('generating')
     applyProgress(projectId, target, operationId, progress)
   }
@@ -1629,6 +1636,9 @@ function beginOperation(
     saveResult: args.saveResult,
     ...(args.restart ? { restart: args.restart } : {}),
     ...(args.continuation?.unitRetry ? { unitRetry: args.continuation.unitRetry } : {}),
+    ...(args.continuation?.progress?.prd || args.continuation?.progress?.ac
+      ? { showsEarlierDraft: true }
+      : {}),
   }
   setNewOperation(projectId, internal)
   void executeOperation(projectId, args.target, operationId)
