@@ -6,6 +6,8 @@ import {
   type NodeViewProps,
 } from '@tiptap/react'
 import { useDeferredValue, useEffect, useId, useRef, useState } from 'react'
+import { InteractiveSpecDiagram } from './interactive-spec-diagram'
+import type { SpecDiagram } from '../domain/spec-diagrams'
 import { sanitizeMermaidSvg } from './mermaid-svg-sanitizer'
 
 type DiagramTheme = 'default' | 'dark'
@@ -59,18 +61,80 @@ function useDiagramTheme(): DiagramTheme {
  * Read-only Mermaid renderer shared by the PRD code block node view and the
  * rich Acceptance Criteria document (R38.15).
  */
-export function MermaidDiagram({ source }: { source: string }) {
+let renderQueue: Promise<unknown> = Promise.resolve()
+
+function safelyRenderMermaid(
+  id: string,
+  source: string,
+  theme: DiagramTheme,
+  onParsed: () => void,
+  isCancelled: () => boolean,
+) {
+  const task = renderQueue.then(async () => {
+    if (isCancelled()) throw new Error('Cancelled diagram render')
+    if (
+      source.length > 48_000 ||
+      source.split('\n').length > 250 ||
+      /%%\s*\{|^\s*---\s*$|(?:^|;)\s*(?:click|links?|classDef|style|linkStyle)\s|@\{|<\s*(?:img|iframe|script)|url\s*\(/im.test(
+        source,
+      )
+    )
+      throw new Error('Unsupported diagram content')
+    const { default: mermaid } = await import('mermaid')
+    const tokens = getComputedStyle(document.documentElement)
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      suppressErrorRendering: true,
+      htmlLabels: false,
+      maxTextSize: 48000,
+      maxEdges: 120,
+      theme: 'base',
+      themeVariables: {
+        darkMode: theme === 'dark',
+        primaryColor: tokens.getPropertyValue('--canvas-node-background').trim(),
+        primaryTextColor: tokens.getPropertyValue('--foreground').trim(),
+        primaryBorderColor: tokens.getPropertyValue('--canvas-node-border').trim(),
+        lineColor: tokens.getPropertyValue('--canvas-edge').trim(),
+        background: tokens.getPropertyValue('--canvas-background').trim(),
+        secondaryColor: tokens.getPropertyValue('--surface-subtle').trim(),
+        tertiaryColor: tokens.getPropertyValue('--surface-secondary').trim(),
+      },
+      flowchart: { htmlLabels: false, nodeSpacing: 36, rankSpacing: 48 },
+    })
+    await mermaid.parse(source)
+    onParsed()
+    if (isCancelled()) throw new Error('Cancelled diagram render')
+    const result = await mermaid.render(id, source)
+    return sanitizeMermaidSvg(result.svg)
+  })
+  renderQueue = task.catch(() => undefined)
+  return task
+}
+
+export function MermaidDiagram({
+  source,
+  diagram,
+  onInspect,
+}: {
+  source: string
+  diagram?: SpecDiagram
+  onInspect?: (item: string) => void
+}) {
   const theme = useDiagramTheme()
   const reactId = useId()
   const renderSequenceRef = useRef(0)
   const diagramId = `prd-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`
   const deferredSource = useDeferredValue(source)
   const trimmedSource = deferredSource.trim()
-  const incomplete = isMermaidSourceIncomplete(trimmedSource)
-  const renderKey = `${theme}:${trimmedSource}`
+  const incomplete = diagram ? !trimmedSource : isMermaidSourceIncomplete(trimmedSource)
+  const [attempt, setAttempt] = useState(0)
+  const renderKey = `${theme}:${trimmedSource}:${attempt}`
   const [showSource, setShowSource] = useState(false)
+  const [parsedSource, setParsedSource] = useState('')
   const [rendered, setRendered] = useState<{
     key: string
+    source: string
     svg: string | null
     error: boolean
   } | null>(null)
@@ -83,22 +147,20 @@ export function MermaidDiagram({ source }: { source: string }) {
 
     async function renderDiagram() {
       try {
-        // Mermaid is a large dependency only needed once a diagram is on screen; keeping it
-        // dynamic leaves it out of the editor bundle until a Mermaid block actually renders.
-        const { default: mermaid } = await import('mermaid')
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          suppressErrorRendering: true,
-          htmlLabels: false,
+        const sanitizedSvg = await safelyRenderMermaid(
+          renderId,
+          trimmedSource,
           theme,
-          flowchart: { htmlLabels: false },
-        })
-        const result = await mermaid.render(renderId, trimmedSource)
-        const sanitizedSvg = await sanitizeMermaidSvg(result.svg)
-        if (!cancelled) setRendered({ key: renderKey, svg: sanitizedSvg, error: false })
+          () => {
+            if (!cancelled) setParsedSource(trimmedSource)
+          },
+          () => cancelled,
+        )
+        if (!cancelled)
+          setRendered({ key: renderKey, source: trimmedSource, svg: sanitizedSvg, error: false })
       } catch {
-        if (!cancelled) setRendered({ key: renderKey, svg: null, error: true })
+        if (!cancelled)
+          setRendered({ key: renderKey, source: trimmedSource, svg: null, error: true })
       }
     }
 
@@ -109,6 +171,22 @@ export function MermaidDiagram({ source }: { source: string }) {
   }, [diagramId, incomplete, renderKey, theme, trimmedSource])
 
   const activeRender = rendered?.key === renderKey ? rendered : null
+
+  if (diagram)
+    return (
+      <InteractiveSpecDiagram
+        diagram={diagram}
+        onInspect={onInspect}
+        svg={
+          activeRender?.svg ??
+          (rendered?.source === trimmedSource && !activeRender ? rendered.svg : null)
+        }
+        pending={Boolean(diagram.source) && !activeRender && !incomplete}
+        failed={Boolean(activeRender?.error)}
+        sourceValid={Boolean(trimmedSource) && parsedSource === trimmedSource}
+        retry={() => setAttempt((value) => value + 1)}
+      />
+    )
 
   return (
     <div className="overflow-x-auto rounded-[8px] border border-border bg-surface px-5 py-4">

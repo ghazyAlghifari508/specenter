@@ -6,6 +6,7 @@ import { resolveTechnology } from '@/features/tech-stack/content/technology-cata
 import { resolveConfirmedTechnologyContext } from '@/features/tech-stack/domain/stack-capabilities'
 import type { SpecSectionCategory, SpecTableRepresentation } from '@/schemas/prd'
 import type { SpecModelDocument, SpecModelBlock } from './model-document'
+import { validateDiagramRelationships } from '../spec-diagrams'
 import {
   SPEC_TABLE_COLUMNS,
   SPEC_TABLE_CATEGORY,
@@ -277,6 +278,22 @@ export function validateAdaptiveSpec(
         errors.push(`Use the specified columns for ${type}.`)
       errors.push(...validateSpecTableRows(type, block.rows))
       tables.set(type, [...(tables.get(type) ?? []), block])
+    }
+    const sectionRows = (type: SpecTableRepresentation) =>
+      section.blocks.flatMap((block) =>
+        block.kind === 'table' && block.representation === type ? block.rows : [],
+      )
+    for (const [kind, nodes, edges] of [
+      ['user-flow', 'flow-nodes', 'flow-edges'],
+      ['architecture', 'architecture-components', 'architecture-edges'],
+      ['erd', 'relational-fields', 'relational-relationships'],
+      ['state', 'state-nodes', 'state-transitions'],
+      ['sequence', 'sequence-participants', 'sequence-messages'],
+    ] as const) {
+      const nodeRows = sectionRows(nodes)
+      const edgeRows = sectionRows(edges)
+      if (nodeRows.length || edgeRows.length)
+        errors.push(...validateDiagramRelationships(kind, nodeRows, edgeRows))
     }
     if (
       /^\s*(?:\d+[.)]?\s+)?database schema\s*$/i.test(section.heading) &&

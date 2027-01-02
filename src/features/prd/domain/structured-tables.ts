@@ -11,6 +11,10 @@ import { extractPlainText } from './document-identity'
 export const SPEC_TABLE_COLUMNS: Record<SpecTableRepresentation, readonly string[]> = {
   'flow-nodes': ['Step', 'Action or outcome'],
   'flow-edges': ['From', 'To', 'Condition'],
+  'state-nodes': ['State', 'Kind', 'Meaning'],
+  'state-transitions': ['From', 'To', 'Condition'],
+  'sequence-participants': ['Participant', 'Responsibility'],
+  'sequence-messages': ['From', 'To', 'Message', 'Condition'],
   'architecture-components': ['Component', 'Boundary', 'Responsibility'],
   'architecture-edges': ['From', 'To', 'Interaction'],
   'relational-fields': ['Entity', 'Field', 'Type', 'Key', 'Required', 'Constraint or lifecycle'],
@@ -34,6 +38,10 @@ export const SPEC_TABLE_COLUMNS: Record<SpecTableRepresentation, readonly string
 export const SPEC_TABLE_CATEGORY: Record<SpecTableRepresentation, SpecSectionCategory> = {
   'flow-nodes': 'user-flow',
   'flow-edges': 'user-flow',
+  'state-nodes': 'business-rules',
+  'state-transitions': 'business-rules',
+  'sequence-participants': 'architecture',
+  'sequence-messages': 'architecture',
   'architecture-components': 'architecture',
   'architecture-edges': 'architecture',
   'relational-fields': 'data',
@@ -69,6 +77,8 @@ export function validateSpecTableRows(
     const key = JSON.stringify(identity.map((cell) => cell.trim().toLowerCase()))
     if (rowKeys.has(key)) errors.push(`${type} has duplicate rows.`)
     rowKeys.add(key)
+    if (type === 'state-nodes' && !['initial', 'active', 'terminal'].includes(row[1] ?? ''))
+      errors.push('State Kind must be initial, active or terminal.')
     if (
       type === 'relational-fields' &&
       !['primary', 'foreign', 'unique', 'none'].includes(row[3] ?? '')

@@ -75,6 +75,10 @@ export const SpecSectionCategoriesSchema = z.array(SpecSectionCategorySchema).mi
 export const SpecTableRepresentationSchema = z.enum([
   'flow-nodes',
   'flow-edges',
+  'state-nodes',
+  'state-transitions',
+  'sequence-participants',
+  'sequence-messages',
   'architecture-components',
   'architecture-edges',
   'relational-fields',

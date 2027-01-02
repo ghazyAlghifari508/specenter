@@ -5,6 +5,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import type { PrdJsonNode } from '@/schemas/prd'
 import { SpecSectionCategoriesSchema, SpecTableRepresentationSchema } from '@/schemas/prd'
+import { withSpecDiagramSources } from '../domain/spec-diagrams'
 import { PrdCodeBlock } from './mermaid-code-block'
 
 export function isSafeLinkUrl(rawUrl: string): boolean {
@@ -186,7 +187,7 @@ export function serializePrdJsonToMarkdown(doc: PrdJsonNode): string {
   const manager = new MarkdownManager({
     extensions: buildPrdEditorExtensions(),
   })
-  return manager.serialize(doc).trim()
+  return manager.serialize(withSpecDiagramSources(doc)).trim()
 }
 
 export function createSafePrdFilename(projectName: string): string {

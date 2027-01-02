@@ -9,6 +9,9 @@ import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdHeaderBanner } from '@/features/prd/components/prd-header-banner'
 import { buildPrdEditorExtensions } from './editor-extensions'
 import { replaceChangedBlocks } from './replace-changed-blocks'
+import type { SpecDiagram } from '../domain/spec-diagrams'
+import { extractPlainText } from '../domain/document-identity'
+import { SpecDiagramExtension, specDiagramPluginKey } from './spec-diagram-extension'
 import { SelectionToolbar } from './selection-toolbar'
 
 const SPEC_SECTION_SELECTOR = '.ProseMirror :is(h1, h2, h3, h4)[data-block-id]'
@@ -65,10 +68,52 @@ export function PrdEditor({
     onContentChangeRef.current = onContentChange
   }, [onContentChange])
 
+  const diagramContextRef = useRef({
+    projectId,
+    documentId,
+    documentRevision,
+    initialContent,
+    onEditWithAi,
+  })
+  useEffect(() => {
+    diagramContextRef.current = {
+      projectId,
+      documentId,
+      documentRevision,
+      initialContent,
+      onEditWithAi,
+    }
+  }, [projectId, documentId, documentRevision, initialContent, onEditWithAi])
+  function inspectWithAi(diagram: SpecDiagram, selected: string) {
+    const context = diagramContextRef.current
+    const section = context.initialContent.content?.find(
+      (block) => block.attrs?.blockId === diagram.sectionId,
+    )
+    const detail = diagram.details.find((item) => item.label === selected)
+    if (!section || !detail) return
+    const text = [detail.label, ...detail.lines].join('\n')
+    context.onEditWithAi?.({
+      projectId: context.projectId,
+      documentId: context.documentId,
+      baseRevision: context.documentRevision,
+      blockId: diagram.anchorId,
+      sectionId: diagram.sectionId,
+      sectionTitle: extractPlainText(section),
+      selectedText: text,
+      contextExcerpt: text,
+    })
+  }
+
   const editor = useEditor(
     {
       immediatelyRender: false,
-      extensions: buildPrdEditorExtensions(),
+      extensions: [
+        ...buildPrdEditorExtensions(),
+        SpecDiagramExtension.configure({
+          streaming,
+          onInspect: showSelectionToolbar && onEditWithAi ? inspectWithAi : undefined,
+        }),
+      ],
       content: initialContent,
       editable: editable === true,
       onUpdate: ({ editor: currentEditor, transaction }) => {
@@ -97,6 +142,11 @@ export function PrdEditor({
       onEditorReady?.(null)
     }
   }, [editor, onEditorReady])
+
+  useEffect(() => {
+    if (!editor || specDiagramPluginKey.getState(editor.state)?.streaming === streaming) return
+    editor.view.dispatch(editor.state.tr.setMeta(specDiagramPluginKey, streaming))
+  }, [editor, streaming])
 
   // Explicit boundary for external content updates (Apply proposal, Restore version, Project change)
   useEffect(() => {
