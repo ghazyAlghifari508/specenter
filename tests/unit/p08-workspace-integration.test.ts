@@ -32,7 +32,7 @@ import {
   makeIntegrationProjectId,
   type ProjectIntegrationActor,
 } from './project-integration-helpers'
-import { createP08PlanningProject } from './p08-project-fixture'
+import { createP08PlanningProject, gardenAdaptiveSpec } from './p08-project-fixture'
 
 const databaseConfigured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
 
@@ -128,7 +128,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
               thenText: 'The archived project is excluded from active results.',
               scenarioType: 'access-control',
               featureRef: null,
-              requirementRefs: [],
+              requirementRefs: ['Quality and retention'],
             },
           ],
           document: {
@@ -157,54 +157,59 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
           ],
         })
       }
-      return response({
-        title: `${name} specification`,
-        summary: 'Garden planning with plot, planting and harvest workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              {
-                kind: 'paragraph',
-                text: 'Garden Plot Manager helps gardeners plan **plots**, record plantings and review harvests.',
-              },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [featureId],
-            blocks: [
-              {
-                kind: 'list',
-                ordered: false,
-                items: ['Record a planting with a plot and quantity.', 'List plantings per plot.'],
-              },
-              {
-                kind: 'table',
-                headers: ['Field', 'Rule'],
-                rows: [
-                  ['quantity', 'greater than zero'],
-                  ['plot', 'must exist'],
-                ],
-              },
-            ],
-          },
-          {
-            heading: 'Access boundaries',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              {
-                kind: 'paragraph',
-                text: 'Only the owning gardener can read or edit a plot.',
-              },
-            ],
-          },
-        ],
-      })
+      return response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${name} specification`,
+          summary: 'Garden planning with plot, planting and harvest workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                {
+                  kind: 'paragraph',
+                  text: 'Garden Plot Manager helps gardeners plan **plots**, record plantings and review harvests.',
+                },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [featureId],
+              blocks: [
+                {
+                  kind: 'list',
+                  ordered: false,
+                  items: [
+                    'Record a planting with a plot and quantity.',
+                    'List plantings per plot.',
+                  ],
+                },
+                {
+                  kind: 'table',
+                  headers: ['Field', 'Rule'],
+                  rows: [
+                    ['quantity', 'greater than zero'],
+                    ['plot', 'must exist'],
+                  ],
+                },
+              ],
+            },
+            {
+              heading: 'Access boundaries',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                {
+                  kind: 'paragraph',
+                  text: 'Only the owning gardener can read or edit a plot.',
+                },
+              ],
+            },
+          ],
+        }),
+      )
     })
 
     // ── Durable Spec generation ─────────────────────────────────────────
@@ -274,7 +279,9 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     expect(acceptedSpec.project.prdWorkspaceState?.versions).toHaveLength(1)
     expect(acceptedSpec.project.prdWorkspaceState?.versions[0]?.source).toBe('generated')
     const acceptedDocument = acceptedSpec.project.prdWorkspaceState!.document
-    requirementId = extractTocHeadings(acceptedDocument.content)[1]?.sectionId ?? ''
+    requirementId =
+      acceptedDocument.sectionMappings.find((mapping) => mapping.categories?.includes('functional'))
+        ?.sectionId ?? ''
     // The P07 prototype handoff document is not the accepted Spec.
     expect(acceptedDocument.content.content?.[0]?.type).toBe('heading')
     expect(acceptedSpec.project.initialPrdHandoff?.sections.length).toBeGreaterThan(0)
@@ -568,26 +575,28 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     const projectId = fixture.projectId
     provider.mockReset()
     provider.mockImplementation(async () =>
-      response({
-        title: `${fixture.projectName} specification`,
-        summary: 'Garden planning with plot and planting workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [fixture.featureId],
-            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
-          },
-        ],
-      }),
+      response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${fixture.projectName} specification`,
+          summary: 'Garden planning with plot and planting workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [fixture.featureId],
+              blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+            },
+          ],
+        }),
+      ),
     )
     const specStarted = await startSpecGenerationForAccount(
       actor.accountId,
@@ -615,7 +624,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       additionalConditions: [],
       scenarioType: 'happy-path',
       featureRef: fixture.featureId,
-      requirementRefs: [],
+      requirementRefs: ['Planting management'],
       details: [],
     })
     const first = criterion('Record a planting', 'The planting is saved.')
@@ -831,26 +840,28 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     let providerCalls = 0
     provider.mockImplementation(async () => {
       providerCalls += 1
-      return response({
-        title: `${fixture.projectName} specification`,
-        summary: 'Garden planning with plot and planting workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [fixture.featureId],
-            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
-          },
-        ],
-      })
+      return response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${fixture.projectName} specification`,
+          summary: 'Garden planning with plot and planting workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [fixture.featureId],
+              blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+            },
+          ],
+        }),
+      )
     })
 
     const started = await startSpecGenerationForAccount(
@@ -903,26 +914,28 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     const projectId = fixture.projectId
     provider.mockReset()
     provider.mockImplementation(async () =>
-      response({
-        title: `${fixture.projectName} specification`,
-        summary: 'Garden planning with plot and planting workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [fixture.featureId],
-            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
-          },
-        ],
-      }),
+      response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${fixture.projectName} specification`,
+          summary: 'Garden planning with plot and planting workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [fixture.featureId],
+              blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+            },
+          ],
+        }),
+      ),
     )
 
     // No Wireframe gate: the accepted Features Map is the only visual input and

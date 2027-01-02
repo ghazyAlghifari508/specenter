@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '@/db'
 import * as schema from '@/db/schema'
-import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { StructuredGenerator } from '@/server/ai/execution'
 import {
   cancelAiOperationOperation,
@@ -42,7 +41,7 @@ import {
   makeIntegrationProjectId,
   type ProjectIntegrationActor,
 } from './project-integration-helpers'
-import { createP08PlanningProject } from './p08-project-fixture'
+import { createP08PlanningProject, gardenAdaptiveSpec } from './p08-project-fixture'
 import { createP09DesignProject } from './p09-project-fixture'
 
 const databaseConfigured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
@@ -162,46 +161,51 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
           },
         })
       }
-      return response({
-        title: `${name} specification`,
-        summary: 'Garden planning with plot, planting and harvest workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              {
-                kind: 'paragraph',
-                text: 'Garden Plot Manager helps gardeners plan plots, record plantings and review harvests.',
-              },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [featureId],
-            blocks: [
-              {
-                kind: 'list',
-                ordered: false,
-                items: ['Record a planting with a plot and quantity.', 'List plantings per plot.'],
-              },
-            ],
-          },
-          {
-            heading: 'Access boundaries',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              {
-                kind: 'paragraph',
-                text: 'Only the owning gardener can read or edit a plot.',
-              },
-            ],
-          },
-        ],
-      })
+      return response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${name} specification`,
+          summary: 'Garden planning with plot, planting and harvest workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                {
+                  kind: 'paragraph',
+                  text: 'Garden Plot Manager helps gardeners plan plots, record plantings and review harvests.',
+                },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [featureId],
+              blocks: [
+                {
+                  kind: 'list',
+                  ordered: false,
+                  items: [
+                    'Record a planting with a plot and quantity.',
+                    'List plantings per plot.',
+                  ],
+                },
+              ],
+            },
+            {
+              heading: 'Access boundaries',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                {
+                  kind: 'paragraph',
+                  text: 'Only the owning gardener can read or edit a plot.',
+                },
+              ],
+            },
+          ],
+        }),
+      )
     })
 
     // ── Canonical Spec ────────────────────────────────────────────────────
@@ -220,7 +224,9 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     )
     if (!acceptedSpec.ok) throw new Error(acceptedSpec.reason)
     const specDocument = acceptedSpec.project.prdWorkspaceState!.document
-    requirementId = extractTocHeadings(specDocument.content)[1]?.sectionId ?? ''
+    requirementId =
+      specDocument.sectionMappings.find((mapping) => mapping.categories?.includes('functional'))
+        ?.sectionId ?? ''
 
     // ── Canonical AC ─────────────────────────────────────────────────────
     const acOperationId = globalThis.crypto.randomUUID()
@@ -1103,31 +1109,33 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               thenText: 'The planting is saved and listed under the plot.',
               scenarioType: 'happy-path',
               featureRef: fixture.featureId,
-              requirementRefs: [],
+              requirementRefs: ['Planting management'],
             },
           ],
         })
       }
-      return response({
-        title: `${fixture.projectName} specification`,
-        summary: 'Garden planning with plot and planting workflows.',
-        sections: [
-          {
-            heading: 'Product overview',
-            level: 2,
-            featureRefs: [],
-            blocks: [
-              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
-            ],
-          },
-          {
-            heading: 'Planting management',
-            level: 2,
-            featureRefs: [fixture.featureId],
-            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
-          },
-        ],
-      })
+      return response(
+        gardenAdaptiveSpec(fixture.project, {
+          title: `${fixture.projectName} specification`,
+          summary: 'Garden planning with plot and planting workflows.',
+          sections: [
+            {
+              heading: 'Product overview',
+              level: 2,
+              featureRefs: [],
+              blocks: [
+                { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+              ],
+            },
+            {
+              heading: 'Planting management',
+              level: 2,
+              featureRefs: [fixture.featureId],
+              blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+            },
+          ],
+        }),
+      )
     }
     const deterministicOverrides = {
       structuredGenerator: deterministic,

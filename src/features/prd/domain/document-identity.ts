@@ -1,11 +1,13 @@
 import type { PrdFeatureTraceability } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { PrdJsonNode, PrdSectionMapping } from '@/schemas/prd'
+import { SpecSectionCategoriesSchema, type SpecSectionCategory } from '@/schemas/prd'
 
 export interface ExtractedTocHeading {
   sectionId: string
   level: number
   text: string
   index: number
+  categories?: SpecSectionCategory[]
 }
 
 const BLOCK_NODE_TYPES = new Set([
@@ -69,6 +71,9 @@ export function normalizeBlockIdentities(doc: PrdJsonNode): PrdJsonNode {
 
   function cloneAndNormalize(node: PrdJsonNode): PrdJsonNode {
     let nextAttrs = node.attrs ? { ...node.attrs } : undefined
+    // Editor defaults must not change the identity of a legacy document.
+    if (nextAttrs?.specCategories === null) delete nextAttrs.specCategories
+    if (nextAttrs?.specRepresentation === null) delete nextAttrs.specRepresentation
 
     if (BLOCK_NODE_TYPES.has(node.type)) {
       const existingId =
@@ -155,11 +160,13 @@ export function extractTocHeadings(doc: PrdJsonNode): ExtractedTocHeading[] {
       typeof node.attrs?.blockId === 'string' && node.attrs.blockId.length > 0
         ? node.attrs.blockId
         : `heading_${i}`
+    const categories = SpecSectionCategoriesSchema.safeParse(node.attrs?.specCategories)
     headings.push({
       sectionId: blockId,
       level,
       text,
       index: headings.length,
+      ...(categories.success ? { categories: categories.data } : {}),
     })
   }
 
@@ -248,6 +255,7 @@ export function reconcileSectionMappings(
         headingText: h.text,
         level: h.level,
         sourceFeatureIds: [...existing.sourceFeatureIds],
+        ...(h.categories ? { categories: h.categories } : {}),
       }
     }
 
@@ -262,6 +270,7 @@ export function reconcileSectionMappings(
       headingText: h.text,
       level: h.level,
       sourceFeatureIds: matchedFeatureIds,
+      ...(h.categories ? { categories: h.categories } : {}),
     }
   })
 }

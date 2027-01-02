@@ -1,11 +1,10 @@
-import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { StructuredGenerator } from '@/server/ai/execution'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
 import { acceptAcGeneration, acceptSpecGeneration } from '@/server/projects/workspace-operations'
 import type { ProjectRecord } from '@/schemas/project'
-import { createP08PlanningProject } from './p08-project-fixture'
+import { createP08PlanningProject, gardenAdaptiveSpec } from './p08-project-fixture'
 import type { ProjectIntegrationActor } from './project-integration-helpers'
 
 export interface P09DesignFixture {
@@ -51,7 +50,7 @@ export async function createP09DesignProject(
             thenText: 'The planting is saved and listed under the plot.',
             scenarioType: 'happy-path',
             featureRef: featureId,
-            requirementRefs: [],
+            requirementRefs: ['Planting management'],
           },
           ...extraFeatures.map(({ id, title }) => ({
             title: `${title} works`,
@@ -61,47 +60,49 @@ export async function createP09DesignProject(
             thenText: `${title} shows the saved records.`,
             scenarioType: 'happy-path',
             featureRef: id,
-            requirementRefs: [],
+            requirementRefs: [`${title} requirements`],
           })),
         ],
         document: { scope: [{ kind: 'paragraph', text: 'Covers planting behavior.' }] },
       })
     }
-    return response({
-      title: `${planning.projectName} specification`,
-      summary: 'Garden planning with plot and planting workflows.',
-      sections: [
-        {
-          heading: 'Product overview',
-          level: 2,
-          featureRefs: [],
-          blocks: [
-            {
-              kind: 'paragraph',
-              text: 'Garden Plot Manager helps gardeners plan plots and record plantings.',
-            },
-          ],
-        },
-        {
-          heading: 'Planting management',
-          level: 2,
-          featureRefs: [featureId],
-          blocks: [
-            {
-              kind: 'list',
-              ordered: false,
-              items: ['Record a planting with a plot and quantity.', 'List plantings per plot.'],
-            },
-          ],
-        },
-        ...extraFeatures.map(({ id, title }) => ({
-          heading: `${title} requirements`,
-          level: 2,
-          featureRefs: [id],
-          blocks: [{ kind: 'paragraph', text: `${title} shows the saved records.` }],
-        })),
-      ],
-    })
+    return response(
+      gardenAdaptiveSpec(planning.project, {
+        title: `${planning.projectName} specification`,
+        summary: 'Garden planning with plot and planting workflows.',
+        sections: [
+          {
+            heading: 'Product overview',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              {
+                kind: 'paragraph',
+                text: 'Garden Plot Manager helps gardeners plan plots and record plantings.',
+              },
+            ],
+          },
+          {
+            heading: 'Planting management',
+            level: 2,
+            featureRefs: [featureId],
+            blocks: [
+              {
+                kind: 'list',
+                ordered: false,
+                items: ['Record a planting with a plot and quantity.', 'List plantings per plot.'],
+              },
+            ],
+          },
+          ...extraFeatures.map(({ id, title }) => ({
+            heading: `${title} requirements`,
+            level: 2,
+            featureRefs: [id],
+            blocks: [{ kind: 'paragraph', text: `${title} shows the saved records.` }],
+          })),
+        ],
+      }),
+    )
   }
   const overrides = {
     structuredGenerator: provider,
@@ -128,7 +129,9 @@ export async function createP09DesignProject(
   )
   if (!acceptedSpec.ok) throw new Error(acceptedSpec.reason)
   const specDocument = acceptedSpec.project.prdWorkspaceState!.document
-  const requirementId = extractTocHeadings(specDocument.content)[0]?.sectionId ?? ''
+  const requirementId =
+    specDocument.sectionMappings.find((mapping) => mapping.categories?.includes('functional'))
+      ?.sectionId ?? ''
 
   const acOperationId = globalThis.crypto.randomUUID()
   const startedAc = await startAcGenerationForAccount(

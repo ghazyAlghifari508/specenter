@@ -18,6 +18,122 @@ import { evaluateStackCompatibility } from '@/features/tech-stack/compatibility-
 import { buildCanonicalFeatureHandoff } from '@/features/tech-stack/domain/stack-validation'
 import { computeStackRevision } from '@/schemas/tech-stack'
 import type { ProjectRecord } from '@/schemas/project'
+import {
+  SpecModelDocumentSchema,
+  type SpecModelDocument,
+} from '@/features/prd/domain/generation/model-document'
+import { resolveConfirmedTechnologyContext } from '@/features/tech-stack/domain/stack-capabilities'
+
+/** Complete provider response for this garden-planning integration fixture.
+ * The caller still owns the requirement statements being exercised. */
+export function gardenAdaptiveSpec(project: ProjectRecord, output: unknown): SpecModelDocument {
+  const model = SpecModelDocumentSchema.parse(output)
+  const stack = resolveConfirmedTechnologyContext(project)
+  return {
+    ...model,
+    sections: [
+      ...model.sections.map((section) => ({
+        ...section,
+        categories: section.featureRefs.length
+          ? ['functional' as const]
+          : section.heading === 'Product overview'
+            ? ['overview' as const]
+            : ['business-rules' as const],
+      })),
+      {
+        heading: 'Product scope',
+        level: 2,
+        categories: ['scope'],
+        featureRefs: [],
+        blocks: [
+          {
+            kind: 'paragraph',
+            text: 'The confirmed garden-planning features cover plot and planting records.',
+          },
+        ],
+      },
+      {
+        heading: 'Quality and retention',
+        level: 2,
+        categories: ['non-functional', 'business-rules'],
+        featureRefs: [],
+        blocks: [
+          {
+            kind: 'paragraph',
+            text: 'Report invalid planting quantities next to the input and preserve unsaved values. Archived records are excluded from active results.',
+          },
+        ],
+      },
+      {
+        heading: 'System architecture',
+        level: 2,
+        categories: ['architecture'],
+        featureRefs: [],
+        blocks: [
+          {
+            kind: 'table',
+            representation: 'architecture-components',
+            headers: ['Component', 'Boundary', 'Responsibility'],
+            rows: [
+              ['Garden workspace', 'client', 'Enter and review plot plantings'],
+              ['Application service', 'server', 'Validate plantings and enforce role-based access'],
+            ],
+          },
+          {
+            kind: 'table',
+            representation: 'architecture-edges',
+            headers: ['From', 'To', 'Interaction'],
+            rows: [
+              [
+                'Garden workspace',
+                'Application service',
+                'Submit planting data and receive saved records',
+              ],
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Database Schema',
+        level: 2,
+        categories: ['data'],
+        featureRefs: [],
+        blocks: [
+          {
+            kind: 'table',
+            representation: 'relational-fields',
+            headers: ['Entity', 'Field', 'Type', 'Key', 'Required', 'Constraint or lifecycle'],
+            rows: [
+              ['Planting', 'id', 'identifier', 'primary', 'yes', 'Stable planting identifier'],
+              ['Planting', 'quantity', 'integer', 'none', 'yes', 'Greater than zero'],
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Technology stack',
+        level: 2,
+        categories: ['technology-stack'],
+        featureRefs: [],
+        blocks: [
+          {
+            kind: 'table',
+            representation: 'technology-stack',
+            headers: ['Technology', 'Responsibility and constraints'],
+            rows: [
+              ...new Map(
+                (stack?.selected ?? []).map((selection) => [
+                  selection.name,
+                  [selection.name, selection.description || selection.categoryName],
+                ]),
+              ).values(),
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
 
 export interface P08PlanningFixture {
   projectId: string

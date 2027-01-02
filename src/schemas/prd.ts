@@ -58,11 +58,46 @@ export const PrdJsonNodeSchema: z.ZodType<PrdJsonNode> = z.lazy(() =>
   }),
 )
 
+export const SpecSectionCategorySchema = z.enum([
+  'overview',
+  'scope',
+  'functional',
+  'business-rules',
+  'non-functional',
+  'user-flow',
+  'architecture',
+  'data',
+  'technology-stack',
+])
+export type SpecSectionCategory = z.infer<typeof SpecSectionCategorySchema>
+export const SpecSectionCategoriesSchema = z.array(SpecSectionCategorySchema).min(1).max(9)
+
+export const SpecTableRepresentationSchema = z.enum([
+  'flow-nodes',
+  'flow-edges',
+  'architecture-components',
+  'architecture-edges',
+  'relational-fields',
+  'relational-relationships',
+  'document-fields',
+  'local-storage',
+  'indexeddb',
+  'local-database',
+  'api-contracts',
+  'static-content',
+  'application-state',
+  'other-data',
+  'technology-stack',
+])
+export type SpecTableRepresentation = z.infer<typeof SpecTableRepresentationSchema>
+
 export const PrdSectionMappingSchema = z.object({
   sectionId: z.string().min(1),
   headingText: z.string().min(1),
   level: z.number().int().min(1).max(4),
   sourceFeatureIds: z.array(z.string()),
+  /** Semantic responsibilities of newly generated sections; absent on legacy documents. */
+  categories: SpecSectionCategoriesSchema.optional(),
 })
 export type PrdSectionMapping = z.infer<typeof PrdSectionMappingSchema>
 

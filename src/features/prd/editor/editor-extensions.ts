@@ -4,6 +4,7 @@ import { Markdown, MarkdownManager } from '@tiptap/markdown'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import type { PrdJsonNode } from '@/schemas/prd'
+import { SpecSectionCategoriesSchema } from '@/schemas/prd'
 import { PrdCodeBlock } from './mermaid-code-block'
 
 export function isSafeLinkUrl(rawUrl: string): boolean {
@@ -65,6 +66,37 @@ export const BlockIdentityExtension = Extension.create({
             parseHTML: (element) => element.getAttribute('data-block-id'),
             renderHTML: (attributes) =>
               attributes.blockId ? { 'data-block-id': String(attributes.blockId) } : {},
+          },
+        },
+      },
+      {
+        types: ['heading'],
+        attributes: {
+          specCategories: {
+            default: null,
+            parseHTML: (element) => {
+              const parsed = SpecSectionCategoriesSchema.safeParse(
+                element.getAttribute('data-spec-categories')?.split(','),
+              )
+              return parsed.success ? parsed.data : null
+            },
+            renderHTML: (attributes) => {
+              const parsed = SpecSectionCategoriesSchema.safeParse(attributes.specCategories)
+              return parsed.success ? { 'data-spec-categories': parsed.data.join(',') } : {}
+            },
+          },
+        },
+      },
+      {
+        types: ['table'],
+        attributes: {
+          specRepresentation: {
+            default: null,
+            parseHTML: (element) => element.getAttribute('data-spec-representation'),
+            renderHTML: (attributes) =>
+              attributes.specRepresentation
+                ? { 'data-spec-representation': String(attributes.specRepresentation) }
+                : {},
           },
         },
       },

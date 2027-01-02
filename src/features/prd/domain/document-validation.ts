@@ -1,4 +1,5 @@
 import type { PrdJsonMark, PrdJsonNode, PrdSectionMapping } from '@/schemas/prd'
+import { SpecSectionCategoriesSchema, SpecTableRepresentationSchema } from '@/schemas/prd'
 import { extractTocHeadings } from './document-identity'
 
 /**
@@ -102,6 +103,17 @@ function validateAttrs(
     if (nodeType === 'heading' && key === 'level') {
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 4) {
         errors.push(`${path}: heading level must be 1-4.`)
+      }
+      continue
+    }
+    if (nodeType === 'heading' && key === 'specCategories') {
+      if (value !== null && !SpecSectionCategoriesSchema.safeParse(value).success)
+        errors.push(`${path}: invalid specification categories.`)
+      continue
+    }
+    if (nodeType === 'table' && key === 'specRepresentation') {
+      if (value !== null && !SpecTableRepresentationSchema.safeParse(value).success) {
+        errors.push(`${path}: invalid specification table representation.`)
       }
       continue
     }
@@ -453,6 +465,8 @@ export function validateSectionMappings(
     if (mapping.level !== heading.level) {
       errors.push(`Section mapping ${mapping.sectionId} has a stale heading level.`)
     }
+    if (JSON.stringify(mapping.categories) !== JSON.stringify(heading.categories))
+      errors.push(`Section mapping ${mapping.sectionId} has stale semantic categories.`)
     for (const featureId of mapping.sourceFeatureIds) {
       if (!validFeatureIds.has(featureId)) {
         errors.push(`Section mapping ${mapping.sectionId} references an unknown feature.`)

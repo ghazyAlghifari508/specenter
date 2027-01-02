@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { PrdJsonNode, PrdSectionMapping } from '@/schemas/prd'
+import { SpecSectionCategoriesSchema, SpecTableRepresentationSchema } from '@/schemas/prd'
 import { extractPlainText, normalizeBlockIdentities } from '../document-identity'
 
 /**
@@ -42,6 +43,7 @@ const ModelListBlockSchema = z.object({
 
 const ModelTableBlockSchema = z.object({
   kind: z.literal('table'),
+  representation: SpecTableRepresentationSchema.optional(),
   headers: z
     .array(z.string().trim().min(1).max(SPEC_MODEL_LIMITS.maxTableCellLength))
     .min(1)
@@ -86,6 +88,7 @@ export const SpecModelBlockInputSchema = z.union([
 
 export const SpecModelSectionSchema = z.object({
   heading: z.string().trim().min(1).max(200),
+  categories: SpecSectionCategoriesSchema.optional(),
   level: z.number().int().min(1).max(4),
   /** Canonical feature node ids the section traces to (may be empty). */
   featureRefs: z
@@ -156,6 +159,7 @@ function tableBlock(block: Extract<SpecModelBlock, { kind: 'table' }>): PrdJsonN
   })
   return {
     type: 'table',
+    ...(block.representation ? { attrs: { specRepresentation: block.representation } } : {}),
     content: [
       {
         type: 'tableRow',
@@ -208,7 +212,10 @@ export function buildEditorDocumentFromModelDocument(
   for (const section of model.sections) {
     const level = Math.min(Math.max(section.level, 2), 4, previousLevel + 1)
     previousLevel = level
-    nodes.push(heading(level, section.heading))
+    const sectionHeading = heading(level, section.heading)
+    if (section.categories)
+      sectionHeading.attrs = { level, specCategories: [...new Set(section.categories)] }
+    nodes.push(sectionHeading)
     for (const block of section.blocks) {
       nodes.push(toBlockNode(block))
     }
@@ -230,6 +237,7 @@ export function buildEditorDocumentFromModelDocument(
       headingText: mapped?.headingText ?? section.heading,
       level: mapped?.level ?? 2,
       sourceFeatureIds: [...new Set(section.featureRefs)],
+      ...(section.categories ? { categories: [...new Set(section.categories)] } : {}),
     }
   })
   return { content, sectionMappings }
