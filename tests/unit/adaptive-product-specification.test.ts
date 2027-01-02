@@ -52,6 +52,8 @@ import {
 } from '@/server/ai/ac-generation'
 import { specSections } from '@/server/ai/prompt-material'
 import {
+  buildCanvas,
+  buildProject,
   buildStackDraft,
   externalApiFixture,
   padelBookingFixture,
@@ -59,6 +61,49 @@ import {
   staticPortfolioFixture,
   type PrdFixture,
 } from './prd-generation.fixtures'
+
+function mobileManagedFixture(): PrdFixture {
+  const id = 'proj_field_notes'
+  const name = 'Field Notes'
+  const description =
+    'A mobile application for saving and reviewing inspection records in a managed backend.'
+  return {
+    project: buildProject({
+      id,
+      name,
+      description,
+      platform: 'mobile',
+      confirmedDiscovery: {
+        projectId: id,
+        projectName: name,
+        ideaText: description,
+        categoryKey: 'generic',
+        analysisSummary: 'Capture inspection entries and sync saved records.',
+        items: [],
+        confirmedAt: '2026-12-05T00:00:00.000Z',
+      },
+      techStackDraft: buildStackDraft(id, [
+        { categoryId: 'mobile-framework', technologyId: 'flutter' },
+        { categoryId: 'backend-service', technologyId: 'firebase' },
+      ]),
+    }),
+    canvas: buildCanvas(id, name, description, [
+      {
+        title: 'Inspection records',
+        features: [
+          {
+            title: 'Capture inspection',
+            description: 'The inspector enters an observation and saves the inspection record.',
+          },
+          {
+            title: 'Review inspections',
+            description: 'The inspector opens saved inspection records and reviews observations.',
+          },
+        ],
+      },
+    ]),
+  }
+}
 
 function contextFor(
   fixture: PrdFixture,
@@ -217,14 +262,11 @@ describe('production adaptive specification contract', () => {
     expect(external.requiredData).toEqual(['api-contracts'])
     expect(external.architectureBoundaries).toContain('external')
     expect(external.architectureBoundaries).not.toContain('server')
-    const mobile = spaceGameFixture()
-    mobile.project.techStackDraft = buildStackDraft(mobile.project.id, [
-      { categoryId: 'mobile-framework', technologyId: 'flutter' },
-      { categoryId: 'backend-service', technologyId: 'firebase' },
-    ])
+    const mobile = mobileManagedFixture()
     const managed = planFor(contextFor(mobile, 'mobile'))
     expect(managed.managedServices).toEqual(['Firebase'])
     expect(managed.allowedData).toContain('document-fields')
+    expect(managed.requiredData).toContain('document-fields')
     expect(managed.allowedData).not.toContain('relational-fields')
     expect(managed.architectureBoundaries).toContain('managed')
     expect(managed.architectureBoundaries).not.toContain('server')
@@ -326,9 +368,28 @@ describe('production adaptive specification contract', () => {
         ],
         edges: [['Weather dashboard', 'Weather API', 'Request selected location forecast']],
       },
+      {
+        fixture: mobileManagedFixture(),
+        heading: 'Document Model',
+        quality:
+          'Preserve an unsaved inspection when a network request fails and show whether the record has synced.',
+        blocks: [
+          table('document-fields', [
+            ['Inspections', 'observation', 'string', 'yes', 'Saved inspection observation'],
+          ]),
+        ],
+        components: [
+          ['Mobile client', 'client', 'Capture observations'],
+          ['Managed inspections', 'managed', 'Persist and retrieve records'],
+        ],
+        edges: [['Mobile client', 'Managed inspections', 'Save and retrieve inspection records']],
+      },
     ]
     for (const scenario of scenarios) {
-      const context = contextFor(scenario.fixture)
+      const context = contextFor(
+        scenario.fixture,
+        scenario.fixture.project.platform === 'mobile' ? 'mobile' : 'web',
+      )
       const features = scenario.fixture.canvas.nodes.filter((node) => node.kind === 'feature')
       const plan = planFor(context)
       const model: SpecModelDocument = {
