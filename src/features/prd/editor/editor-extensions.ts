@@ -4,7 +4,7 @@ import { Markdown, MarkdownManager } from '@tiptap/markdown'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import type { PrdJsonNode } from '@/schemas/prd'
-import { SpecSectionCategoriesSchema } from '@/schemas/prd'
+import { SpecSectionCategoriesSchema, SpecTableRepresentationSchema } from '@/schemas/prd'
 import { PrdCodeBlock } from './mermaid-code-block'
 
 export function isSafeLinkUrl(rawUrl: string): boolean {
@@ -92,11 +92,16 @@ export const BlockIdentityExtension = Extension.create({
         attributes: {
           specRepresentation: {
             default: null,
-            parseHTML: (element) => element.getAttribute('data-spec-representation'),
-            renderHTML: (attributes) =>
-              attributes.specRepresentation
-                ? { 'data-spec-representation': String(attributes.specRepresentation) }
-                : {},
+            parseHTML: (element) => {
+              const parsed = SpecTableRepresentationSchema.safeParse(
+                element.getAttribute('data-spec-representation'),
+              )
+              return parsed.success ? parsed.data : null
+            },
+            renderHTML: (attributes) => {
+              const parsed = SpecTableRepresentationSchema.safeParse(attributes.specRepresentation)
+              return parsed.success ? { 'data-spec-representation': parsed.data } : {}
+            },
           },
         },
       },

@@ -108,15 +108,17 @@ export function PrdEditor({
     lastProjectRef.current = projectId
     appliedRevisionRef.current = documentRevision
 
-    const currentJsonStr = JSON.stringify(editor.getJSON())
-    const incomingStr = JSON.stringify(initialContent)
-    if (currentJsonStr === incomingStr) {
-      return
-    }
-
     // A growing draft only replaces what changed, so finished sections keep
     // their DOM, the reader's selection and their place on screen.
     if (draft && !projectSwitched && replaceChangedBlocks(editor, initialContent)) return
+    // Compare editor nodes, including the schema's default attributes. The
+    // canonical JSON omits unset semantic attributes, while Tiptap includes
+    // them as null; an equivalent save must not reset the editing selection.
+    try {
+      if (editor.state.doc.eq(editor.state.schema.nodeFromJSON(initialContent))) return
+    } catch {
+      // Keep Tiptap's existing setContent handling for legacy editor content.
+    }
     editor.commands.setContent(initialContent, { emitUpdate: false })
   }, [documentRevision, draft, editor, initialContent, projectId])
 

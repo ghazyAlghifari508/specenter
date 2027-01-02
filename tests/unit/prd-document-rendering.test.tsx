@@ -10,7 +10,8 @@ import {
   serializePrdJsonToMarkdown,
 } from '@/features/prd/editor/editor-extensions'
 import { isMermaidSourceIncomplete } from '@/features/prd/editor/mermaid-code-block'
-import type { PrdJsonNode } from '@/schemas/prd'
+import { PrdJsonNodeSchema, type PrdJsonNode } from '@/schemas/prd'
+import { normalizeBlockIdentities } from '@/features/prd/domain/document-identity'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -134,6 +135,57 @@ function visibleText(element: Element): string {
 }
 
 describe('PRD document rendering', () => {
+  it('preserves the editing selection when a canonical save omits unset semantic attributes', async () => {
+    const content = doc(
+      {
+        type: 'heading',
+        attrs: { level: 2, blockId: 'sec_scope' },
+        content: [{ type: 'text', text: 'Scope' }],
+      },
+      {
+        type: 'paragraph',
+        attrs: { blockId: 'p_scope' },
+        content: [{ type: 'text', text: 'Confirmed behavior.' }],
+      },
+    )
+    const holder: { editor: Editor | null } = { editor: null }
+    const onEditorReady = (instance: Editor | null) => {
+      holder.editor = instance
+    }
+    const onActiveSectionChange = vi.fn()
+    const render = async (revision: string, initialContent: PrdJsonNode) => {
+      await act(async () => {
+        root.render(
+          <PrdEditor
+            projectId="proj_render"
+            projectName="Render Fixture"
+            documentId="doc_render"
+            documentRevision={revision}
+            initialContent={initialContent}
+            scrollToSectionRequest={null}
+            editable
+            onEditorReady={onEditorReady}
+            onActiveSectionChange={onActiveSectionChange}
+          />,
+        )
+      })
+    }
+    await render('rev_1', content)
+    await vi.waitFor(() => expect(holder.editor).not.toBeNull())
+    const editor = holder.editor
+    if (!editor) throw new Error('Expected an editor')
+    await act(async () => {
+      editor.commands.setTextSelection(10)
+    })
+    const selection = editor.state.selection.from
+    const paragraph = container.querySelector('.ProseMirror p')
+    const canonical = normalizeBlockIdentities(PrdJsonNodeSchema.parse(editor.getJSON()))
+    expect(canonical.content?.[0]?.attrs?.specCategories).toBeUndefined()
+    await render('rev_2', canonical)
+    expect(editor.state.selection.from).toBe(selection)
+    expect(container.querySelector('.ProseMirror p')).toBe(paragraph)
+  })
+
   it('keeps the editor read-only by default and enables editing only when requested', async () => {
     const content = doc({
       type: 'paragraph',
