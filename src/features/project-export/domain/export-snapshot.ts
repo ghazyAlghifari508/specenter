@@ -304,7 +304,19 @@ export async function buildExportSnapshot(
 
   const contents: Partial<Record<ExportArtifactKind, string>> = {}
   if (manifest.selectedArtifacts.includes('prd') && project.prdWorkspaceState?.document) {
-    contents.prd = `${serializePrdJsonToMarkdown(projectLegacySpecContent(project.prdWorkspaceState.document.content)).trim()}\n`
+    const document = project.prdWorkspaceState.document
+    const markdown = serializePrdJsonToMarkdown(projectLegacySpecContent(document.content)).trim()
+    const references = document.sectionMappings.filter(
+      (mapping) =>
+        mapping.categories &&
+        mapping.categories.some((category) => category !== 'overview' && category !== 'scope'),
+    )
+    // The same requirement ids are used in AC and task exports. Keep them
+    // addressable in the package without altering the stored document.
+    const referenceIndex = references.length
+      ? `\n\n## Requirement references\n\n${references.map((mapping) => `- ${mapping.sectionId} — ${mapping.headingText}`).join('\n')}`
+      : ''
+    contents.prd = `${markdown}${referenceIndex}\n`
   }
   if (manifest.selectedArtifacts.includes('ac') && project.acWorkspaceState) {
     contents.ac = serializeAcToMarkdown(

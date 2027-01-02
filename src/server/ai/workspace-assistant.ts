@@ -68,6 +68,12 @@ import {
 } from '@/server/projects/workspace-records'
 import { resolveBuildGenerationSource } from './build-generation'
 import { resolveConfirmedTechnologyContext } from '@/features/tech-stack/domain/stack-capabilities'
+import {
+  resolveSpecCapabilityPlan,
+  validateAdaptiveSpec,
+} from '@/features/prd/domain/generation/adaptive-spec'
+import { SPEC_ADAPTIVE_CONTENT_INSTRUCTIONS } from './spec-generation'
+import { resolveContextProjectPlatform } from './context'
 
 const ASSIST_OPERATION_TYPE = 'workspace.assist' as const
 
@@ -114,7 +120,7 @@ const COMMON_SYSTEM_PROMPT = [
 ].join(' ')
 
 const TARGET_PROMPT: Record<ProjectAssistantArtifactTarget, string> = {
-  prd: 'For a Spec revision, return {"kind":"prd","prd":{"document":{"title":"...","summary":"...","sections":[{"heading":"...","level":2,"featureRefs":["<feature id>"],"blocks":[...]}]}}}. Each block must be {"kind":"paragraph","text":"..."}, {"kind":"list","ordered":false,"items":["..."]}, {"kind":"table","headers":["..."],"rows":[["..."]]}, or {"kind":"code","language":null,"code":"..."}. Return the COMPLETE revised document; preserve unaffected sections and trace requirements to real feature ids. Do not use other field names.',
+  prd: 'For a Spec revision, return {"kind":"prd","prd":{"document":{"title":"...","summary":"...","sections":[{"heading":"...","categories":["functional"],"level":2,"featureRefs":["<feature id>"],"blocks":[...]}]}}}. Every block is {"kind":"paragraph","text":"..."}, {"kind":"list","ordered":false,"items":["..."]}, {"kind":"table","representation":"...","headers":["..."],"rows":[["..."]]} (representation optional), or {"kind":"code","language":null,"code":"..."}. Return the COMPLETE revised document; preserve unaffected headings, categories, tagged table representations (stored as specRepresentation), and trace requirements to real feature ids. For legacy sections with no categories, preserve their content. When capabilityPlan is supplied, follow the adaptive content contract.',
   ac: 'For an Acceptance Criteria revision, return {"kind":"ac","ac":{"criteria":[...],"removeRefs":[...]}}. Put in "criteria" ONLY the criteria you add or change, never the unchanged ones. Each criterion uses these EXACT keys: "ref" (the existing criterion id when changing one; omit for a new one), "title", "criterionKind" ("scenario" or "rule"), "statement" (non-empty string for rule; null for scenario), "givenText", "whenText", "thenText", "additionalConditions" (array of {"phase":"given"|"when"|"then","text":"..."}; may be []), "scenarioType" (null or "happy-path"|"validation"|"error-handling"|"access-control"), "featureRef" (a feature or subfeature id from scope.nodes, or null), "requirementRefs" (array of requirement ids), and "details" ([] unless needed). Never use keys "given", "when", "then", or "id". A changed criterion carries its complete new values. List a criterion id in "removeRefs" only when the user asked to remove it; every criterion you leave out stays as it is. Keep criteria testable and traceable to real feature and requirement ids.',
   design:
     'For a Design revision, return {"kind":"design","design":{"screenId":"<existing screen id>","html":"<!DOCTYPE html>..."}} with a complete sandbox-safe HTML document for that screen. No scripts, external resources, navigation, or form submission. Keep the existing screen identity.',
@@ -226,6 +232,18 @@ function assistantContext(
     const document = toPrdDocument(input.spec)
     return {
       ...common,
+      ...(document.sectionMappings.some((mapping) => mapping.categories) &&
+      context.techStackDraft &&
+      context.confirmedDiscovery
+        ? {
+            capabilityPlan: resolveSpecCapabilityPlan({
+              platform: resolveContextProjectPlatform(context),
+              discovery: context.confirmedDiscovery,
+              draft: context.techStackDraft,
+              nodes,
+            }),
+          }
+        : {}),
       artifact: {
         target: 'prd',
         documentId: document.id,
@@ -474,11 +492,29 @@ function buildProposalForTarget(
     if (!spec) return invalid(['The Spec is unavailable.'])
     const document = proposal.prd?.document
     if (!document) return invalid(['A Spec proposal needs a revised document.'])
+    const canvas = parseStoredFeatureCanvas(source.context.row)
+    const featureNodes = canvas?.nodes ?? []
+    const current = toPrdDocument(spec)
+    if (
+      current.sectionMappings.some((mapping) => mapping.categories) &&
+      source.context.techStackDraft &&
+      source.context.confirmedDiscovery
+    ) {
+      const errors = validateAdaptiveSpec(
+        document,
+        resolveSpecCapabilityPlan({
+          platform: resolveContextProjectPlatform(source.context),
+          discovery: source.context.confirmedDiscovery,
+          draft: source.context.techStackDraft,
+          nodes: featureNodes,
+        }),
+        featureNodes.filter((node) => node.kind === 'feature'),
+      )
+      if (errors.length) return invalid(errors)
+    }
     const built = buildEditorDocumentFromModelDocument(document)
     const documentValidation = validatePrdDocument(built.content)
     if (!documentValidation.ok) return invalid(documentValidation.errors)
-    const canvas = parseStoredFeatureCanvas(source.context.row)
-    const featureNodes = canvas?.nodes ?? []
     const validFeatureIds = new Set(
       featureNodes.filter((node) => node.kind === 'feature').map((node) => node.id),
     )
@@ -496,7 +532,6 @@ function buildProposalForTarget(
     )
     const mappingValidation = validateSectionMappings(built.content, mappings, validFeatureIds)
     if (!mappingValidation.ok) return invalid(mappingValidation.errors)
-    const current = toPrdDocument(spec)
     const diff = computePrdDiff(current.content, built.content)
     if (!diff.hasChanges) {
       return { ok: true, value: { ...base, proposal: null } }
@@ -737,7 +772,14 @@ export async function assistWorkspaceForAccount(
           operationType: ASSIST_OPERATION_TYPE,
           model: runtime.model,
           modelId: runtime.modelId,
-          system: [COMMON_SYSTEM_PROMPT, TARGET_PROMPT[source.target]].join(' '),
+          system: [
+            COMMON_SYSTEM_PROMPT,
+            TARGET_PROMPT[source.target],
+            ...(source.target === 'prd' &&
+            source.spec?.sectionMappings.some((mapping) => mapping.categories)
+              ? [SPEC_ADAPTIVE_CONTENT_INSTRUCTIONS]
+              : []),
+          ].join(' '),
           prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
           outputSchema: AssistantModelOutputSchema,
           validate: (output) =>

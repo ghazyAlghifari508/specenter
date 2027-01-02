@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { AcceptanceCriterion } from '@/schemas/ac'
-import type { PrdJsonNode } from '@/schemas/prd'
+import type { PrdJsonNode, SpecSectionCategory } from '@/schemas/prd'
 import type { PrdDocumentRow } from '@/server/projects/workspace-records'
 
 /** Bounded text of the committed artifacts, shared by the downstream generators. */
@@ -21,6 +21,24 @@ function plainText(node: PrdJsonNode): string {
 }
 
 export function specPlainText(document: PrdDocumentRow): string {
+  if (document.sectionMappings.some((mapping) => mapping.categories)) {
+    // Distribute the existing budget across adaptive sections so a lengthy
+    // feature section cannot hide later architecture or data constraints.
+    const sections = specSections(document)
+    const share = Math.floor(MAX_PROMPT_SPEC_CHARS / Math.max(1, sections.length))
+    let remaining = MAX_PROMPT_SPEC_CHARS - Math.max(0, sections.length - 1)
+    const allocations = sections.map((section) => Math.min(section.text.length, share))
+    remaining -= allocations.reduce((sum, size) => sum + size, 0)
+    return sections
+      .map((section, index) => {
+        const base = allocations[index] ?? 0
+        const extra = Math.min(Math.max(0, remaining), section.text.length - base)
+        remaining -= extra
+        return section.text.slice(0, base + extra)
+      })
+      .join('\n')
+      .slice(0, MAX_PROMPT_SPEC_CHARS)
+  }
   return (document.content.content ?? [])
     .map(plainText)
     .map((value) => value.trim())
@@ -33,6 +51,7 @@ export interface SpecSectionText {
   text: string
   /** Scope nodes the section describes; empty for sections about the whole project. */
   nodeIds: string[]
+  categories?: SpecSectionCategory[]
 }
 
 /**
@@ -42,26 +61,33 @@ export interface SpecSectionText {
 export function specSections(
   document: Pick<PrdDocumentRow, 'content' | 'sectionMappings'>,
 ): SpecSectionText[] {
-  const mapped = new Map(
-    document.sectionMappings.map((mapping) => [mapping.sectionId, mapping.sourceFeatureIds]),
-  )
-  const sections: Array<{ lines: string[]; nodeIds: string[] }> = [{ lines: [], nodeIds: [] }]
+  const mapped = new Map(document.sectionMappings.map((mapping) => [mapping.sectionId, mapping]))
+  const sections: Array<{
+    lines: string[]
+    nodeIds: string[]
+    categories?: SpecSectionCategory[]
+  }> = [{ lines: [], nodeIds: [] }]
   const open: Array<{ level: number; nodeIds: string[] }> = []
   for (const block of document.content.content ?? []) {
     if (block.type === 'heading') {
       const level = typeof block.attrs?.level === 'number' ? block.attrs.level : 2
       while (open.length > 0 && open.at(-1)!.level >= level) open.pop()
-      const own = mapped.get(String(block.attrs?.blockId ?? '')) ?? []
-      const nodeIds = own.length > 0 ? own : (open.at(-1)?.nodeIds ?? [])
+      const mapping = mapped.get(String(block.attrs?.blockId ?? ''))
+      const own = mapping?.sourceFeatureIds ?? []
+      const nodeIds = own.length > 0 || mapping?.categories ? own : (open.at(-1)?.nodeIds ?? [])
       open.push({ level, nodeIds })
-      sections.push({ lines: [], nodeIds })
+      sections.push({
+        lines: [],
+        nodeIds,
+        ...(mapping?.categories ? { categories: mapping.categories } : {}),
+      })
     }
     const line = plainText(block).trim()
     if (line) sections.at(-1)!.lines.push(line)
   }
   return sections
     .filter((section) => section.lines.length > 0)
-    .map(({ lines, nodeIds }) => ({ text: lines.join('\n'), nodeIds }))
+    .map(({ lines, ...metadata }) => ({ text: lines.join('\n'), ...metadata }))
 }
 
 /** Heading and text of one section with everything nested in it. */
