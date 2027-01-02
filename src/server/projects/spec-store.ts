@@ -19,6 +19,7 @@ import {
   SpecGenerationExecutableInputSchema,
   type SpecGenerationResultPayload,
 } from '@/schemas/ai'
+import { validateSpecDiagramChanges } from '@/features/prd/domain/spec-diagrams'
 import type { PrdJsonNode } from '@/schemas/prd'
 import type {
   CreateSpecVersionInput,
@@ -147,6 +148,8 @@ export async function saveSpecDocumentRow(
     const normalized = normalizeBlockIdentities(input.document.content)
     const validation = validatePrdDocument(normalized)
     if (!validation.ok) return failed('invalid')
+    const semanticErrors = validateSpecDiagramChanges(document.content, normalized)
+    if (semanticErrors.length) return failed('invalid', semanticErrors[0])
     const mappings = validateSectionMappings(
       normalized,
       input.document.sectionMappings,
@@ -257,6 +260,8 @@ export async function applySpecProposalRow(input: {
     const normalized = normalizeBlockIdentities(input.content)
     const validation = validatePrdDocument(normalized)
     if (!validation.ok) return failed('invalid')
+    const semanticErrors = validateSpecDiagramChanges(document.content, normalized)
+    if (semanticErrors.length) return failed('invalid', semanticErrors[0])
     const mappings = validateSectionMappings(
       normalized,
       input.sectionMappings,

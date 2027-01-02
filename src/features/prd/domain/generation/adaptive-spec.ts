@@ -8,7 +8,7 @@ import type { SpecSectionCategory, SpecTableRepresentation } from '@/schemas/prd
 import type { SpecModelDocument, SpecModelBlock } from './model-document'
 import { validateDiagramRelationships } from '../spec-diagrams'
 import {
-  SPEC_TABLE_COLUMNS,
+  matchesSpecTableColumns,
   SPEC_TABLE_CATEGORY,
   validateSpecTableRows,
 } from '../structured-tables'
@@ -270,13 +270,17 @@ export function validateAdaptiveSpec(
       }
     }
     for (const block of section.blocks) {
+      if (block.kind === 'code' && block.language?.toLowerCase() === 'mermaid')
+        errors.push(
+          'Derive diagrams from semantic tables; do not generate independent raw Mermaid.',
+        )
       if (block.kind !== 'table' || !block.representation) continue
       const type = block.representation
       if (!section.categories?.includes(SPEC_TABLE_CATEGORY[type]))
         errors.push(`Place ${type} in its corresponding semantic category.`)
-      if (block.headers.join('\n') !== SPEC_TABLE_COLUMNS[type].join('\n'))
+      if (!matchesSpecTableColumns(type, block.headers))
         errors.push(`Use the specified columns for ${type}.`)
-      errors.push(...validateSpecTableRows(type, block.rows))
+      errors.push(...validateSpecTableRows(type, block.rows, block.headers))
       tables.set(type, [...(tables.get(type) ?? []), block])
     }
     const sectionRows = (type: SpecTableRepresentation) =>
@@ -292,8 +296,15 @@ export function validateAdaptiveSpec(
     ] as const) {
       const nodeRows = sectionRows(nodes)
       const edgeRows = sectionRows(edges)
-      if (nodeRows.length || edgeRows.length)
-        errors.push(...validateDiagramRelationships(kind, nodeRows, edgeRows))
+      if (nodeRows.length || edgeRows.length) {
+        const sectionErrors = validateDiagramRelationships(kind, nodeRows, edgeRows)
+        errors.push(...sectionErrors)
+        if (
+          kind === 'architecture' &&
+          sectionErrors.includes('A relationship references an unknown endpoint.')
+        )
+          errors.push('Unknown endpoint in architecture relationship.')
+      }
     }
     if (
       /^\s*(?:\d+[.)]?\s+)?database schema\s*$/i.test(section.heading) &&
@@ -336,29 +347,8 @@ export function validateAdaptiveSpec(
     if (!plan.architectureBoundaries.includes(component[1] ?? ''))
       errors.push(`Unsupported architecture boundary: ${component[1]}.`)
   }
-  const validateEdges = (nodes: string[][], edges: string[][], label: string) => {
-    const names = new Set(nodes.map((row) => row[0]))
-    if (names.size !== nodes.length) errors.push(`Duplicate ${label} node names.`)
-    if (names.size > 1 && !edges.length)
-      errors.push(`Describe relationships between ${label} nodes.`)
-    if (edges.some((row) => !names.has(row[0]) || !names.has(row[1])))
-      errors.push(`Unknown endpoint in ${label} relationship.`)
-  }
-  validateEdges(components, rows('architecture-edges'), 'architecture')
-  if (categories.has('user-flow')) {
-    const nodes = rows('flow-nodes')
-    if (nodes.length < 2) errors.push('A meaningful user flow needs at least two steps.')
-    validateEdges(nodes, rows('flow-edges'), 'flow')
-  }
-  const entities = new Set(rows('relational-fields').map((row) => row[0]))
-  if (
-    rows('relational-relationships').some((row) => !entities.has(row[0]) || !entities.has(row[1]))
-  )
-    errors.push('Unknown entity in relational relationship.')
-  for (const entity of entities) {
-    if (!rows('relational-fields').some((row) => row[0] === entity && row[3] === 'primary'))
-      errors.push(`Entity ${entity} needs a primary identifier.`)
-  }
+  if (categories.has('user-flow') && rows('flow-nodes').length < 2)
+    errors.push('A meaningful user flow needs at least two steps.')
   const actualTechnologies = rows('technology-stack').map((row) => row[0])
   if (new Set(actualTechnologies).size !== actualTechnologies.length)
     errors.push('Describe each confirmed technology once.')

@@ -91,7 +91,7 @@ afterEach(() => {
   container.remove()
 })
 
-async function renderEditor(content: PrdJsonNode, until?: () => void) {
+async function renderEditor(content: PrdJsonNode, until?: () => void, streaming = false) {
   await act(async () => {
     root.render(
       <PrdEditor
@@ -100,6 +100,7 @@ async function renderEditor(content: PrdJsonNode, until?: () => void) {
         documentId="doc_render"
         documentRevision="rev_render"
         initialContent={content}
+        streaming={streaming}
         scrollToSectionRequest={null}
         onActiveSectionChange={vi.fn()}
       />,
@@ -326,11 +327,15 @@ describe('PRD document rendering', () => {
   })
 
   it('defers rendering while streamed Mermaid source is incomplete', async () => {
-    await renderEditor(doc(mermaidBlock('flowchart T', 'cb_stream')), () => {
-      expect(container.querySelector('.prd-mermaid-block')?.textContent).toContain(
-        'Rendering diagram…',
-      )
-    })
+    await renderEditor(
+      doc(mermaidBlock('flowchart T', 'cb_stream')),
+      () => {
+        expect(container.querySelector('.prd-mermaid-block')?.textContent).toContain(
+          'Rendering diagram…',
+        )
+      },
+      true,
+    )
 
     const wrapper = container.querySelector('.prd-mermaid-block')!
     expect(wrapper.textContent).toContain('Rendering diagram…')
@@ -350,7 +355,7 @@ describe('PRD document rendering', () => {
     )
   })
 
-  it('parses formatted Markdown into structured blocks and round-trips diagram source', () => {
+  it('parses formatted Markdown into structured blocks and round-trips diagram source', async () => {
     const markdown = [
       '### 3.1 Functional Requirements',
       '',
@@ -396,7 +401,7 @@ describe('PRD document rendering', () => {
 
     // MarkdownManager.parse returns its own JSONContent shape; PrdJsonNode mirrors it.
     const parsedDoc = parsed as PrdJsonNode
-    const serialized = serializePrdJsonToMarkdown(parsedDoc)
+    const serialized = await serializePrdJsonToMarkdown(parsedDoc)
     expect(serialized.match(/```mermaid/g)).toHaveLength(1)
     expect(serialized).toContain(FOLDER_TREE)
     expect(serialized).toMatch(/\|\s*amount\s*\|\s*Decimal\s*\|\s*Required\s*\|/)

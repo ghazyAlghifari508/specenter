@@ -3,12 +3,14 @@ import {
   NodeViewContent,
   NodeViewWrapper,
   ReactNodeViewRenderer,
+  useEditorState,
   type NodeViewProps,
 } from '@tiptap/react'
 import { useDeferredValue, useEffect, useId, useRef, useState } from 'react'
 import { InteractiveSpecDiagram } from './interactive-spec-diagram'
 import type { SpecDiagram } from '../domain/spec-diagrams'
-import { sanitizeMermaidSvg } from './mermaid-svg-sanitizer'
+import { MermaidRenderError, safelyRenderMermaid, type MermaidErrorStage } from './mermaid-runtime'
+import { specDiagramPluginKey } from './spec-diagram-state'
 
 type DiagramTheme = 'default' | 'dark'
 
@@ -37,7 +39,6 @@ export function isMermaidSourceIncomplete(source: string): boolean {
   }
   const lastLine = lines[lines.length - 1]!.trimEnd()
   if (/[[({]$/.test(lastLine)) return true
-  if (/["']$/.test(lastLine)) return true
   if (/(?:--?|==|-\.-|\.\.|\.\.>|<|:)$/.test(lastLine)) return true
   return false
 }
@@ -57,69 +58,16 @@ function useDiagramTheme(): DiagramTheme {
   return theme
 }
 
-/**
- * Read-only Mermaid renderer shared by the PRD code block node view and the
- * rich Acceptance Criteria document (R38.15).
- */
-let renderQueue: Promise<unknown> = Promise.resolve()
-
-function safelyRenderMermaid(
-  id: string,
-  source: string,
-  theme: DiagramTheme,
-  onParsed: () => void,
-  isCancelled: () => boolean,
-) {
-  const task = renderQueue.then(async () => {
-    if (isCancelled()) throw new Error('Cancelled diagram render')
-    if (
-      source.length > 48_000 ||
-      source.split('\n').length > 250 ||
-      /%%\s*\{|^\s*---\s*$|(?:^|;)\s*(?:click|links?|classDef|style|linkStyle)\s|@\{|<\s*(?:img|iframe|script)|url\s*\(/im.test(
-        source,
-      )
-    )
-      throw new Error('Unsupported diagram content')
-    const { default: mermaid } = await import('mermaid')
-    const tokens = getComputedStyle(document.documentElement)
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      htmlLabels: false,
-      maxTextSize: 48000,
-      maxEdges: 120,
-      theme: 'base',
-      themeVariables: {
-        darkMode: theme === 'dark',
-        primaryColor: tokens.getPropertyValue('--canvas-node-background').trim(),
-        primaryTextColor: tokens.getPropertyValue('--foreground').trim(),
-        primaryBorderColor: tokens.getPropertyValue('--canvas-node-border').trim(),
-        lineColor: tokens.getPropertyValue('--canvas-edge').trim(),
-        background: tokens.getPropertyValue('--canvas-background').trim(),
-        secondaryColor: tokens.getPropertyValue('--surface-subtle').trim(),
-        tertiaryColor: tokens.getPropertyValue('--surface-secondary').trim(),
-      },
-      flowchart: { htmlLabels: false, nodeSpacing: 36, rankSpacing: 48 },
-    })
-    await mermaid.parse(source)
-    onParsed()
-    if (isCancelled()) throw new Error('Cancelled diagram render')
-    const result = await mermaid.render(id, source)
-    return sanitizeMermaidSvg(result.svg)
-  })
-  renderQueue = task.catch(() => undefined)
-  return task
-}
-
 export function MermaidDiagram({
   source,
   diagram,
   onInspect,
+  streaming = false,
 }: {
   source: string
   diagram?: SpecDiagram
   onInspect?: (item: string) => void
+  streaming?: boolean
 }) {
   const theme = useDiagramTheme()
   const reactId = useId()
@@ -127,7 +75,9 @@ export function MermaidDiagram({
   const diagramId = `prd-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`
   const deferredSource = useDeferredValue(source)
   const trimmedSource = deferredSource.trim()
-  const incomplete = diagram ? !trimmedSource : isMermaidSourceIncomplete(trimmedSource)
+  const incomplete = diagram
+    ? !trimmedSource
+    : streaming && isMermaidSourceIncomplete(trimmedSource)
   const [attempt, setAttempt] = useState(0)
   const renderKey = `${theme}:${trimmedSource}:${attempt}`
   const [showSource, setShowSource] = useState(false)
@@ -136,7 +86,7 @@ export function MermaidDiagram({
     key: string
     source: string
     svg: string | null
-    error: boolean
+    error: MermaidErrorStage | null
   } | null>(null)
 
   useEffect(() => {
@@ -155,12 +105,18 @@ export function MermaidDiagram({
             if (!cancelled) setParsedSource(trimmedSource)
           },
           () => cancelled,
+          Boolean(diagram),
         )
         if (!cancelled)
-          setRendered({ key: renderKey, source: trimmedSource, svg: sanitizedSvg, error: false })
-      } catch {
+          setRendered({ key: renderKey, source: trimmedSource, svg: sanitizedSvg, error: null })
+      } catch (error) {
         if (!cancelled)
-          setRendered({ key: renderKey, source: trimmedSource, svg: null, error: true })
+          setRendered({
+            key: renderKey,
+            source: trimmedSource,
+            svg: null,
+            error: error instanceof MermaidRenderError ? error.stage : 'render',
+          })
       }
     }
 
@@ -168,7 +124,7 @@ export function MermaidDiagram({
     return () => {
       cancelled = true
     }
-  }, [diagramId, incomplete, renderKey, theme, trimmedSource])
+  }, [diagram, diagramId, incomplete, renderKey, theme, trimmedSource])
 
   const activeRender = rendered?.key === renderKey ? rendered : null
 
@@ -182,7 +138,7 @@ export function MermaidDiagram({
           (rendered?.source === trimmedSource && !activeRender ? rendered.svg : null)
         }
         pending={Boolean(diagram.source) && !activeRender && !incomplete}
-        failed={Boolean(activeRender?.error)}
+        renderError={activeRender?.error ?? null}
         sourceValid={Boolean(trimmedSource) && parsedSource === trimmedSource}
         retry={() => setAttempt((value) => value + 1)}
       />
@@ -228,9 +184,14 @@ export function MermaidDiagram({
   )
 }
 
-function ReadOnlyCodeBlock({ node }: NodeViewProps) {
+function ReadOnlyCodeBlock({ node, editor }: NodeViewProps) {
   const language = String(node.attrs.language ?? '')
   const source = node.textContent
+  const streaming = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      specDiagramPluginKey.getState(current.state)?.streaming ?? false,
+  })
 
   if (language.toLowerCase() === 'mermaid') {
     return (
@@ -238,7 +199,7 @@ function ReadOnlyCodeBlock({ node }: NodeViewProps) {
         {/* ProseMirror renders the code text into this content anchor; it must stay hidden
             so raw Mermaid source never appears beside the rendered diagram. */}
         <NodeViewContent<'code'> as="code" hidden aria-hidden="true" />
-        <MermaidDiagram source={source} />
+        <MermaidDiagram source={source} streaming={streaming} />
       </NodeViewWrapper>
     )
   }

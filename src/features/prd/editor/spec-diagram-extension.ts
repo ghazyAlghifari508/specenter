@@ -1,5 +1,5 @@
 ﻿import { Extension } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node } from '@tiptap/pm/model'
 import { createRoot } from 'react-dom/client'
@@ -8,10 +8,7 @@ import { PrdJsonNodeSchema } from '@/schemas/prd'
 import { deriveSpecDiagrams, type SpecDiagram } from '../domain/spec-diagrams'
 import { MermaidDiagram } from './mermaid-code-block'
 
-export const specDiagramPluginKey = new PluginKey<{
-  streaming: boolean
-  decorations: DecorationSet
-}>('specDiagrams')
+import { specDiagramPluginKey } from './spec-diagram-state'
 
 type InspectDiagram = (diagram: SpecDiagram, item: string) => void
 

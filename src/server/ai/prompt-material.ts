@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { specDiagramIssues } from '@/features/prd/domain/spec-diagrams'
 import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { PrdJsonNode, SpecSectionCategory } from '@/schemas/prd'
 import type { PrdDocumentRow } from '@/server/projects/workspace-records'
@@ -21,7 +22,10 @@ function plainText(node: PrdJsonNode): string {
 }
 
 export function specPlainText(document: PrdDocumentRow): string {
-  if (document.sectionMappings.some((mapping) => mapping.categories)) {
+  if (
+    document.sectionMappings.some((mapping) => mapping.categories) ||
+    specDiagramIssues(document.content).size
+  ) {
     // Distribute the existing budget across adaptive sections so a lengthy
     // feature section cannot hide later architecture or data constraints.
     const sections = specSections(document)
@@ -47,6 +51,13 @@ export function specPlainText(document: PrdDocumentRow): string {
     .slice(0, MAX_PROMPT_SPEC_CHARS)
 }
 
+function unresolvedDiagramNotice(errors: readonly string[] | undefined): string[] {
+  if (!errors?.length) return []
+  return [
+    `Structured diagram data is unresolved: ${errors.join(' ')} Resolve these relationships before treating them as implementation requirements.`,
+  ]
+}
+
 export interface SpecSectionText {
   text: string
   /** Scope nodes the section describes; empty for sections about the whole project. */
@@ -62,11 +73,12 @@ export function specSections(
   document: Pick<PrdDocumentRow, 'content' | 'sectionMappings'>,
 ): SpecSectionText[] {
   const mapped = new Map(document.sectionMappings.map((mapping) => [mapping.sectionId, mapping]))
+  const issues = specDiagramIssues(document.content)
   const sections: Array<{
     lines: string[]
     nodeIds: string[]
     categories?: SpecSectionCategory[]
-  }> = [{ lines: [], nodeIds: [] }]
+  }> = [{ lines: unresolvedDiagramNotice(issues.get('spec-unsectioned')), nodeIds: [] }]
   const open: Array<{ level: number; nodeIds: string[] }> = []
   for (const block of document.content.content ?? []) {
     if (block.type === 'heading') {
@@ -77,7 +89,7 @@ export function specSections(
       const nodeIds = own.length > 0 || mapping?.categories ? own : (open.at(-1)?.nodeIds ?? [])
       open.push({ level, nodeIds })
       sections.push({
-        lines: [],
+        lines: unresolvedDiagramNotice(issues.get(String(block.attrs?.blockId ?? ''))),
         nodeIds,
         ...(mapping?.categories ? { categories: mapping.categories } : {}),
       })
@@ -107,13 +119,20 @@ export function specSectionById(
     (block, index) =>
       index > start && block.type === 'heading' && levelOf(block) <= levelOf(heading),
   )
+  const sectionBlocks = blocks.slice(start + 1, next === -1 ? undefined : next)
+  const issues = specDiagramIssues(document.content)
+  const notices = [
+    ...unresolvedDiagramNotice(issues.get(sectionId)),
+    ...sectionBlocks
+      .filter((block) => block.type === 'heading')
+      .flatMap((block) => unresolvedDiagramNotice(issues.get(String(block.attrs?.blockId ?? '')))),
+  ]
   return {
     title: plainText(heading).trim(),
-    text: blocks
-      .slice(start + 1, next === -1 ? undefined : next)
-      .map((block) => plainText(block).trim())
-      .filter(Boolean)
-      .join('\n'),
+    text: [
+      ...notices,
+      ...sectionBlocks.map((block) => plainText(block).trim()).filter(Boolean),
+    ].join('\n'),
   }
 }
 

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { computePrdDiff } from '@/features/prd/diff/document-diff'
 import { detectUpstreamContextDrift } from '@/features/prd/domain/context-sync'
@@ -308,9 +309,9 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
     expect(restored?.conversations[0]?.id).toBe(currentState.conversations[0]?.id)
   })
 
-  it('serializes Fintrack PRD including tables and links to Markdown safely', () => {
+  it('serializes Fintrack PRD including tables and links to Markdown safely', async () => {
     const { content } = buildFintrackSourcePrdContent()
-    const markdown = serializePrdJsonToMarkdown(content)
+    const markdown = await serializePrdJsonToMarkdown(content)
 
     expect(markdown).toContain('## 1. Product overview')
     expect(markdown).toContain('### 4.2. Transaction management')
@@ -324,7 +325,7 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
     expect(isSafeLinkUrl('javascript:alert(1)')).toBe(false)
   })
 
-  it('keeps Mermaid and folder trees as whitespace-preserving code blocks through the Markdown path', () => {
+  it('keeps Mermaid and folder trees as whitespace-preserving code blocks through the Markdown path', async () => {
     const project = createBaseProject({
       initialPrdHandoff: {
         ...createBaseProject().initialPrdHandoff!,
@@ -369,7 +370,7 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
       'src/\n├── app/\n└── features/\n    └── transactions/',
     )
 
-    const markdown = serializePrdJsonToMarkdown(initialized.state.document.content)
+    const markdown = await serializePrdJsonToMarkdown(initialized.state.document.content)
     expect(markdown.match(/```mermaid/g)).toHaveLength(1)
     expect(markdown).toContain('  user --> client')
     expect(markdown).toContain('    └── transactions/')

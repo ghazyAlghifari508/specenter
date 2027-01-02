@@ -315,6 +315,41 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
           : node,
       ),
     })
+    // A structurally valid editor change with a dangling FK must not reach
+    // the persisted Spec or advance its revision.
+    const invalidSchema = structuredClone(acceptedDocument.content)
+    const fieldTable = invalidSchema.content?.find(
+      (block) => block.attrs?.specRepresentation === 'relational-fields',
+    )
+    const fieldRow = fieldTable?.content?.[2]
+    if (!fieldRow?.content) throw new Error('Expected relational fields from generation')
+    for (const [column, value] of [
+      [3, 'foreign'],
+      [6, 'Missing'],
+      [7, 'id'],
+      [8, 'bad_fk'],
+    ] as const) {
+      const cell = fieldRow.content[column]
+      if (!cell) throw new Error('Expected field column')
+      cell.content = [{ type: 'paragraph', content: [{ type: 'text', text: value }] }]
+    }
+    const rejectedSchema = await saveSpecDocument(
+      {
+        projectId,
+        document: { content: invalidSchema, sectionMappings: acceptedDocument.sectionMappings },
+        expectedWriteRevision: 1,
+      },
+      actor.request,
+    )
+    expect(rejectedSchema).toMatchObject({ ok: false, reason: 'invalid' })
+    const afterRejectedSchema = await getProject({ projectId }, actor.request)
+    expect(afterRejectedSchema).toMatchObject({
+      ok: true,
+      project: {
+        prdWriteRevision: 1,
+        prdWorkspaceState: { document: { content: acceptedDocument.content } },
+      },
+    })
     const editedContent = replaceParagraph(
       acceptedDocument.content,
       'A manually revised requirement sentence.',

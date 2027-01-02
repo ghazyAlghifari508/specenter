@@ -152,4 +152,15 @@ describe('inline specification diagram lifecycle', () => {
     )
     expect(render).toHaveBeenCalledTimes(2)
   })
+  it('localizes a parser rejection and avoids retrying invalid syntax as layout work', async () => {
+    parse.mockRejectedValueOnce(new Error('Unsupported grammar'))
+    await show(false, 'committed')
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('did not pass Mermaid syntax validation'),
+    )
+    expect(container.textContent).toContain('Read this section.')
+    expect(container.textContent).not.toContain('Retry rendering')
+    expect(container.textContent).not.toContain('Copy source')
+    expect(render).not.toHaveBeenCalled()
+  })
 })

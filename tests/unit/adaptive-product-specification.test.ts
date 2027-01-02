@@ -50,7 +50,7 @@ import {
   buildCanonicalAcResult,
   resolveAcGenerationSource,
 } from '@/server/ai/ac-generation'
-import { specSections } from '@/server/ai/prompt-material'
+import { specSections, specSectionById } from '@/server/ai/prompt-material'
 import {
   buildCanvas,
   buildProject,
@@ -284,7 +284,11 @@ describe('production adaptive specification contract', () => {
       level: 2,
       categories: ['data'],
       featureRefs: [],
-      blocks: [table('relational-fields', [['Account', 'id', 'uuid', 'primary', 'yes', 'Unique']])],
+      blocks: [
+        table('relational-fields', [
+          ['Account', 'id', 'uuid', 'primary', 'yes', 'Unique', 'none', 'none', 'none'],
+        ]),
+      ],
     })
     const architecture = model.sections.find((section) =>
       section.categories?.includes('architecture'),
@@ -304,7 +308,7 @@ describe('production adaptive specification contract', () => {
     expect(errors).toContain('Repeated functional requirement. State each behavior once.')
   })
 
-  it('accepts architecture-specific data and journey representations without requiring a universal heading list', () => {
+  it('accepts architecture-specific data and journey representations without requiring a universal heading list', async () => {
     const scenarios = [
       {
         fixture: spaceGameFixture(),
@@ -332,12 +336,49 @@ describe('production adaptive specification contract', () => {
         quality: 'Concurrent requests must not reserve overlapping active intervals on one court.',
         blocks: [
           table('relational-fields', [
-            ['Court', 'id', 'identifier', 'primary', 'yes', 'Stable court id'],
-            ['Reservation', 'id', 'identifier', 'primary', 'yes', 'Stable reservation id'],
-            ['Reservation', 'courtId', 'identifier', 'foreign', 'yes', 'References Court.id'],
+            [
+              'Court',
+              'id',
+              'identifier',
+              'primary',
+              'yes',
+              'Stable court id',
+              'none',
+              'none',
+              'none',
+            ],
+            [
+              'Reservation',
+              'id',
+              'identifier',
+              'primary',
+              'yes',
+              'Stable reservation id',
+              'none',
+              'none',
+              'none',
+            ],
+            [
+              'Reservation',
+              'courtId',
+              'identifier',
+              'foreign',
+              'yes',
+              'References Court.id',
+              'Court',
+              'id',
+              'court_fk',
+            ],
           ]),
           table('relational-relationships', [
-            ['Court', 'Reservation', '1:N', 'Reservations belong to a court'],
+            [
+              'Court',
+              'Reservation',
+              '1..1:0..N',
+              'Reservations belong to a court',
+              'Reservation',
+              'court_fk',
+            ],
           ]),
         ],
         components: [
@@ -456,7 +497,7 @@ describe('production adaptive specification contract', () => {
       expect(readStructuredSpecTables(built.content).map((item) => item.representation)).toEqual(
         expect.arrayContaining(plan.requiredData),
       )
-      expect(serializePrdJsonToMarkdown(built.content)).toContain(scenario.quality)
+      expect(await serializePrdJsonToMarkdown(built.content)).toContain(scenario.quality)
       expect(built.sectionMappings.flatMap((mapping) => mapping.sourceFeatureIds)).toEqual(
         features.map((feature) => feature.id),
       )
@@ -525,7 +566,7 @@ describe('production adaptive specification contract', () => {
       'architecture-components',
       'technology-stack',
     ])
-    expect(serializePrdJsonToMarkdown(document)).toContain('Static site')
+    expect(await serializePrdJsonToMarkdown(document)).toContain('Static site')
     const provisional = provisionalSpecFromPartial(model)
     expect(provisional).not.toBeNull()
     if (!provisional) throw new Error('Expected preview')
@@ -598,8 +639,8 @@ describe('production adaptive specification contract', () => {
           featureRefs: ['feature_progress'],
           blocks: [
             table('flow-nodes', [
-              ['Open', 'Load progress'],
-              ['Play', 'Explore'],
+              ['Open', 'Load progress', 'entry'],
+              ['Play', 'Explore', 'terminal'],
             ]),
             table('flow-edges', [['Open', 'Play', 'Progress loaded or new session']]),
           ],
@@ -634,5 +675,45 @@ describe('production adaptive specification contract', () => {
     expect(
       readStructuredSpecTables(edited).some((item) => item.representation === 'local-storage'),
     ).toBe(false)
+  })
+  it('marks invalid historical foreign references unresolved in downstream prompt material', () => {
+    const built = buildEditorDocumentFromModelDocument({
+      title: 'Legacy specification',
+      summary: 'Historical data model',
+      sections: [
+        {
+          heading: 'Purpose',
+          level: 2,
+          featureRefs: [],
+          blocks: [{ kind: 'paragraph', text: 'Keep records' }],
+        },
+        {
+          heading: 'Schema',
+          level: 2,
+          categories: ['data'],
+          featureRefs: ['record'],
+          blocks: [
+            {
+              kind: 'table',
+              representation: 'relational-fields',
+              headers: ['Entity', 'Field', 'Type', 'Key', 'Required', 'Constraint or lifecycle'],
+              rows: [
+                ['Record', 'id', 'uuid', 'primary', 'yes', 'Identifier'],
+                ['Record', 'owner_id', 'uuid', 'foreign', 'yes', 'References Missing.id'],
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const before = structuredClone(built.content)
+    const sections = specSections(built)
+    const tableSection = sections.find((section) => section.categories?.includes('data'))
+    expect(tableSection?.text).toContain('Structured diagram data is unresolved')
+    expect(tableSection?.text).toContain('unknown or ambiguous target field')
+    const mapping = built.sectionMappings.find((section) => section.headingText === 'Schema')
+    if (!mapping) throw new Error('Missing schema section')
+    expect(specSectionById(built, mapping.sectionId)?.text).toContain('Resolve these relationships')
+    expect(built.content).toEqual(before)
   })
 })

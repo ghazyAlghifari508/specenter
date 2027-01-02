@@ -16,6 +16,7 @@ import {
   type TaskCommandResult,
 } from '@/features/tasks/domain/task-commands'
 import { rebuildKanbanOrder } from '@/features/tasks/domain/content-revision'
+import { validateSpecDiagramChanges } from '@/features/prd/domain/spec-diagrams'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import {
@@ -355,6 +356,13 @@ export function applySavePrdWorkspace(
   }
 
   const doc = request.prdWorkspaceState.document
+  if (request.mutation?.kind !== 'restore' && request.mutation?.kind !== 'checkpoint') {
+    const errors = validateSpecDiagramChanges(
+      existing.prdWorkspaceState?.document.content,
+      doc.content,
+    )
+    if (errors.length) throw new Error(errors[0])
+  }
   const headings = extractTocHeadings(doc.content)
   const firstParagraph = (doc.content.content ?? []).find(
     (node) => node.type === 'paragraph' && extractPlainText(node).trim().length > 0,

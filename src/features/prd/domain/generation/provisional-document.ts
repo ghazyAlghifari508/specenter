@@ -87,7 +87,8 @@ function parseStreamingBlock(raw: unknown): SpecModelBlock | null {
       // Without the row array the header cells are still being written.
       return table.success ? block : null
     case 'code':
-      return block
+      // A partial raw Mermaid block is never a renderable completed diagram.
+      return block.language?.toLowerCase() === 'mermaid' ? null : block
   }
 }
 

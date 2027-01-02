@@ -305,7 +305,9 @@ export async function buildExportSnapshot(
   const contents: Partial<Record<ExportArtifactKind, string>> = {}
   if (manifest.selectedArtifacts.includes('prd') && project.prdWorkspaceState?.document) {
     const document = project.prdWorkspaceState.document
-    const markdown = serializePrdJsonToMarkdown(projectLegacySpecContent(document.content)).trim()
+    const markdown = (
+      await serializePrdJsonToMarkdown(projectLegacySpecContent(document.content))
+    ).trim()
     const references = document.sectionMappings.filter(
       (mapping) =>
         mapping.categories &&

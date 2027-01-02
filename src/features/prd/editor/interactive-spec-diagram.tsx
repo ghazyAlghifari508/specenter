@@ -1,10 +1,11 @@
 ﻿import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { copyText } from '@/lib/clipboard'
+import type { MermaidErrorStage } from './mermaid-runtime'
 import type { SpecDiagram } from '../domain/spec-diagrams'
 
 const controlClass =
-  'rounded-md px-2 py-1 text-xs text-foreground-secondary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
+  'rounded-md px-2 py-1 text-xs text-foreground-secondary hover:bg-surface-hover aria-pressed:bg-surface-selected aria-pressed:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
 
 function Canvas({
   svg,
@@ -141,7 +142,7 @@ export function InteractiveSpecDiagram({
   diagram,
   svg,
   pending,
-  failed,
+  renderError,
   retry,
   sourceValid,
   onInspect,
@@ -149,7 +150,7 @@ export function InteractiveSpecDiagram({
   diagram: SpecDiagram
   svg: string | null
   pending: boolean
-  failed: boolean
+  renderError: MermaidErrorStage | null
   retry: () => void
   sourceValid: boolean
   onInspect?: (item: string) => void
@@ -286,8 +287,15 @@ export function InteractiveSpecDiagram({
         </>
       ) : (
         <div className="p-4 text-xs text-foreground-secondary" role="status">
-          {pending ? 'Preparing diagram…' : (diagram.error ?? 'Diagram could not be rendered.')}
-          {failed && source ? (
+          {pending
+            ? 'Preparing diagram…'
+            : (diagram.error ??
+              (renderError === 'syntax'
+                ? 'Portable diagram source did not pass Mermaid syntax validation. The specification tables remain available.'
+                : renderError === 'source'
+                  ? 'This diagram source is unsupported or exceeds renderer limits. The specification tables remain available.'
+                  : 'Diagram could not be rendered.'))}
+          {renderError === 'render' && source ? (
             <button type="button" className={controlClass} onClick={retry}>
               Retry rendering
             </button>

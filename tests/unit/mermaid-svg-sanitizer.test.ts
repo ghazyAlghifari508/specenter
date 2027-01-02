@@ -12,4 +12,13 @@ describe('Mermaid SVG sanitization', () => {
     expect(svg).toContain('safe label')
     expect(svg).not.toMatch(/<script|foreignObject|onload=|onclick=|javascript:/i)
   })
+  it('decodes double-escaped structured labels only as inert SVG text', async () => {
+    const svg = await sanitizeMermaidSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><text>Field&amp;#58; PK &amp;#60;script&amp;#62;</text></svg>',
+      true,
+    )
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
+    expect(parsed.querySelector('text')?.textContent).toBe('Field: PK <script>')
+    expect(parsed.querySelector('script')).toBeNull()
+  })
 })
